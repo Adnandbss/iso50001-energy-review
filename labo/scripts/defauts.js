@@ -48,6 +48,8 @@ async function test() {
   valoSaisie = { Chaleur: { prix: 60, fe: 0.05 } }; accMemo = null;
   decrire(accCalcul());
   valoSaisie = {};
+  dire("### F. Tous les compteurs, correspondance proposée par les règles (énergie « À préciser », tout en UES) : coût exprimé en énergie");
+  decrire(await integrer("hebdo_complet_6412.csv", __CSV2, null));
   console.log("@@" + JSON.stringify(sortie));
 }`;
 

@@ -44,3 +44,10 @@ Textes tels que la page les produit (`accTitre`, `accSous`, `accBilan`, `accAtte
 - Carte « Atterrissage 2021 prévu » : 6,75 GWh, fourchette 6,75 GWh – 6,76 GWh (Électricité 657 MWh · Chaleur 6,1 GWh)
 - Surconsommations en cours comptées dans la phrase (d.nb) : 1 ; retenues pour le coût sans double compte : 0 ; coût sur 3 mois (cout3) : null ; énergie sur 3 mois (wh3) : 0 Wh
   - en cours : « ElBoil » (UES, Électricité) depuis S51 2021, 27,4 MWh par mois soit 4 077 €
+
+### F. Tous les compteurs, correspondance proposée par les règles (énergie « À préciser », tout en UES) : coût exprimé en énergie
+- Titre : « Les usages suivis consomment 44,9 % de moins que leur référence »
+- Sous-titre : « Sur 12 mois · −10,5 GWh · une surconsommation en cours coûte 27,4 MWh par mois si rien ne change »
+  - À préciser : réel 13 GWh, référence 23,5 GWh (−44,9 %) sur 318 semaines
+- Surconsommations en cours comptées dans la phrase (d.nb) : 1 ; retenues pour le coût sans double compte : 1 ; coût sur 3 mois (cout3) : null ; énergie sur 3 mois (wh3) : 82,2 MWh
+  - en cours : « ElBoil » (UES, À préciser) depuis S51 2021, 27,4 MWh par mois (prix non renseigné)
