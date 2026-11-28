@@ -105,7 +105,7 @@ async function test() {
       const { P, naives } = empoisonner(sr, tO, () => ({ P: prevPrevoir(sr, o, R.n, avecDerive), naives: mes.map(p => prevNaive(sr, o, p.t).v) }));
       mes.forEach((p, i) => {
         const q = P.periodes[p.k - 1];
-        if (q.central !== p.central || q.bas !== p.bas || q.haut !== p.haut) okFuite = false;
+        if (q.central !== p.central || q.bas !== p.basModele || q.haut !== p.hautModele) okFuite = false;
         if (naives[i] !== p.naive) okNaive = false;
         if (!(p.t > tO) || p.reel !== sr.conso[prevLigne(obs, p.t, PREV.jours[sr.pas] / 2)]) okCible = false;
       });
@@ -113,6 +113,23 @@ async function test() {
   }
   verifier(nOrig >= 100 && okFuite, "aucune fuite : " + nOrig + " prévisions du test refaites avec le futur empoisonné, identiques au chiffre près (central, bas, haut)");
   verifier(okNaive, "méthode naïve : identique elle aussi quand le futur est empoisonné");
+  { // fourchette recalibrée : λ de chaque période testée refait à la main avec les seules comparaisons dont le réel était connu à l'origine
+    let nL = 0, okL = true, okQ = true, nAvec = 0, okBornes = true;
+    for (const sr of m.series) { const R = prevRetro(sr, 13, false); if (!R.possible) continue;
+      for (const p of R.paires) {
+        if (p.lambda == null) { if (p.bas !== p.basModele || p.haut !== p.hautModele) okBornes = false; continue; }
+        nAvec++;
+        if (!proche(p.bas, Math.max(0, p.central - p.lambda * (p.central - p.basModele))) || !proche(p.haut, p.central + p.lambda * (p.hautModele - p.central))) okBornes = false;
+        if (nAvec % 7) continue;
+        const tO = m.dates[p.o], f = Math.max(2, Math.round(p.k / 4)), l = R.scores.filter(x => x.t <= tO && Math.abs(x.k - p.k) <= f);
+        nL++;
+        if (l.length !== p.nCal || new Set(l.map(x => x.o)).size < PREV.recal.origines || !proche(prevQuantile(l.map(x => [x.s, 1]), PREV.niveau), p.lambda)) okL = false;
+      } }
+    verifier(nL >= 20 && okL, "fourchette recalibrée : " + nL + " facteurs λ refaits à la main, chacun avec les seules prévisions passées dont le réel était connu à l'origine (aucune fuite)");
+    verifier(nAvec > 0 && okBornes, "fourchette recalibrée : bornes = centrale ∓ λ × demi-largeur du modèle ; sans λ, la fourchette du modèle reste");
+    for (let n = 1; n <= 40; n++) { const v = Array.from({ length: n }, (x, i) => ((i * 7919) % 101) / 13).sort((a, b) => a - b);
+      for (const q of [0.1, 0.5, 0.8, 0.9]) if (!proche(prevQuantileTrie(v, q), prevQuantile(v.map(x => [x, 1]), q))) okQ = false; }
+    verifier(okQ, "quantile sur valeurs triées : identique au quantile pondéré à poids égaux"); }
   verifier(okCible, "chaque période testée est postérieure à son origine, et son réel est bien la consommation de cette période");
   { // l'empoisonnement mord bien : une prévision faite APRÈS les données empoisonnées change
     const sr = m.series[0], obs = prevObs(sr), o = obs[obs.length - 1], tO = m.dates[obs[obs.length - 20]];
@@ -263,7 +280,8 @@ async function test() {
     verifier(P.complet && ecart < 0.01, "réponse connue : sur une série qui suit exactement son modèle et un facteur parfaitement saisonnier, la prévision à 52 semaines retrouve la vraie valeur à " + (ecart * 100).toFixed(2) + " % près (moins de 1 % attendu)");
     verifier(P.sigma === 0.05 && P.periodes.every(p => p.haut - p.central >= PREV.z * 0.05 * p.central * (1 - 1e-9)), "réponse connue : l'erreur retenue est celle du classeur (5 %), la série n'ayant aucun écart mesuré");
     const R = prevRetro(sA, 52, false);
-    verifier(R.possible && R.n === 52 && R.global.erreur < 0.01 && R.global.couverture === 1, "avec 3 ans d'historique, le test rétrospectif couvre les 52 semaines (" + R.origines + " origines), erreur " + fmtPct(R.global.erreur) + ", tous les réels dans la fourchette");
+    verifier(R.possible && R.n === 52 && R.global.erreur < 0.01 && R.paires.every(p => p.reel >= p.basModele && p.reel <= p.hautModele), "avec 3 ans d'historique, le test rétrospectif couvre les 52 semaines (" + R.origines + " origines), erreur " + fmtPct(R.global.erreur) + ", tous les réels dans la fourchette du modèle");
+    verifier(R.partRecal > 0.5 && R.paires.filter(p => p.lambda != null).every(p => p.lambda < 1), "série qui suit exactement son modèle : la fourchette recalibrée se resserre (λ < 1 sur " + fmtPct(R.partRecal) + " des périodes testées), le classeur annonçant 5 % d'erreur pour 0,2 % observé");
     verifier(prevHorizons(sA).every(x => !x.motif), "avec 3 ans d'historique, les trois horizons sont proposés"); }
   verifier(prevHorizons(sB).every(x => x.motif) && prevCalcul(sB).ok === false, "série de 10 points : aucun horizon proposé, avec un motif");
   verifier(prevHorizons(sD).every(x => x.motif), "série de 8 points sans erreur de modèle : aucun horizon proposé");
@@ -299,6 +317,50 @@ async function test() {
     verifier(!hz[0].motif && hz[1].motif && !R.possible, "série de 14 points : 3 mois proposés, 6 et 12 mois refusés, test rétrospectif impossible");
     Object.assign(prevEtat, { serie: sr.nom, horizon: 3, derive: false, cumul: "annee" }); etat.onglet = "prevision"; rendre();
     verifier(/Test rétrospectif impossible/.test(texteDe(page())) && /Prévision non vérifiée/.test(texteDe(page())), "sans test rétrospectif possible, la page annonce une prévision non vérifiée"); }
+
+  /* ---- 9 bis. Relevé aberrant : hors de l'erreur, du test et de l'atterrissage, et la page le dit ---- */
+  const S4 = fabriquer(156, [{ nom: "Synth aberrante", base: 1000, coef: 20, errSemaine: 0.05, garder: () => true }]);
+  const iAb = 150; S4.grilles.CONSO[iAb + 2][2] *= 400;   // une semaine relevée 400 fois trop haut (erreur d'unité)
+  charger(S4.grilles, false, "synthese-aberrante.xlsx", null);
+  { const sr = etat.modele.series[0], ab = periodesAberrantes(sr), md = etat.modele.dates;
+    verifier(ab.size === 1 && ab.has(iAb) && !prevObs(sr).includes(iAb), "relevé 400 fois trop haut : repéré comme aberrant (et lui seul), retiré des périodes observées");
+    Object.assign(prevEtat, { serie: sr.nom, horizon: 3, derive: false, cumul: "glissant" });
+    const K = prevCalcul(sr), R = prevRetro(sr, 13, false);
+    verifier(K.att.ok && K.att.aberrantes.length === 1 && K.att.reel < 2 * 52 * exact(md[iAb]) && K.att.manquantes === 0, "atterrissage : le relevé aberrant n'est ni compté dans le réel, ni compté comme période manquante");
+    verifier(R.possible && R.aberrants === 1 && R.paires.every(p => p.t !== md[iAb]) && R.global.erreur < 0.01, "test rétrospectif : la semaine aberrante n'est pas comptée comme une erreur de prévision (erreur " + fmtPct(R.global.erreur) + ")");
+    etat.onglet = "prevision"; REPLIS_OUVERTS.add("prev-r-att"); rendre();
+    const t = texteDe(page());
+    verifier(/1 relevé aberrant écarté : S\d\d \d{4}/.test(t) && /non comptée dans le réel/.test(t) && /hors du calcul et du graphique/.test(t), "la page Prévision nomme le relevé aberrant et dit ce qu'elle en fait");
+    REPLIS_OUVERTS.clear(); }
+
+  /* ---- 9 ter. Classeur produit par l'intégration : le test recale le modèle à chaque date, sans voir le futur ---- */
+  { const lignes = ["Semaine;Electricite site (kWh);DJU"];
+    let x = 7;
+    for (let i = 0; i < 160; i++) {
+      const t = Date.UTC(2021, 0, 4) + i * 7 * JOUR, dju = Math.max(0, 60 + 55 * Math.cos(2 * Math.PI * prevJourAn(t) / 365.25)); x = (x * 16807) % 2147483647;
+      lignes.push(new Date(t).toISOString().slice(0, 10) + ";" + (8000 + 40 * dju + 600 * (x / 2147483647 - 0.5) + (i > 100 ? 400 : 0)).toFixed(1) + ";" + dju.toFixed(2));
+    }
+    await itgOuvrir("integre.csv", new TextEncoder().encode(lignes.join("\n")).buffer);
+    itgCalculer(); itgCharger();
+    const mi = etat.modele, sr = mi.series[0], L2 = prevLecture(), R = prevRetro(sr, 13, false);
+    verifier(prevIntegre(sr) && R.possible && R.recale, "classeur de l'intégration : le test rétrospectif recale le modèle à chaque date (" + R.origines + " origines)");
+    const os = [...new Set(R.paires.map(p => p.o))], o0 = os[0], M0 = prevRecaler(sr, o0), eqTout = L2.eq[0];
+    verifier(M0 && Math.abs(M0.e.b1 - eqTout.b1) > 1e-6 * Math.abs(eqTout.b1), "le modèle recalé à la première origine diffère de celui calé sur tout le fichier");
+    let okF = true, nF = 0;
+    for (const o of os.filter((v, i) => i % 9 === 0)) {
+      const tO = mi.dates[o], mes = R.paires.filter(p => p.o === o);
+      const garde = { conso: sr.conso.slice(), ref: sr.ref.slice(), X: L2.X.map(v => v.slice()), fact: mi.facteurs.map(f => f.valeurs.slice()) };
+      try {
+        mi.dates.forEach((t, j) => { if (t > tO) { sr.conso[j] = 3e9; sr.ref[j] = 2e9; L2.X[j] = L2.X[j].map(() => 900); mi.facteurs.forEach(f => { f.valeurs[j] = 900; }); } });
+        prevMemo.recalages = new Map();
+        const P = prevPrevoir(sr, o, R.n, false, prevRecaler(sr, o));
+        for (const p of mes) { nF++; const q = P.periodes[p.k - 1]; if (!proche(q.central, p.central) || !proche(q.bas, p.basModele) || !proche(q.haut, p.hautModele)) okF = false; }
+      } finally { sr.conso = garde.conso; sr.ref = garde.ref; garde.X.forEach((v, j) => { L2.X[j] = v; }); mi.facteurs.forEach((f, k) => { f.valeurs = garde.fact[k]; }); prevMemo.recalages = new Map(); }
+    }
+    verifier(nF > 50 && okF, "modèle recalé : " + nF + " prévisions refaites avec le futur empoisonné (consommations et facteurs), identiques au chiffre près");
+    Object.assign(prevEtat, { serie: sr.nom, horizon: 3, derive: false, cumul: "annee" }); etat.onglet = "prevision"; REPLIS_OUVERTS.add("prev-r-preuve"); rendre();
+    verifier(/recalé à chaque date de départ/.test(texteDe(page())), "la note du test dit que le modèle est recalé à chaque date");
+    REPLIS_OUVERTS.clear(); }
 
   /* ---- 10. Retour au classeur réel, réseau ---- */
   charger(grillesReelles, false, "retour.xlsm", null);
