@@ -363,9 +363,11 @@ function accPage() {
     "Method (every figure comes from the Drifts and Forecast pages): gap = actual − baseline over the last 12 months of the site-level meters (otherwise the SEUs); cost and CO₂e use the Drifts page's assumptions. Monthly cost of an ongoing drift = the Drifts page's 3-month projection ÷ 3: it is not a forecast. Landing = Forecast page, default settings (drift not extended), 80% range. Reliable model: error filled in and R² of at least 0.75."));
   return [h("div", { class: "acc-vue" }, titre, barre,                // la réponse d'abord dans le document ; la barre s'affiche au-dessus (CSS)
     h("div", { class: "acc-trois" }, cEcart, cAtt, cQual),
-    d.liste.length ? h("div", { class: "acc-deux" }, accBarres(d), corrige) : accBarres(d),
+    // deux colonnes qui remplissent la largeur : à gauche les dérives et la suite à donner, à droite « si on corrige »
+    corrige ? h("div", { class: "acc-deux" }, h("div", { class: "acc-pile" }, accBarres(d), suiteCarte), corrige)
+      : h("div", { class: "acc-deux acc-deux-egal" }, accBarres(d), suiteCarte),
     d.liste.length ? accTableau(d, sujet) : null,
-    suiteCarte, note)];
+    note)];
 }
 
 /* ---- 3. Bandeau « données fictives », sur chaque page tant que le site fictif est chargé ---- */
