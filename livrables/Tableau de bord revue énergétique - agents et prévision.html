@@ -19,13 +19,20 @@
   --f-chiffre: "DIN Alternate", Bahnschrift, "DIN 2014", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --plan: #0e141a; --surface: #17202a; --creux: #111920; --encre: #e9eef3; --encre2: #b4c0cb; --muet: #8493a1;
     --grille: #26313c; --axe: #36434f; --bord: #2c3945; --voile: rgba(233,238,243,.07); --signal: #e9a80c;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
     --plus: #e66767; --moins: #3987e5; --contexte: #b4c0cb; --neutre: #465566; --alerte: #e9a80c;
   }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --plan: #0e141a; --surface: #17202a; --creux: #111920; --encre: #e9eef3; --encre2: #b4c0cb; --muet: #8493a1;
+    --grille: #26313c; --axe: #36434f; --bord: #2c3945; --voile: rgba(233,238,243,.07); --signal: #e9a80c;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+    --plus: #e66767; --moins: #3987e5; --contexte: #b4c0cb; --neutre: #465566; --alerte: #e9a80c;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -968,6 +975,11 @@ p.dsn-mode { margin: 0; }
 @media (min-width: 1700px) { .acc-titre { max-width: none; } }
 @media (max-width: 980px) { .acc-deux, .acc-deux.acc-deux-egal { grid-template-columns: minmax(0, 1fr); } }
 .avis, .cnt-bandeau, .acc-sous, .chapeau { max-width: none; }
+
+/* choix du thème, à côté du choix de langue */
+.dsn-reglages { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dsn-themes button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; }
+@media print { .dsn-themes { display: none; } }
 
 </style>
 </head>
@@ -3513,7 +3525,7 @@ function rendre() {
         etat.figee ? h("span", { class: "badge" }, "copie figée du " + etat.figee) : null),
       h("nav", { class: "menu", "aria-label": "Pages" }, PAGES.map(g => h("div", { class: "groupe" }, h("div", { class: "titre-groupe" }, g.groupe),
         g.pages.map(([v, t]) => h("button", { class: "entree", "aria-current": etat.onglet === v ? "page" : null, onclick: () => aller(v) }, icone(v), h("span", null, t)))))),
-      h("div", { class: "pied" }, choixLangue(),
+      h("div", { class: "pied" }, h("div", { class: "dsn-reglages" }, choixLangue(), dsnChoixTheme()),
         h("button", { class: "btn", onclick: copieFigee, title: "Enregistre une page autonome contenant ces données, à transmettre sans l'Excel" }, "Enregistrer une copie figée"),
         h("button", { class: "btn principal", onclick: () => selecteur.click() }, "Changer de fichier"), cntMenu())),
     h("div", { class: "contenu" },
@@ -3531,7 +3543,7 @@ function accueil() {
     h("h1", null, dsnLogo(), h("span", null, "Revue énergétique")),
     accAccueil(),
     h("p", null, "Déposez ici le classeur Excel de la revue (SER PBI), ou choisissez-le."),
-    h("p", { style: "display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0" }, h("button", { class: "btn", onclick: () => selecteur.click() }, "Choisir le classeur Excel"), typeof cntChoisirProjet === "function" ? h("button", { class: "btn", onclick: () => cntChoisirProjet() }, "Ouvrir un projet") : null, choixLangue()),
+    h("p", { style: "display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0" }, h("button", { class: "btn", onclick: () => selecteur.click() }, "Choisir le classeur Excel"), typeof cntChoisirProjet === "function" ? h("button", { class: "btn", onclick: () => cntChoisirProjet() }, "Ouvrir un projet") : null, choixLangue(), dsnChoixTheme()),
     etat.erreur ? h("div", { class: "erreur" }, etat.erreur) : null,
     h("div", { class: "aide" },
       h("p", null, h("b", null, "Ce que lit la page : "), "les feuilles CONSO, FACTEURS INF, EQUATION, EQUATION 2 et WIKI. Le calcul du modèle se fait ici ; les feuilles TEMPLATE et la macro ne sont plus nécessaires."),
@@ -9083,7 +9095,33 @@ const DSN_THEME = {
 };
 function dsnFeuilleTheme() {
   const bloc = (o, schema) => ":root{color-scheme:" + schema + ";" + Object.entries(o).map(([k, v]) => "--" + k + ":" + v).join(";") + "}";
-  return bloc(DSN_THEME.clair, "light") + "\n@media (prefers-color-scheme: dark){" + bloc(DSN_THEME.sombre, "dark") + "}";
+  const sombre = bloc(DSN_THEME.sombre, "dark").slice(":root".length);
+  // le sombre suit le système, sauf choix explicite dans le menu (data-theme sur <html>)
+  return bloc(DSN_THEME.clair, "light") + "\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"])" + sombre + "}\n:root[data-theme=\"dark\"]" + sombre;
+}
+
+/* ---- Choix du thème : système, clair ou sombre. Préférence de ce navigateur seulement (localStorage), jamais dans une copie figée. ---- */
+const DSN_CLE_THEME = "revue-energetique.dsn.theme";
+const DSN_THEMES = [["auto", "Système", "System", "M8 2.5a5.5 5.5 0 1 0 0 11V2.5z"], ["light", "Clair", "Light", "M8 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"],
+  ["dark", "Sombre", "Dark", "M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7z"]];
+function dsnLireTheme() { try { const v = localStorage.getItem(DSN_CLE_THEME); return v === "light" || v === "dark" ? v : "auto"; } catch (e) { return "auto"; } }
+function dsnAppliquerTheme(v) {
+  const r = document.documentElement;
+  if (v === "light" || v === "dark") r.setAttribute("data-theme", v); else r.removeAttribute("data-theme");
+}
+function dsnChoisirTheme(v) {
+  try { if (v === "auto") localStorage.removeItem(DSN_CLE_THEME); else localStorage.setItem(DSN_CLE_THEME, v); } catch (e) {}
+  dsnAppliquerTheme(v);
+  if (etat.modele) rendre(); else app.replaceChildren(accueil());          // les graphiques se redessinent avec les nouvelles couleurs
+}
+dsnAppliquerTheme(dsnLireTheme());                                        // avant le premier affichage : pas d'éclair de l'autre thème
+ajouterTraductions([["Thème", "Theme"], ["Thème : système", "Theme: system"], ["Thème : clair", "Theme: light"], ["Thème : sombre", "Theme: dark"]]);
+function dsnChoixTheme() {
+  const courant = dsnLireTheme();
+  return h("div", { class: "segments dsn-themes", role: "group", "aria-label": "Thème" }, DSN_THEMES.map(([v, fr, en, d]) =>
+    h("button", { type: "button", "aria-pressed": String(courant === v), title: "Thème : " + fr.toLowerCase(), "aria-label": "Thème : " + fr.toLowerCase(), onclick: () => dsnChoisirTheme(v) },
+      s("svg", { viewBox: "0 0 16 16", width: 15, height: 15, fill: v === "auto" ? "currentColor" : "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
+        v === "auto" ? [s("circle", { cx: 8, cy: 8, r: 5.5, fill: "none" }), s("path", { d: d, stroke: "none" })] : s("path", { d: d })))));
 }
 (function dsnPoserTheme() {
   try {
