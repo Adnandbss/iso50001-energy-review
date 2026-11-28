@@ -91,6 +91,28 @@ def main():
                       "semaines_elec": sum(1 for l in L if l["ElImp"] is not None),
                       "semaines_chaleur": sum(1 for l in L if cc and l["Chaleur"] is not None)})
         print(bid, cat, cc or "-", len(L), "semaines", flush=True)
+    # 6412 avec tous ses compteurs (général et sous-compteurs) : sert à reproduire les défauts de la Vue d'ensemble (defauts.js)
+    b = lire(SOURCE / "building_6412.txt")
+    cols = [c for c in b["colonnes"] if c[:2] in ("El", "Ht")]
+    sem = {}
+    for k, t in enumerate(b["temps"]):
+        lundi = (t - datetime.timedelta(days=t.weekday())).date()
+        s = sem.setdefault(lundi, {"n": 0, "T": [], **{c: [] for c in cols}})
+        s["n"] += 1
+        for c in cols:
+            if b["valeurs"][c][k] is not None: s[c].append(b["valeurs"][c][k])
+        if b["valeurs"]["Tout"][k] is not None: s["T"].append(b["valeurs"]["Tout"][k])
+    with open(SORTIE / "hebdo_complet_6412.csv", "w", newline="", encoding="utf-8") as o:
+        w = csv.writer(o, delimiter=";")
+        w.writerow(["Semaine"] + [c + " (kWh)" for c in cols] + ["Tout moyenne (°C)", "DJ17"])
+        for lundi in sorted(sem):
+            s = sem[lundi]
+            if s["n"] < HEURES: continue
+            moy = lambda x: sum(x) / len(x) if len(x) >= 0.9 * HEURES else None
+            r = [lundi.isoformat()] + [None if moy(s[c]) is None else round(moy(s[c]) * HEURES / 1000, 3) for c in cols]
+            T = s["T"]
+            r += [round(sum(T) / len(T), 3), round(sum(max(0.0, 17 - x) for x in T) / len(T) * 7, 3)] if len(T) >= 0.9 * HEURES else [None, None]
+            w.writerow(["" if v is None else v for v in r])
     with open(SORTIE / "batiments.csv", "w", newline="", encoding="utf-8") as o:
         w = csv.DictWriter(o, fieldnames=list(index[0]), delimiter=";")
         w.writeheader()
