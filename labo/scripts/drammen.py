@@ -10,8 +10,8 @@ def lire(chemin):
     lignes = pathlib.Path(chemin).read_text(encoding="utf-8-sig", errors="replace").splitlines()
     meta, i = {}, 0
     while i < len(lignes) and not lignes[i].startswith("TimeStamp"):
-        if lignes[i].count(";") == 1 and not lignes[i].startswith(";"):
-            k, v = lignes[i].split(";", 1); meta[k.strip()] = v.strip()
+        if ";" in lignes[i] and not lignes[i].startswith(";"):                  # « clé;valeur », parfois suivi de « ;;;; »
+            k, v = lignes[i].split(";", 1); meta[k.strip()] = v.strip().rstrip(";").strip()
         i += 1
     if i == len(lignes):
         raise ValueError("en-tête TimeStamp introuvable : " + str(chemin))
@@ -52,9 +52,6 @@ def semaines(b, colonnes):
         for c in colonnes:
             ligne[c] = round(sum(s[c]) / 1000, 3) if len(s[c]) >= 0.9 * 168 else None
         if len(s["Tout"]) >= 0.9 * 168:
-            jours = {}
-            for k, t in enumerate(b["temps"]):
-                pass
             ligne["Tout_moy"] = round(sum(s["Tout"]) / len(s["Tout"]), 2)
             ligne["DJ17"] = round(sum(max(0.0, 17 - x) for x in s["Tout"]) / 24, 2)     # degrés-jours approchés à partir des heures
         else:
