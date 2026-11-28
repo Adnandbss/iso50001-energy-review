@@ -1,0 +1,2 @@
+# sorties brutes des mesures (les CSV sont déjà ignorés à la racine) ; seuls les résumés Markdown sont versionnés
+*.jsonl

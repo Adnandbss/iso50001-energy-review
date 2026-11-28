@@ -20,3 +20,7 @@ node_modules/
 # formats exclus du dépôt
 *.pbix
 *.docx
+
+# données téléchargées du laboratoire : jamais publiées (seule la source est citée)
+labo/donnees-brutes/
+labo/resultats/*.csv

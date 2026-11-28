@@ -1,0 +1,212 @@
+# Laboratoire : la prévision du tableau de bord mise à l'épreuve sur 45 bâtiments réels
+
+*Novembre 2026. Données : COFACTOR Drammen (Norvège), voir la source en fin de document. La plateforme n'a pas été modifiée : tout le travail est dans `labo/`.*
+
+## En bref
+
+- **Question.** La page Prévision du tableau de bord prévoit la consommation à 3, 6 et 12 mois avec une fourchette à 80 %, et affiche son propre test rétrospectif contre une méthode naïve (« même semaine l'an dernier »). Ce test tient-il sur des données réelles qu'elle n'a jamais vues, et peut-on faire mieux ?
+- **Méthode actuelle, mesurée honnêtement** (modèle recalé à chaque date d'origine, sans rien savoir de la suite) : erreur médiane **20,0 %** à 6 mois (WAPE), contre **22,9 %** pour la méthode naïve ; elle fait nettement mieux que la naïve sur **34 séries sur 51** et nettement moins bien sur une seule. Biais quasi nul (+0,3 %). Mais la fourchette « à 80 % » ne contient le réel que **76,5 %** du temps (68 % pour la chaleur).
+- **Le test affiché par la page est trop flatteur.** Il réutilise des équations calées sur tout l'historique, donc sur les semaines qu'il prétend prévoir : il annonce 18,6 % d'erreur, 81 % de couverture et 43 séries meilleures que la naïve, au lieu de 20,0 %, 76,5 % et 34.
+- **Amélioration retenue** : un calendrier norvégien (jours fériés, vacances scolaires, congés d'été) imposé dans le modèle, et une fourchette recalibrée par prédiction conforme sur les erreurs passées. À 6 mois : erreur médiane 19,6 % (−0,4 point ; 32 séries améliorées, 6 dégradées), MAPE 21,7 % (−1,1 point), couverture **81,7 %** (au lieu de 76,5 %), 42 séries nettement meilleures que la naïve au lieu de 34. Le prix : une fourchette plus large (68 % du réel au lieu de 58 %).
+- **Ce qui n'a pas marché** : choisir la base des degrés-jours par série (effet nul), le modèle à point de rupture 3P/4P (27 séries dégradées sur 51), les quantiles empiriques des erreurs passées (couverture en baisse), le nettoyage des valeurs grossières avant calage (effet nul : l'intégration les écarte déjà).
+- **Deux défauts de la Vue d'ensemble** reproduits avec le code de la page sur le bâtiment 6412 : « le site consomme 440 % de plus que sa référence » à cause d'une seule semaine de chaleur aberrante (5,57 GWh au lieu d'environ 12 MWh), et « une surconsommation en cours coûte 0 Wh par mois ». Le second ne vient pas de l'absence de prix pour la chaleur, contrairement à la première hypothèse : il apparaît aussi avec un prix. Causes et correctifs en section 6.
+
+Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (5 à 10 minutes sur 8 cœurs ; Python et Node, bibliothèques standard, aucun appel réseau).
+
+## 1. Les données
+
+Le jeu COFACTOR Drammen décrit 45 bâtiments publics de la commune de Drammen : **20 crèches, 16 écoles, 7 maisons de retraite, 2 immeubles de bureaux** (la consigne annonçait 6 maisons de retraite ; les métadonnées du jeu en comptent 7). Relevés horaires de janvier 2018 à fin 2021 ou début 2022, avec la température extérieure.
+
+- `labo/scripts/convertir.py` agrège à la semaine ISO (lundi) : énergies en kWh, température moyenne, degrés-jours de chauffage aux bases 10 à 22 °C calculés à partir des heures. Une semaine n'est gardée pour une énergie que si 90 % de ses heures sont renseignées ; la somme est alors ramenée à 168 heures. Aucune valeur n'est corrigée à cette étape.
+- **Séries mesurées : 51.** L'électricité importée (`ElImp`) des 45 bâtiments, et la chaleur des 6 bâtiments qui en mesurent une totale (`HtTot` : 6409, 6412, 6429, 6436, 6442 ; à défaut le chauffage urbain `HtDH` : 6404). Deux séries de chaleur n'ont qu'environ 70 semaines renseignées (6404, 6429), l'électricité de l'école 6413 en a 111.
+- **Valeurs aberrantes.** À la semaine, une seule est grossière : la chaleur du 6412 la semaine du 13 décembre 2021, 5,57 GWh, 480 fois la médiane de la série (erreur d'unité probable sur quelques heures). Les autres « creux » sont réels : l'électricité des crèches et écoles tombe à 10–20 % de la normale en juillet. Le fichier contient d'autres erreurs d'unité sur des sous-compteurs (`HtHP` du 6412 à des millions de Wh par heure), qui ne sont pas dans les séries mesurées.
+- Les données brutes et les CSV hebdomadaires ne sont pas dans le dépôt (`labo/resultats/*.csv` est ignoré). L'emplacement des données brutes vient de la variable `DRAMMEN_DONNEES`.
+
+## 2. Le protocole
+
+### Passer par l'outil, comme une personne
+
+Pour chaque bâtiment, `labo/scripts/mesurer.js` lance le banc de test de la plateforme (`outillage/banc.js`) sur la page assemblée (`assemble.js`, produite par `outillage/assembler.py`, non modifiée). Dans la portée de la page, `labo/scripts/labo-banc.js` :
+
+1. ouvre le CSV hebdomadaire avec `itgOuvrir`, exactement comme un fichier déposé sur l'accueil ;
+2. remplace la correspondance proposée par les règles de l'intégration par celle qu'une personne choisirait : `ElImp` → consommation, Électricité, niveau Site ; chaleur → consommation, « Chaleur », Site ; température moyenne et `DJ17` → facteurs ; le reste ignoré. (Les règles, seules, auraient laissé l'énergie « À préciser », classé les compteurs en UES et ignoré `DJ17`, faute de reconnaître ce nom : voir section 6.) ;
+3. cale les modèles (`itgCalculer` : régression avec sélection pas à pas des facteurs, valeurs aberrantes écartées) et charge le tableau de bord (`itgCharger` → `charger`) ;
+4. lance le test rétrospectif de la page Prévision (`prevRetro`) à 13, 26 et 52 semaines.
+
+Sur les 51 séries, l'intégration retient `DJ17` pour 75 % des modèles et la température pour 25 % ; R² médian 0,92, 10 modèles sous 0,75.
+
+### Deux lectures du test
+
+- **« Outil tel quel ».** Les chiffres que la page affiche. Les équations sont calées une fois, sur tout l'historique, avant le test : à chaque origine, les coefficients ont déjà vu les semaines à prévoir. C'est une fuite d'information.
+- **« Protocole strict ».** À chaque origine, le modèle est recalé avec la vraie fonction de l'intégration (`itgModele`) sur les seules semaines connues, puis la prévision suit la logique de `prevPrevoir` : scénarios de facteurs tirés des mêmes semaines des années passées, fourchette = écart des scénarios et erreur du modèle combinés. Rien de postérieur à l'origine n'est utilisé, sauf une exception négligeable : la température manque une semaine par bâtiment (32 semaines sur 9 670), et elle est interpolée sur toute la série.
+
+Deux contrôles garantissent que le laboratoire mesure bien l'outil et non une réécriture : avec les équations de l'outil, le script redonne les paires de `prevRetro` à l'identique (écart 0 sur 30 583 prévisions) ; avec l'équation recalée, la vraie `prevPrevoir` redonne la prévision du script à l'identique (écart 0 sur 50 125 prévisions).
+
+### Ce qui est mesuré
+
+- **Origines** : celles que `prevRetro` retient pour chaque horizon (au moins un an de facteurs et 12 semaines comparables derrière elles), les mêmes pour toutes les variantes : 7 314 prévisions à 3 mois, 6 684 à 6 mois, 5 413 à 12 mois. Les erreurs portent sur toutes les échéances de 1 semaine à l'horizon : 94 000 à 276 000 paires prévision–réel selon l'horizon.
+- **Indicateurs** par série : WAPE = Σ|prévu − réel| ÷ Σ réel (c'est l'« erreur moyenne » de la page, robuste aux semaines presque nulles) ; MAPE = moyenne des |prévu − réel| ÷ réel (l'erreur absolue moyenne en %, que les semaines d'été de chauffage, proches de zéro, font exploser) ; biais = Σ(prévu − réel) ÷ Σ réel ; couverture de la fourchette à 80 % ; largeur de la fourchette ; score d'intervalle de Winkler (α = 0,2), qui pénalise à la fois la largeur et les réels hors fourchette.
+- **Méthode naïve** : celle de la page (même semaine un an plus tôt, sinon dernière valeur). « Mieux » ou « pire » : WAPE plus basse ou plus haute de plus de 10 %, la règle de la page.
+- **Agrégats** : médiane des séries (chaque bâtiment pèse autant), et cumul quand il est utile.
+- La semaine aberrante du 6412 est retirée du **score** de toutes les méthodes (une erreur d'unité n'est prévisible par aucune) ; son effet sur le test de la page est donné à part.
+
+## 3. La méthode actuelle
+
+| Lecture | Horizon | WAPE médiane | MAPE médiane | Biais | Couverture 80 % | WAPE naïve | Mieux / pire que la naïve |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Outil tel quel | 3 mois | 18,0 % | 21,6 % | +2,0 % | 81,0 % | 22,6 % | 41 / 0 |
+| Outil tel quel | 6 mois | 18,6 % | 21,8 % | +1,7 % | 81,0 % | 22,9 % | 43 / 0 |
+| Outil tel quel | 12 mois | 18,8 % | 21,5 % | +2,0 % | 81,4 % | 22,3 % | 44 / 0 |
+| **Strict** | 3 mois | 19,4 % | 22,1 % | +0,6 % | 76,9 % | 22,6 % | 36 / 1 |
+| **Strict** | 6 mois | **20,0 %** | 22,8 % | +0,3 % | **76,5 %** | 22,9 % | **34 / 1** |
+| **Strict** | 12 mois | 19,7 % | 22,5 % | +0,6 % | 76,1 % | 22,3 % | 34 / 2 |
+
+Par type de bâtiment, protocole strict, 6 mois :
+
+| Groupe | Séries | WAPE médiane | MAPE médiane | Couverture | WAPE naïve | Mieux / pire |
+|---|---:|---:|---:|---:|---:|---:|
+| Crèches (électricité) | 20 | 19,8 % | 23,4 % | 77,1 % | 22,1 % | 15 / 0 |
+| Écoles (électricité) | 16 | 21,5 % | 23,4 % | 78,5 % | 24,3 % | 8 / 0 |
+| Maisons de retraite (électricité) | 7 | 10,9 % | 10,4 % | 75,4 % | 13,6 % | 5 / 0 |
+| Bureaux (électricité) | 2 | 14,2 % | 15,3 % | 75,1 % | 15,2 % | 1 / 1 |
+| Chaleur (tous types) | 6 | 28,3 % | 42,4 % | 68,2 % | 31,8 % | 5 / 0 |
+
+Lecture :
+
+- **La méthode tient sa promesse principale** : elle bat la naïve, sans biais, et l'erreur ne grandit presque pas avec l'horizon, parce que la prévision ne prolonge pas la dernière valeur : elle rejoue la météo des années passées dans le modèle.
+- **Le test affiché par la page surestime la méthode** : 1,4 point d'erreur en moins, 4,5 points de couverture en plus, 9 séries de plus « meilleures que la naïve ». La fuite vient du calage sur tout l'historique. Correctif proposé : dans `prevRetro`, recaler le modèle à chaque origine (le laboratoire montre que c'est faisable en quelques secondes par série avec `itgModele`), ou au minimum l'écrire dans la note du test.
+- **La fourchette est trop étroite**, surtout pour la chaleur (68 %) : 12 séries sur 51 sont couvertes à moins de 70 % à 3 mois.
+- **Les maisons de retraite** (occupation stable toute l'année) sont bien prévues ; **les écoles et crèches** le sont moins, à cause des vacances, que le modèle ignore.
+
+## 4. Les améliorations essayées
+
+Chaque variante change un seul élément de la méthode actuelle (protocole strict), sur les mêmes origines et les mêmes échéances. Tableau complet à 3, 6 et 12 mois : `labo/resultats/RESUME.md`. Ici, l'horizon 6 mois :
+
+| Variante | WAPE médiane | Séries améliorées / dégradées | MAPE médiane | Couverture | Largeur ÷ réel | Score d'intervalle | Mieux / pire que naïve |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Méthode actuelle (strict) | 20,0 % | – | 22,8 % | 76,5 % | 58 % | 89 % | 34 / 1 |
+| Base des degrés-jours par série | 19,9 % | 12 / 6 | 22,4 % | 76,0 % | 57 % | 88 % | 36 / 1 |
+| Point de rupture 3P/4P | 20,1 % | 5 / 27 | 23,8 % | 75,6 % | 60 % | 90 % | 32 / 2 |
+| Calendrier, via la sélection de l'intégration | 20,0 % | 12 / 4 | 23,0 % | 76,3 % | 57 % | 88 % | 37 / 0 |
+| Semaines creuses apprises, via la sélection | 20,0 % | 5 / 3 | 22,8 % | 76,1 % | 57 % | 89 % | 35 / 0 |
+| **Calendrier imposé** | **19,6 %** | **32 / 6** | **21,7 %** | 75,6 % | 54 % | **87 %** | **42 / 0** |
+| Semaines creuses apprises, imposées | 19,7 % | 17 / 11 | 22,6 % | 75,7 % | 57 % | 89 % | 38 / 0 |
+| Fourchette : quantiles empiriques | 20,0 % | – | 22,8 % | 73,6 % | 69 % | 104 % | 34 / 1 |
+| Fourchette : quantiles de la même saison | 20,0 % | – | 22,8 % | 66,0 % | 49 % | 105 % | 34 / 1 |
+| **Fourchette : prédiction conforme** | 20,0 % | – | 22,8 % | **81,7 %** | 69 % | 95 % | 34 / 1 |
+| Valeurs grossières retirées avant calage | 20,0 % | 0 / 0 | 22,8 % | 76,5 % | 58 % | 89 % | 34 / 1 |
+| **Calendrier imposé + fourchette conforme (retenue)** | **19,6 %** | **32 / 6** | **21,7 %** | **81,7 %** | 68 % | 93 % | **42 / 0** |
+| Base DJ + calendrier imposé + fourchette conforme | 19,4 % | 34 / 7 | 21,8 % | 81,6 % | 68 % | 92 % | 42 / 0 |
+
+« Améliorée / dégradée » : WAPE de la série plus basse / plus haute de plus de 1 % (relatif) que la méthode actuelle.
+
+### 4.1 Base des degrés-jours choisie par série — sans effet
+
+À chaque origine, la base (10 à 22 °C) qui explique le mieux la consommation connue remplace la base 17. Les bases retenues s'étalent de 13 à 22 °C (22 °C dans 20 % des cas, souvent l'électricité de bâtiments chauffés autrement, où la base ne veut rien dire). Effet : −0,1 point d'erreur médiane, 12 séries améliorées et 6 dégradées, couverture −0,5 point. **Non retenue seule** : le gain est dans le bruit. Explication probable : au pas hebdomadaire, les degrés-jours à différentes bases sont très corrélés, et l'erreur vient d'ailleurs (occupation).
+
+### 4.2 Modèle à point de rupture 3P/4P (ASHRAE Guideline 14) — moins bon
+
+Température de rupture cherchée de 8 à 22 °C par pas de 0,5 °C sur la température moyenne de la semaine ; pente de chauffe sous la rupture, pente au-dessus si elle passe les tests de l'intégration (le cas 4P, retenu à 52 %). **27 séries dégradées sur 51**, MAPE +1,0 point. **Non retenu.** Les degrés-jours calculés heure par heure captent mieux les semaines de mi-saison, où la moyenne hebdomadaire est au-dessus de la rupture alors que les nuits sont froides. 20 % des ruptures tombent au bord de la grille (8 °C), signe que le modèle n'a pas trouvé de rupture nette.
+
+### 4.3 Variable calendrier — retenue, à condition de l'imposer
+
+Deux façons de décrire le calendrier :
+- **Calendrier norvégien approché** (`labCalendrier`) : part des jours ouvrés de la semaine qui sont fériés (dont Pâques calculée, Ascension, Pentecôte, 1er et 17 mai, Noël), en vacances scolaires courtes (semaines 8 et 40, Semaine sainte, Noël), en été scolaire (21 juin – 16 août), en congés collectifs (semaines 28 à 30). Ces dates sont des approximations : je n'ai pas pu vérifier le calendrier scolaire de Drammen sans accès au réseau.
+- **Semaines creuses apprises** : pour chaque numéro de semaine, l'écart relatif médian au modèle météo observé les *autres* années de l'historique connu (sinon le facteur recopierait la semaine elle-même).
+
+Le calendrier est connu d'avance : dans la prévision, il est pris à la date visée, pas dans les années analogues.
+
+**Passés par la sélection pas à pas de l'intégration, ces facteurs ne servent presque pas** (« férié » retenu dans 30 % des modèles, « été » dans 8 %) et l'effet est nul. Les seuils de l'intégration (gain de 0,01 de R² ajusté, |t| ≥ 2, R² validé en hausse) sont faits pour choisir des facteurs explicatifs : les semaines de vacances sont des semaines à faible consommation, qui pèsent peu dans un R².
+
+**Imposés** (les facteurs météo restent choisis par l'intégration), le calendrier fixe améliore 32 séries sur 51 et en dégrade 6 : −0,4 point d'erreur médiane, −1,1 point de MAPE, et 42 séries nettement meilleures que la naïve au lieu de 34. Le gain va aux écoles (21,5 % → 20,6 %) et aux bureaux (14,2 % → 13,3 %) ; il est nul pour les maisons de retraite et la chaleur, comme attendu. Les semaines creuses apprises font moins bien (17 améliorées, 11 dégradées) : avec deux ou trois ans d'historique, et 2020 dedans, le profil est bruité.
+
+**Seul, le calendrier imposé resserre la fourchette** (couverture 75,6 % au lieu de 76,5 %) : il n'est donc retenu qu'avec la recalibration de la fourchette (4.4).
+
+### 4.4 Recalibrage de la fourchette — la prédiction conforme marche, les quantiles bruts non
+
+Trois façons de remplacer la fourchette du modèle par ce que le test rétrospectif a appris, avec les seules prévisions passées dont le réel était connu à l'origine (échéances voisines, au moins 20 paires de 5 origines, sinon la fourchette du modèle reste) :
+
+- **Quantiles 10 % et 90 % des écarts relatifs passés** : couverture **en baisse** (73,6 % à 6 mois, 70,4 % à 12 mois) alors que la fourchette s'élargit. Les écarts relatifs d'été (petites consommations, grands pourcentages) et d'hiver sont mélangés : la fourchette devient trop large en hiver et trop étroite en été. **Non retenu.**
+- **Les mêmes, limités à la même saison (± 6 semaines)** : pire (66 %) : trop peu de paires, et elles viennent d'une seule année. **Non retenu.**
+- **Prédiction conforme** : la forme de la fourchette du modèle est gardée (elle suit déjà les saisons, par l'écart des scénarios météo), et ses deux demi-largeurs sont multipliées par un facteur λ, le quantile 80 % de |réel − prévu| ÷ demi-largeur sur les prévisions passées. Couverture **81,9 % / 81,7 % / 79,9 %** à 3, 6 et 12 mois au lieu de 76–77 %, et 45 séries sur 51 couvertes entre 70 et 90 % au lieu de 40. **Retenue.**
+
+Honnêtement : la fourchette conforme est plus large (69 % du réel contre 58 %) et son score d'intervalle est un peu moins bon (95 % contre 89 %). Le score de Winkler juge qu'une fourchette étroite qui rate un peu plus souvent est « plus efficace ». Mais une fourchette annoncée à 80 % qui contient le réel 3 fois sur 4 trompe le lecteur ; la page dit « fourchette à 80 % », elle doit le tenir.
+
+### 4.5 Valeurs aberrantes avant calage — sans effet ici
+
+Retirer, à chaque origine, les semaines à plus de 10 fois la médiane connue avant le calage, l'erreur du modèle et les scénarios ne change aucun chiffre. Deux raisons : l'intégration écarte déjà du calage les résidus au-delà de 5 écarts-types robustes, et son erreur type est robuste (médiane) ; la seule valeur grossière du jeu est dans les dernières semaines du 6412, après toutes les origines testées. **Non retenu, faute d'effet mesurable.** Là où l'aberration fait vraiment du dégât, c'est dans les totaux (section 6) et dans le score du test de la page : sur la chaleur du 6412, la semaine aberrante fait passer l'erreur affichée par la page de 20,7 % à **40,4 %** à 6 mois (le test de la page la compte comme une erreur de prévision).
+
+## 5. Ce qui est retenu, et ce que la pandémie change
+
+**Retenu : calendrier norvégien imposé + fourchette recalibrée par prédiction conforme.** Sur l'ensemble, à 6 mois : erreur médiane 20,0 % → 19,6 %, MAPE 22,8 % → 21,7 %, 32 séries améliorées et 6 dégradées, couverture 76,5 % → 81,7 %, séries nettement meilleures que la naïve 34 → 42 (aucune nettement moins bonne). Mêmes conclusions à 3 et 12 mois. Ajouter la base des degrés-jours par série gagne encore 0,2 point d'erreur médiane mais dégrade une série de plus : pas assez pour justifier un réglage de plus.
+
+Le gain sur l'erreur est **modeste** ; il faut le dire tel quel. Le vrai gain est sur la fourchette, qui devient honnête, et sur le verdict contre la naïve.
+
+**La pandémie** (erreur cumulée à 6 mois, méthode actuelle stricte) :
+
+| Groupe | Cibles 2019 | Cibles 2020 | Cibles 2021 | Semaines de fermeture (9 mars – 4 mai 2020) | Naïve, mêmes semaines |
+|---|---:|---:|---:|---:|---:|
+| Crèches (électricité) | 18,7 % | 21,2 % | 20,1 % | 28,8 % (biais +22 %) | 24,2 % |
+| Écoles (électricité) | 20,1 % | 20,6 % | 23,4 % | 35,5 % (biais +30 %) | 31,3 % |
+| Maisons de retraite (électricité) | 11,4 % | 10,9 % | 11,5 % | 10,4 % (biais +4 %) | 10,4 % |
+| Bureaux (électricité) | 15,5 % | 11,8 % | 15,2 % | 18,9 % (biais +16 %) | 19,6 % |
+
+- Pendant la fermeture des écoles et des crèches au printemps 2020, la méthode surestime de 22 à 30 % : aucun facteur ne dit que le bâtiment est vide. C'est la seule période où la naïve fait mieux pour ces deux groupes. Les maisons de retraite, restées occupées, ne voient rien.
+- Pour les écoles, l'erreur reste plus haute en 2021 (23,4 % contre 20,1 % en 2019) : les modèles calés en partie sur 2020 apprennent une année anormale.
+- Ces chiffres sont mesurés, pas corrigés : aucun facteur « pandémie » n'a été ajouté, ce serait de l'information que personne n'avait à l'origine.
+
+## 6. Défauts de la plateforme trouvés
+
+Reproduits par `labo/scripts/defauts.js` avec le code de la page ; sortie complète dans `labo/resultats/DEFAUTS.md`. Je n'ai rien corrigé : la consigne était de ne pas toucher la plateforme.
+
+### 6.1 « Le site consomme 440 % de plus que sa référence »
+
+- **Où.** `idee-10-accueil/module.js`, `accBilan` (ligne 159), qui alimente le titre de la Vue d'ensemble (`accTitre`), le sous-titre et la carte « Écart à la référence ».
+- **Ce qu'on voit.** Bâtiment 6412, correspondance des règles : « Les usages suivis consomment **440,8 %** de plus que leur référence ». Électricité et chaleur déclarées compteurs généraux : « Le site consomme **440,3 %** de plus que sa référence », dont +983 % sur la chaleur. Sans la semaine aberrante : **−1,5 %**. Le « +441 % » du premier essai manuel est le même défaut : obtenu avec les sommes hebdomadaires du premier lecteur (non ramenées à 168 heures) ; je l'ai retrouvé à l'identique avec ce lecteur, compteurs généraux en Site et sous-compteurs en UES.
+- **Pourquoi.** La semaine du 13 décembre 2021 vaut 5,57 GWh de chaleur pour une référence de 14,2 MWh. L'intégration l'a bien repérée et **écartée du calage** (« 1 valeur écartée »), mais elle reste dans la grille CONSO, et `accBilan` additionne le réel et la référence de toutes les semaines des 12 derniers mois, sans regarder l'écart. Une seule semaine fausse fait le titre de la page.
+- **Effets associés.** La carte « Atterrissage 2021 prévu » affiche 6,75 GWh avec une fourchette de 6,75 à 6,76 GWh : le réel déjà relevé, aberration comprise, n'a pas d'incertitude, et la fourchette ne porte que sur les deux semaines restantes (`accAtterrissage`, ligne 186, et `prevAtterrissage`). Le test rétrospectif de la page Prévision compte la même semaine comme une erreur de prévision (40,4 % d'erreur au lieu de 20,7 %, section 4.5). Enfin, quand les règles laissent l'énergie « À préciser », `accBilan` additionne électricité et chaleur dans une même ligne.
+- **Correctif proposé.** (1) Que l'intégration transmette les semaines qu'elle a écartées (par exemple une ligne « hors calage » dans la grille `INTEGRATION`, ou une colonne de drapeaux), et que `accBilan`, `prevRetro` et `prevAtterrissage` les excluent des totaux en le disant : « 1 semaine aberrante écartée (S50 2021, +5,6 GWh) ». (2) À défaut, dans `accBilan`, ignorer une période dont l'écart dépasse un seuil absurde (par exemple |réel − référence| > 10 × référence) et l'annoncer. (3) Donner le pourcentage par énergie quand il y en a plusieurs, ou refuser de les additionner quand l'énergie est « À préciser ».
+
+### 6.2 « Une surconsommation en cours coûte 0 Wh par mois »
+
+- **Où.** `idee-10-accueil/module.js`, `accDerives` (ligne 173) et `accSous` (ligne 253).
+- **Ce qu'on voit.** 6412 avec tous ses compteurs (ElImp et HtTot généraux, les autres en UES) : « Sur 12 mois · +5,53 GWh · une surconsommation en cours **coûte 0 Wh par mois** si rien ne change ». La surconsommation en cours est celle du sous-compteur `ElBoil` (chaudière électrique), qui coûte en réalité 27,4 MWh, soit 4 077 €, par mois ; la carte « Que faire ensuite » affiche d'ailleurs bien ce montant.
+- **Pourquoi.** `accDerives` compte dans `nb` **toutes** les surconsommations en cours, mais ne valorise que celles qui ne sont pas comptées deux fois (`comptes` : compteurs généraux, ou UES sans compteur général de leur énergie). Ici, la seule dérive est une UES dont le compteur général (ElImp) ne dérive pas : `comptes` est vide, donc `cout3` vaut `null` (liste vide) et `wh3` vaut 0. `accSous` écrit alors le nombre de `nb` (« une surconsommation ») avec le montant de `comptes` (0), et, faute de coût, bascule sur `fmtEnergie(0)` = « 0 Wh ».
+- **Ce n'est pas le prix de la chaleur.** Avec un prix saisi pour la chaleur (60 €/MWh), la phrase reste « coûte 0 Wh par mois » (scénario E de `DEFAUTS.md`) ; la dérive en cause est d'ailleurs sur l'électricité, qui a un prix. L'absence de prix produit un défaut voisin, qui existe aussi : quand aucune dérive comptée n'a de prix, la phrase dit « une surconsommation en cours coûte 27,4 MWh par mois » (un verbe de coût avec une unité d'énergie, scénario F), et quand certaines seulement en ont un, `cout3` additionne les euros des énergies valorisées et ignore les autres sans le dire (`.filter(v => v != null)`).
+- **Correctif proposé.** (1) Compter et valoriser le même ensemble : `nb` = `comptes.length` dans la phrase, avec en complément « dont 1 dans un usage suivi dont le compteur général ne dérive pas (4 077 € par mois) » ; ou bien valoriser les UES quand leur compteur général ne dérive pas (elles ne sont alors pas comptées deux fois). (2) N'afficher un coût que si toutes les dérives comptées ont un prix ; sinon « représente X MWh par mois (prix non renseigné pour : Chaleur) ». (3) Ne jamais écrire un montant nul pour une surconsommation : un 0 doit déclencher l'autre formulation.
+
+### 6.3 Autres constats
+
+- **Le test de la page Prévision est optimiste** (section 3) : équations calées sur tout l'historique. Correctif : recalage à chaque origine dans `prevRetro`, ou une phrase dans la note du test.
+- **Les règles de l'intégration** ne reconnaissent pas une colonne nommée `DJ17` comme degrés-jours (le motif cherche « dju » ou « degre ») et laissent l'énergie « À préciser » et le niveau en UES pour un fichier qui n'en dit pas plus : la personne doit corriger le tableau, ce que la page lui demande déjà. Ajouter `\bdj\d*\b` et `\bhdd\b` aux motifs de facteurs serait simple.
+- **Les seuils de sélection des facteurs** écartent les variables calendrier même quand elles améliorent la prévision (section 4.3). Pour la Prévision, imposer le calendrier (connu d'avance) serait plus utile qu'un test de R².
+
+## 7. Limites
+
+- **Des bâtiments publics, pas une usine.** L'outil est fait pour des sites industriels, avec des facteurs de production. Ici, le seul facteur est la météo, et l'occupation (vacances, pandémie) n'est connue que par le calendrier. Les conclusions sur le calendrier ne se transposent pas telles quelles à une usine, où le plan de production joue ce rôle.
+- **La pandémie** perturbe 2020 et une partie de 2021, soit près de la moitié des cibles testées. Elle est mesurée (section 5) mais aucune méthode ne la prévoit.
+- **Historique court** : trois à quatre ans, dont la première année ne sert qu'à démarrer. Les premières origines ont un an de données pour caler le modèle, ce qui pénalise toutes les méthodes de la même façon.
+- **Prévisions qui se chevauchent** : les paires d'une même série ne sont pas indépendantes ; les écarts de quelques dixièmes de point entre variantes sont à lire avec le nombre de séries améliorées et dégradées, plus parlant.
+- **Calendrier approché**, dates des vacances de Drammen non vérifiées (pas d'accès au réseau). Un calendrier exact ferait sans doute un peu mieux.
+- **Chaleur** : 6 séries seulement, dont 2 courtes ; les conclusions la concernant sont fragiles.
+- **Ce qui n'a pas été essayé** : nettoyage des valeurs aberrantes au pas horaire, modèles à changement de régime, prévision météo réelle au lieu des années analogues, facteur d'occupation mesuré.
+- **Granularité des commits** : les variantes ont été codées ensemble dans `labo-banc.js` puis mesurées en une passe ; elles n'ont donc pas un commit chacune. Le recalibrage conforme et saisonnier a été ajouté après la première passe, quand les quantiles bruts ont échoué.
+
+## 8. Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `labo/scripts/lancer.sh` | Tout relancer, d'une commande |
+| `labo/scripts/drammen.py` | Lecture d'un fichier horaire du jeu (métadonnées, colonnes, unités) |
+| `labo/scripts/convertir.py` | Semaines ISO, degrés-jours aux bases 10 à 22 °C, `batiments.csv` |
+| `labo/scripts/mesurer.js` | Un banc par bâtiment, en parallèle ; liste des variantes ; `mesures.jsonl`, `detail.csv` |
+| `labo/scripts/labo-banc.js` | Code exécuté dans la portée de la page : intégration, tests, variantes, contrôles |
+| `labo/scripts/resumer.js` | `RESUME.md` (versionné) et `series.csv` |
+| `labo/scripts/defauts.js` | Reproduction des défauts de la Vue d'ensemble, `DEFAUTS.md` (versionné) |
+| `labo/resultats/` | Résultats ; CSV et JSONL ignorés par git |
+
+Pour une partie des bâtiments : `node labo/scripts/mesurer.js --batiments 6412,6416` (écrit `mesures-partiel.jsonl` et `detail-partiel.csv`).
+
+## Source des données
+
+COFACTOR Drammen Buildings Dataset (45 bâtiments publics de Drammen, Norvège, relevés horaires), Zenodo, DOI [10.5281/zenodo.14752397](https://doi.org/10.5281/zenodo.14752397), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Les données ont été agrégées à la semaine et transformées (degrés-jours, sommes hebdomadaires) pour ce laboratoire ; elles ne sont pas redistribuées dans ce dépôt.
