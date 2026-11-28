@@ -777,7 +777,7 @@ body { background: var(--plan); font: 14px/1.5 var(--f-texte); -webkit-font-smoo
 table, .tuile .val, .acc-montant, .dsn-chiffre, input, select { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--dsn-accent); outline-offset: 2px; }
 .contenu { position: relative; isolation: isolate; }
-.contenu::before { content: ""; position: absolute; z-index: -1; top: -140px; left: 28%; width: min(780px, 70%); height: 460px; background: var(--dsn-halo); pointer-events: none; }
+.contenu::before { content: ""; position: absolute; z-index: -1; top: -140px; left: 24%; width: min(1500px, 70%); height: 460px; background: var(--dsn-halo); pointer-events: none; }
 .entete h1 { font: 600 26px/1.15 var(--f-texte); letter-spacing: -.015em; }
 .carte-tete h2, .fiche h3, .evaluation h3, .rev-section h3, .rev-document h3, .evl-h3, .itg-titre, .ia-tete h2, .acc-bulle h2 { font-family: var(--f-texte); font-weight: 600; letter-spacing: -.005em; }
 .carte-tete h2 { font-size: 16px; }
@@ -913,7 +913,7 @@ td { border-bottom-color: var(--grille); }
 .dsn-puce[disabled] { opacity: .5; cursor: default; }
 .dsn-etoile { color: var(--dsn-accent); }
 /* ---- Barre « Posez une question sur ce site » ---- */
-.dsn-barre { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.dsn-barre { display: flex; flex-direction: column; gap: 10px; }
 .dsn-demande { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--bord); border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: var(--dsn-ombre-haute); }
 .dsn-demande:focus-within { border-color: var(--dsn-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsn-accent) 22%, transparent), var(--dsn-ombre-haute); }
 .dsn-loupe { color: var(--muet); flex: none; }
@@ -957,6 +957,17 @@ p.dsn-mode { margin: 0; }
   .dsn-puce { font-size: 13px; padding: 6px 12px; }
 }
 @media print { .dsn-barre, .dsn-choix { display: none !important; } .dsn-puce, .dsn-carte-rep, .dsn-demande { box-shadow: none; } }
+
+/* Toute la largeur de l'écran : plus de colonne plafonnée à 1 380 px ; marges qui suivent la largeur */
+.contenu { max-width: none; padding-left: clamp(20px, 2.4vw, 48px); padding-right: clamp(20px, 2.4vw, 48px); }
+.acc-deux { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: stretch; }
+.acc-deux.acc-deux-egal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.acc-pile { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.acc-pile > .acc-suite { flex: 1; }
+.acc-vue .dsn-barre .dsn-puces, .acc-vue .dsn-barre [class*="puces"] { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 1700px) { .acc-titre { max-width: none; } }
+@media (max-width: 980px) { .acc-deux, .acc-deux.acc-deux-egal { grid-template-columns: minmax(0, 1fr); } }
+.avis, .cnt-bandeau, .acc-sous, .chapeau { max-width: none; }
 
 </style>
 </head>
@@ -7343,9 +7354,11 @@ function accPage() {
     "Method (every figure comes from the Drifts and Forecast pages): gap = actual − baseline over the last 12 months of the site-level meters (otherwise the SEUs); cost and CO₂e use the Drifts page's assumptions. Monthly cost of an ongoing drift = the Drifts page's 3-month projection ÷ 3: it is not a forecast. Landing = Forecast page, default settings (drift not extended), 80% range. Reliable model: error filled in and R² of at least 0.75."));
   return [h("div", { class: "acc-vue" }, titre, barre,                // la réponse d'abord dans le document ; la barre s'affiche au-dessus (CSS)
     h("div", { class: "acc-trois" }, cEcart, cAtt, cQual),
-    d.liste.length ? h("div", { class: "acc-deux" }, accBarres(d), corrige) : accBarres(d),
+    // deux colonnes qui remplissent la largeur : à gauche les dérives et la suite à donner, à droite « si on corrige »
+    corrige ? h("div", { class: "acc-deux" }, h("div", { class: "acc-pile" }, accBarres(d), suiteCarte), corrige)
+      : h("div", { class: "acc-deux acc-deux-egal" }, accBarres(d), suiteCarte),
     d.liste.length ? accTableau(d, sujet) : null,
-    suiteCarte, note)];
+    note)];
 }
 
 /* ---- 3. Bandeau « données fictives », sur chaque page tant que le site fictif est chargé ---- */
