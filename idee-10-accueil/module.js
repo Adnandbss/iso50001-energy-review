@@ -158,28 +158,44 @@ function accPlusLourde() { try { return typeof drvConstat === "function" ? drvCo
 /* Écart à la référence sur les 12 derniers mois de données, par énergie, au niveau Site (à défaut, somme des UES). */
 function accBilan(m) {
   const site = m.series.filter(x => x.groupe === "site" && x.nbPoints), series = site.length ? site : m.series.filter(x => x.groupe === "ues" && x.nbPoints);
-  const de = Math.max(m.debut, m.fin - 365 * JOUR + 1), parEnergie = new Map();
+  const de = Math.max(m.debut, m.fin - 365 * JOUR + 1), parEnergie = new Map(), aberrants = [];
   for (const sr of series) {
     const e = parEnergie.get(sr.energie) || { energie: sr.energie, reel: 0, ref: 0, n: 0 };
-    m.dates.forEach((t, j) => { if (t >= de && t <= m.fin && sr.conso[j] != null && sr.ref[j] != null) { e.reel += sr.conso[j]; e.ref += sr.ref[j]; e.n++; } });
+    const ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set();   // erreurs de relevé (page Prévision) : hors des totaux
+    m.dates.forEach((t, j) => {
+      if (!(t >= de && t <= m.fin && sr.conso[j] != null && sr.ref[j] != null)) return;
+      if (ab.has(j)) { aberrants.push({ sr, j }); return; }
+      e.reel += sr.conso[j]; e.ref += sr.ref[j]; e.n++;
+    });
     parEnergie.set(sr.energie, e);
   }
   const lignes = [...parEnergie.values()].filter(e => e.n).map(e => Object.assign(e, { ecart: e.reel - e.ref, cout: coutDe(e.energie, e.reel - e.ref), co2: co2De(e.energie, e.reel - e.ref) }));
   const tous = (k) => lignes.length && lignes.every(e => e[k] != null) ? somme(lignes.map(e => e[k])) : null;
   const reel = somme(lignes.map(e => e.reel)), ref = somme(lignes.map(e => e.ref));
-  return { niveau: site.length ? "site" : "ues", de, mois: Math.round((m.fin - de) / JOUR / 30.44), lignes, reel, ref, ecart: reel - ref, pct: ref > 0 ? (reel - ref) / ref : null, cout: tous("cout"), co2: tous("co2") };
+  return { niveau: site.length ? "site" : "ues", de, mois: Math.round((m.fin - de) / JOUR / 30.44), lignes, reel, ref, ecart: reel - ref, pct: ref > 0 ? (reel - ref) / ref : null, cout: tous("cout"), co2: tous("co2"), aberrants };
+}
+/* « 1 relevé aberrant écarté : Chaleur S50 2021 (…) », pour la carte de l'écart ; null s'il n'y en a pas. */
+function accAberrants(B) {
+  if (!B.aberrants.length || typeof aberrantsTexte !== "function") return null;
+  const parSerie = new Map();
+  for (const x of B.aberrants) { if (!parSerie.has(x.sr)) parSerie.set(x.sr, []); parSerie.get(x.sr).push(x.j); }
+  return [...parSerie].map(([sr, l]) => aberrantsTexte(sr, l, true)).join(" ; ") + Lg(" : erreur de relevé probable, hors du total.", ": probable reading error, left out of the total.");
 }
 /* Dérives en cours : mêmes règles que le constat de la page Dérives (sur toutes les données), coût mensuel = projection sur 3 mois ÷ 3. */
 function accDerives() {
   const D = derives(), avecSite = new Set(D.analyses.filter(A => A.serie.groupe === "site").map(A => A.serie.energie));
   const ouverts = D.episodes.filter(ep => ep.ouvert && ep.ecart > 0);
   const comptes = ouverts.filter(ep => ep.groupe === "site" || !avecSite.has(ep.energie));     // sans double compte, comme la page Dérives
-  const c3 = comptes.map(ep => coutDe(ep.energie, projectionDe(ep).wh3mois)).filter(v => v != null);
+  const siteDerive = new Set(comptes.filter(ep => ep.groupe === "site").map(ep => ep.energie));
+  const c3 = comptes.map(ep => coutDe(ep.energie, projectionDe(ep).wh3mois)), complet = c3.length && c3.every(v => v != null);   // un coût seulement si chaque dérive a un prix
   const fiche = ep => { const p = projectionDe(ep), wh = p.wh3mois / 3; return { ep, p, whMois: wh, euroMois: coutDe(ep.energie, wh), co2Mois: co2De(ep.energie, wh), instruit: accInstruit(ep) }; };
   const liste = ouverts.map(fiche), parCout = liste.every(x => x.euroMois != null);
   liste.sort((a, b) => parCout ? b.euroMois - a.euroMois : b.whMois - a.whMois);
   const sites = liste.filter(x => x.ep.groupe === "site").map(x => Object.assign(x, { d: decomposerSite(x.ep) })).filter(x => x.d.lignes.length && x.ep.ecart > 0 && x.d.reste > 0);
-  return { D, liste, nb: ouverts.length, cout3: c3.length ? somme(c3) : null, wh3: somme(comptes.map(ep => projectionDe(ep).wh3mois)), sites,
+  // usages suivis qui dérivent alors que le compteur général de leur énergie ne dérive pas : hors du total (pas de double compte), mais dits à part
+  const isolees = liste.filter(x => !comptes.includes(x.ep) && !siteDerive.has(x.ep.energie));
+  return { D, liste, nb: ouverts.length, nbComptes: comptes.length, cout3: complet ? somme(c3) : null, wh3: somme(comptes.map(ep => projectionDe(ep).wh3mois)),
+    sansPrix: [...new Set(comptes.filter(ep => coutDe(ep.energie, 1) == null).map(ep => ep.energie))], isolees, sites,
     economies: D.episodes.filter(ep => ep.ouvert && ep.ecart < 0).length };
 }
 /* Atterrissage de l'année civile, par compteur de niveau Site, avec la fonction de la page Prévision et ses réglages par défaut. */
@@ -254,10 +270,29 @@ function accSous(K) {
   const B = K.bilan, d = K.der;
   const duree = B.mois >= 11.5 ? Lg("Sur 12 mois", "Over 12 months") : Lg("Sur " + B.mois + " mois", "Over " + B.mois + " months");
   const morceaux = [duree, B.pct == null ? null : fmtEnergie(B.ecart, true), B.cout == null ? null : fmtEuros(B.cout, true)];
-  morceaux.push(!d.nb ? Lg("aucune surconsommation en cours", "no overconsumption under way")
-    : Lg(d.nb === 1 ? "une surconsommation en cours coûte " : d.nb + " surconsommations en cours coûtent ", d.nb === 1 ? "one ongoing overconsumption costs " : d.nb + " ongoing overconsumptions cost ")
-      + (d.cout3 != null ? fmtEuros(d.cout3 / 3) : fmtEnergie(d.wh3 / 3)) + Lg(" par mois si rien ne change", " per month if nothing changes"));
+  morceaux.push(accPhraseDerives(d));
   return morceaux.filter(Boolean).join(" · ");
+}
+/* Surconsommations en cours : le nombre et le montant portent sur le même ensemble (sans double compte) ; un montant en euros seulement si
+   chaque dérive a un prix, sinon en énergie, et jamais un montant nul. Les usages suivis dont le compteur général ne dérive pas sont dits à part. */
+function accPhraseDerives(d) {
+  if (!d.nb) return Lg("aucune surconsommation en cours", "no overconsumption under way");
+  const n = d.nbComptes, un = n === 1, parMois = Lg(" par mois si rien ne change", " per month if nothing changes");
+  let txt = "";
+  if (n) {
+    txt = un ? Lg("une surconsommation en cours", "one ongoing overconsumption") : Lg(n + " surconsommations en cours", n + " ongoing overconsumptions");
+    if (d.cout3 != null && d.cout3 > 0) txt += Lg(un ? " coûte " : " coûtent ", un ? " costs " : " cost ") + fmtEuros(d.cout3 / 3) + parMois;
+    else if (d.wh3 > 0) txt += Lg(un ? " représente " : " représentent ", un ? " amounts to " : " amount to ") + fmtEnergie(d.wh3 / 3) + parMois
+      + (d.sansPrix.length ? Lg(" (prix non renseigné : ", " (no price set: ") + d.sansPrix.join(", ") + ")" : "");
+  }
+  const I = d.isolees;
+  if (I.length) {
+    const prix = I.every(x => x.euroMois != null), montant = prix ? fmtEuros(somme(I.map(x => x.euroMois))) : fmtEnergie(somme(I.map(x => x.whMois)));
+    const qui = I.length === 1 ? Lg("une dans l'usage suivi « " + I[0].ep.serie + " »", "one in the tracked use “" + I[0].ep.serie + "”") : Lg(I.length + " dans des usages suivis", I.length + " in tracked uses");
+    txt += (n ? Lg(", et ", ", and ") : Lg("aucune surconsommation en cours sur les compteurs généraux, mais ", "no ongoing overconsumption on the main meters, but "))
+      + qui + Lg(" dont le compteur général ne dérive pas (", " whose main meter does not drift (") + montant + Lg(" par mois)", " per month)");
+  }
+  return txt;
 }
 /* Carte chiffrée : libellé, grand chiffre (unité en petit), pastille, détail. */
 function accCarteChiffre(cls, lib, val, unite, pastille, det) {
@@ -336,7 +371,9 @@ function accPage() {
   const [vE, uE] = accCouper(fmtEnergie(B.ecart, true));
   const cEcart = accCarteChiffre("acc-ecart", accT("Écart à la référence, 12 derniers mois", "Gap to baseline, last 12 months"), B.pct == null ? "–" : vE, B.pct == null ? null : uE,
     B.cout == null ? null : accPastille(B.cout > 0 ? "rouge" : "vert", (B.cout > 0 ? "▲ " : "▼ ") + fmtEuros(B.cout, true) + Lg(" sur 12 mois", " over 12 months")),
-    [B.pct == null ? null : fmtPct(B.pct, true) + Lg(" de la référence", " of the baseline"), B.co2 == null ? null : fmtCO2(B.co2, true)].filter(Boolean).join(" · "));
+    h("span", null, [B.pct == null ? null : fmtPct(B.pct, true) + Lg(" de la référence", " of the baseline"), B.co2 == null ? null : fmtCO2(B.co2, true),
+      B.lignes.length > 1 ? B.lignes.filter(e => e.ref > 0).map(e => tr(e.energie) + " " + fmtPct(e.ecart / e.ref, true)).join(", ") : null].filter(Boolean).join(" · "),
+      accAberrants(B) ? h("span", { class: "acc-aberrants" }, " · " + accAberrants(B)) : null));
   let cAtt;
   const lienPrev = texte => accPage1("prevision") ? h("button", { class: "lien", type: "button", onclick: () => aller("prevision") }, texte) : null;
   if (A.ok) {
