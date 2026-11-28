@@ -182,5 +182,22 @@ async function test() {
   for (const o of ONGLETS) { let ok = true; try { etat.onglet = o[0]; rendre(); } catch (e) { ok = false; console.log(e); } verifier(ok && !/\[object|undefined|NaN/.test(texteApp()), "en : la page « " + o[0] + " » se rend sans texte suspect"); }
   LANGUE = "fr"; CACHE_TR.clear(); cacheDerives = null; aller("ensemble");
   verifier(!/\[object|undefined|NaN/.test(texteApp()), "fr : vue d'ensemble sans texte suspect");
+  /* Choix du thème : système, clair, sombre */
+  const racine = document.documentElement, feuille = dsnFeuilleTheme();
+  verifier(/:root:not\(\[data-theme="light"\]\)\{color-scheme:dark;/.test(feuille) && /:root\[data-theme="dark"\]\{color-scheme:dark;/.test(feuille) && /^:root\{color-scheme:light;/.test(feuille),
+    "thème : le sombre suit le système sauf choix clair, et s'impose sur choix sombre");
+  aller("ensemble");
+  const boutonsTheme = () => trouver(document.getElementById("app"), n => n.tagName === "BUTTON" && /^Thème : /.test(n.getAttribute("aria-label") || ""));
+  verifier(boutonsTheme().length === 3, "thème : trois boutons dans le menu (système, clair, sombre)");
+  dsnChoisirTheme("light");
+  verifier(racine.getAttribute("data-theme") === "light" && localStorage.getItem(DSN_CLE_THEME) === "light" && dsnLireTheme() === "light", "thème clair : posé sur <html> et retenu dans ce navigateur");
+  verifier(boutonsTheme().find(b => /clair/.test(b.getAttribute("aria-label"))).getAttribute("aria-pressed") === "true", "thème clair : son bouton est enfoncé après redessin");
+  dsnChoisirTheme("dark");
+  verifier(racine.getAttribute("data-theme") === "dark" && localStorage.getItem(DSN_CLE_THEME) === "dark", "thème sombre : posé et retenu");
+  dsnChoisirTheme("auto");
+  verifier(!racine.hasAttribute("data-theme") && localStorage.getItem(DSN_CLE_THEME) === null && dsnLireTheme() === "auto", "thème système : attribut retiré, rien de retenu");
+  localStorage.setItem(DSN_CLE_THEME, "n'importe quoi");
+  verifier(dsnLireTheme() === "auto", "thème : une valeur inconnue revient au système");
+  localStorage.removeItem(DSN_CLE_THEME);
   verifier(__reseau.length === 0, "aucun appel réseau");
 }

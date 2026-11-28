@@ -106,7 +106,33 @@ const DSN_THEME = {
 };
 function dsnFeuilleTheme() {
   const bloc = (o, schema) => ":root{color-scheme:" + schema + ";" + Object.entries(o).map(([k, v]) => "--" + k + ":" + v).join(";") + "}";
-  return bloc(DSN_THEME.clair, "light") + "\n@media (prefers-color-scheme: dark){" + bloc(DSN_THEME.sombre, "dark") + "}";
+  const sombre = bloc(DSN_THEME.sombre, "dark").slice(":root".length);
+  // le sombre suit le système, sauf choix explicite dans le menu (data-theme sur <html>)
+  return bloc(DSN_THEME.clair, "light") + "\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"])" + sombre + "}\n:root[data-theme=\"dark\"]" + sombre;
+}
+
+/* ---- Choix du thème : système, clair ou sombre. Préférence de ce navigateur seulement (localStorage), jamais dans une copie figée. ---- */
+const DSN_CLE_THEME = "revue-energetique.dsn.theme";
+const DSN_THEMES = [["auto", "Système", "System", "M8 2.5a5.5 5.5 0 1 0 0 11V2.5z"], ["light", "Clair", "Light", "M8 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"],
+  ["dark", "Sombre", "Dark", "M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7z"]];
+function dsnLireTheme() { try { const v = localStorage.getItem(DSN_CLE_THEME); return v === "light" || v === "dark" ? v : "auto"; } catch (e) { return "auto"; } }
+function dsnAppliquerTheme(v) {
+  const r = document.documentElement;
+  if (v === "light" || v === "dark") r.setAttribute("data-theme", v); else r.removeAttribute("data-theme");
+}
+function dsnChoisirTheme(v) {
+  try { if (v === "auto") localStorage.removeItem(DSN_CLE_THEME); else localStorage.setItem(DSN_CLE_THEME, v); } catch (e) {}
+  dsnAppliquerTheme(v);
+  if (etat.modele) rendre(); else app.replaceChildren(accueil());          // les graphiques se redessinent avec les nouvelles couleurs
+}
+dsnAppliquerTheme(dsnLireTheme());                                        // avant le premier affichage : pas d'éclair de l'autre thème
+ajouterTraductions([["Thème", "Theme"], ["Thème : système", "Theme: system"], ["Thème : clair", "Theme: light"], ["Thème : sombre", "Theme: dark"]]);
+function dsnChoixTheme() {
+  const courant = dsnLireTheme();
+  return h("div", { class: "segments dsn-themes", role: "group", "aria-label": "Thème" }, DSN_THEMES.map(([v, fr, en, d]) =>
+    h("button", { type: "button", "aria-pressed": String(courant === v), title: "Thème : " + fr.toLowerCase(), "aria-label": "Thème : " + fr.toLowerCase(), onclick: () => dsnChoisirTheme(v) },
+      s("svg", { viewBox: "0 0 16 16", width: 15, height: 15, fill: v === "auto" ? "currentColor" : "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
+        v === "auto" ? [s("circle", { cx: 8, cy: 8, r: 5.5, fill: "none" }), s("path", { d: d, stroke: "none" })] : s("path", { d: d })))));
 }
 (function dsnPoserTheme() {
   try {

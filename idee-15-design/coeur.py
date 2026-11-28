@@ -9,4 +9,7 @@ def patch(js, remplacer):
                        '    h("h1", null, dsnLogo(), h("span", null, "Revue énergétique")),')
     # 3. Grand chiffre des tuiles : l'unité en petit (le texte reste le même, espace compris).
     js = remplacer(js, 'h("div", { class: "val" }, val)', 'h("div", { class: "val" }, dsnUnite(val))')
+    # 4. Choix du thème (système, clair, sombre) à côté du choix de langue, dans le menu et sur l'accueil.
+    js = remplacer(js, 'h("div", { class: "pied" }, choixLangue(),', 'h("div", { class: "pied" }, h("div", { class: "dsn-reglages" }, choixLangue(), dsnChoixTheme()),')
+    js = remplacer(js, '"Ouvrir un projet") : null, choixLangue()),', '"Ouvrir un projet") : null, choixLangue(), dsnChoixTheme()),')
     return js
