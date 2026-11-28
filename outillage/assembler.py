@@ -93,7 +93,18 @@ function erreurReseauIA(api, ms) {
                        'modele: "gemini-3.5-flash-lite", modeles: ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-hydrogen"]')
     return js
 
+def theme_pilotable(css):
+    """Le thème sombre du coeur suit le système, sauf choix explicite : data-theme="light" ou "dark" sur <html>."""
+    import re
+    m = re.search(r"@media \(prefers-color-scheme: dark\) \{\n  :root \{(.*?)\n  \}\n\}", css, re.S)
+    assert m, "bloc sombre du coeur introuvable"
+    corps = m.group(1)
+    nouveau = ("@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {" + corps + "\n  }\n}\n"
+               ":root[data-theme=\"dark\"] {" + corps + "\n}")
+    return css[:m.start()] + nouveau + css[m.end():]
+
 def correctifs_css(css):
+    css = theme_pilotable(css)
     css += """
 /* bloc replié commun (repli) */
 details.repli { margin-top: 10px; border-top: 1px solid var(--bord); padding-top: 8px; }

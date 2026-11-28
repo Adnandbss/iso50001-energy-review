@@ -201,3 +201,8 @@ p.dsn-mode { margin: 0; }
 @media (min-width: 1700px) { .acc-titre { max-width: none; } }
 @media (max-width: 980px) { .acc-deux, .acc-deux.acc-deux-egal { grid-template-columns: minmax(0, 1fr); } }
 .avis, .cnt-bandeau, .acc-sous, .chapeau { max-width: none; }
+
+/* choix du thème, à côté du choix de langue */
+.dsn-reglages { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dsn-themes button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; }
+@media print { .dsn-themes { display: none; } }
