@@ -443,6 +443,9 @@ function simLigneFacteur(sc, k, res) {
   const poser = nv => { sc.reglages[f.nom] = Object.assign({}, r, nv); rendre(); };
   const puce = (t, type, v) => h("button", { type: "button", class: "btn petit", "aria-pressed": String(actif && r.type === type && r.v === v), onclick: () => poser({ type, v }) }, t);
   const nbModeles = sim.eq.series.filter(e => e.ok && e.coef.some(c => c[k] !== 0)).length, chiffre = r.type === "pct" || r.type === "abs";
+  // Liste d'unité : second champ du libellé « Variation », que le <label> ne nomme pas ; elle reçoit son propre nom.
+  const unite = liste([{ v: "pct", t: "%" }, { v: "abs", t: "unités, à chaque période" }], r.type === "abs" ? "abs" : "pct", v => poser({ type: v, v: chiffre ? r.v : 0 }));
+  unite.setAttribute("aria-label", Lg("Unité de la variation de " + f.nom, "Unit of the change of " + f.nom));
   return h("div", { class: "sim-facteur" },
     h("div", { class: "sim-nom" }, h("b", null, f.nom), h("small", null, !hst.n ? "aucune valeur dans l'historique" : Lg("observé de " + nf(hst.min, 2) + " à " + nf(hst.max, 2) + " ; présent dans " + nbModeles + " modèle(s)", "observed from " + nf(hst.min, 2) + " to " + nf(hst.max, 2) + "; used in " + nbModeles + " model(s)"))),
     h("div", { class: "filtres" },
@@ -450,7 +453,7 @@ function simLigneFacteur(sc, k, res) {
       filtre("Variation", h("span", { class: "dates" },
         h("input", { type: "number", step: "any", inputmode: "decimal", value: chiffre && r.v ? String(r.v) : "", placeholder: "0", "aria-label": Lg("Variation de ", "Change of ") + f.nom,
           onchange: e => { const x = Number(e.target.value); poser({ type: chiffre ? r.type : "pct", v: e.target.value.trim() === "" || !isFinite(x) ? 0 : chiffre && r.type === "abs" ? x : Math.max(-100, x) }); } }),
-        liste([{ v: "pct", t: "%" }, { v: "abs", t: "unités, à chaque période" }], r.type === "abs" ? "abs" : "pct", v => poser({ type: v, v: chiffre ? r.v : 0 })))),
+        unite)),
       filtre("Appliquée", liste(["tout", "hiver", "ete"].map(v => ({ v, t: simSaison(v) })), r.saison, v => poser({ saison: v }))),
       actif ? h("button", { class: "lien", onclick: () => { delete sc.reglages[f.nom]; rendre(); } }, "Effacer") : null),
     !actif ? null : h("div", { class: "note" + (ex ? " attention" : "") }, simDecrire(f.nom, r) + ". ",
