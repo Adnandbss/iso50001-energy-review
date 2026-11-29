@@ -62,10 +62,11 @@ const DERIVES_LAB = (() => {
   }
 
   /* Intervalle à 95 % de la médiane, par rééchantillonnage des séries (les cas d'une même série ne sont pas indépendants).
-     valeursParSerie : un tableau de valeurs par série. Rend [bas, haut], ou null sans valeur. */
+     valeursParSerie : un tableau de valeurs par série (vide pour une série sans valeur : elle reste dans le tirage).
+     Rend [bas, haut], ou null sans valeur. */
   function bootstrapMediane(valeursParSerie, rng, B = 1000, stat = mediane) {
-    const S = valeursParSerie.filter(v => v && v.length);
-    if (!S.length) return null;
+    const S = valeursParSerie.filter(Array.isArray);
+    if (!S.some(v => v.length)) return null;
     const meds = [];
     for (let b = 0; b < B; b++) {
       const tirage = [];
