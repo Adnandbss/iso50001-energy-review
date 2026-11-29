@@ -290,6 +290,17 @@ async function test() {
   verifier(/Voir le graphique/.test(texte) && /Somme des UES/.test(texte), "les cartes se rendent aussi en tableau");
   etat.tables.clear(); sim.sens = "pct"; etat.gran = "week";
   const fr = page();
+  // Listes des lignes de facteur : la liste d'unité porte un nom qui cite le facteur (lu dans le modèle, aucun nom en dur), la liste « Appliquée » est nommée par son <label>
+  for (const [l, prefixe] of [["fr", "Unité de la variation de "], ["en", "Unit of the change of "]]) {
+    LANGUE = l; CACHE_TR.clear(); page();
+    const lignes = trouver(app, n => n.classList.contains("sim-facteur") && trouver(n, x => x.tagName === "OPTION" && x.getAttribute("value") === "abs").length > 0);
+    const noms = lignes.map(n => texteDe(trouver(n, x => x.tagName === "B")[0]));
+    const unites = lignes.map(n => trouver(n, x => x.tagName === "SELECT" && trouver(x, o => o.tagName === "OPTION" && o.getAttribute("value") === "abs").length)[0]);
+    verifier(lignes.length > 0 && lignes.length === etat.modele.facteurs.length && noms.every(x => etat.modele.facteurs.some(f => f.nom === x)), "simulateur (" + l + ") : une ligne par facteur du modèle (" + lignes.length + " / " + etat.modele.facteurs.length + ")");
+    verifier(unites.every((s, k) => s && s.getAttribute("aria-label") === prefixe + noms[k]), "simulateur (" + l + ") : chaque liste d'unité est nommée « " + prefixe + "<facteur> » (vu : " + unites.map(s => s && s.getAttribute("aria-label")).join(" | ") + ")");
+    const dansLabel = n => { for (let p = n.parentNode; p; p = p.parentNode) if (p.tagName === "LABEL") return true; return false; };
+    verifier(lignes.every(n => trouver(n, x => x.tagName === "SELECT").every(s => s.getAttribute("aria-label") || dansLabel(s))), "simulateur (" + l + ") : chaque liste des lignes de facteur a un nom (aria-label ou <label>)");
+  }
   LANGUE = "en"; CACHE_TR.clear();
   const en = page();
   verifier(/What-if simulator/.test(en) && /not a forecast/.test(en) && /Scenario settings/.test(en) && /Simulated gap by SEU/.test(en) && /Sensitivity: what each variable weighs/.test(en) && /Read before concluding/.test(en) && /Method\. The page reads/.test(en), "la page se rend en anglais");

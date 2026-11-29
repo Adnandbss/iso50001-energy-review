@@ -1,5 +1,9 @@
 # ISO 50001 energy review — from a Power BI report to a single-file tool with agents
 
+[![tests](https://github.com/Adnandbss/iso50001-energy-review/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Adnandbss/iso50001-energy-review/actions/workflows/tests.yml)
+
+Every push runs the bench and a headless-Chrome walkthrough of every page in light and dark at 1280 and 375 px: no console error, no external request, no horizontal overflow, named buttons and fields.
+
 **Live demo: https://adnandbss.github.io/iso50001-energy-review/** — click *Try it with a fictitious site*. Nothing to install; in the default demo mode, no data leaves your browser.
 
 An energy review dashboard for industrial sites, rebuilt from a Power BI report into **one HTML file with no dependencies and no server**. It reads the site's Excel workbook in the browser, recomputes the regression baselines, finds drifts, forecasts the coming months, and lets tool-using AI agents investigate drifts and draft the review — with every figure computed by the page, never by the model.
@@ -71,9 +75,10 @@ CONTRAT.md            the contract every module follows (hooks, rules, tests)
 
 ```bash
 outillage/tout-tester.sh .     # assemble everything and run every test suite (Node, no browser)
+bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 2,123 checks across 15 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module: 2,123 checks across 15 suites, no network allowed.
 
 ## Notes
 

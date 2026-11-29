@@ -56,3 +56,6 @@ function algArborescence(totalSite, parts, page) {
     : suivis.length ? algT("Le reste n'est suivi par aucune UES : un usage oublié peut s'y cacher.", "The rest is tracked by no SEU: a forgotten use may hide there.") : null;
   return [algReponse(titre, suite, ecarts.length > 0)].concat(page);
 }
+
+/* Noms des deux champs du filtre « Du / au », posés par coeur.py (le <label> commun ne nommait que le premier). */
+ajouterTraductions([["Début de la période", "Start of the period"], ["Fin de la période", "End of the period"]]);
