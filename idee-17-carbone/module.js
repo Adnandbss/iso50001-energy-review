@@ -405,3 +405,12 @@ if (typeof revTexteDemo === "function") {
     return t;
   };
 }
+
+/* ---- 8. Travail gardé : par classeur (module Continuité), dans le fichier projet et dans la copie figée (coeur.py) ---- */
+function cbAGarder() { return cbEstDefaut() ? null : JSON.parse(JSON.stringify(cbSaisie)); }
+function cbReprendre(d) { const s = cbValider(d); if (!s) return false; cbSaisie = s; cbEcrire(); return true; }
+function cbOublier() { cbSaisie = cbDefaut(); cbEcrire(); }
+/* Au démarrage d'une copie figée : les hypothèses de l'auteur de la copie, ou les valeurs par défaut (jamais celles du navigateur qui l'ouvre). */
+function cbFigee(d) { cbSaisie = cbValider(d) || cbDefaut(); cbMemo.clear(); }
+if (typeof CNT_PARTIES !== "undefined" && Array.isArray(CNT_PARTIES) && !CNT_PARTIES.some(p => p.id === "cb"))
+  CNT_PARTIES.push({ id: "cb", fr: "Hypothèses carbone", en: "Carbon assumptions", garder: cbAGarder, reprendre: cbReprendre, oublier: cbOublier });

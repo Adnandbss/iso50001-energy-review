@@ -182,3 +182,35 @@ async function test() {
   verifier(trouver(revNoeud, n => n.classList.contains("cb-bilan")).length === 1, "revue : carte présente après la rédaction");
   if (typeof suite === "function") await suite();
 }
+
+/* ---- 10. Continuité : partie « cb » du travail gardé, fichier projet, copie figée ---- */
+async function suite() {
+  cbSaisie = cbDefaut(); cbEcrire();
+  const P = CNT_PARTIES.find(p => p.id === "cb");
+  verifier(P && P.garder === cbAGarder && /Hypothèses carbone/.test(P.fr) && /Carbon assumptions/.test(P.en), "continuité : partie « Hypothèses carbone » déclarée");
+  verifier(cbAGarder(null) === null, "continuité : rien à garder aux valeurs par défaut");
+  cbPoser("Electricité", "partGo", "35"); cbPoser("Electricité", "residuel", "0.42", 2024); cbSaisie.gazBase = "PCI"; cbEcrire();
+  const g = cbAGarder(null);
+  verifier(g && g.energies["Electricité"].partGo === 35 && g.gazBase === "PCI", "continuité : saisie gardée");
+  verifier(JSON.stringify(cntProjet().travail.cb.d) === JSON.stringify(g), "continuité : la saisie est dans le fichier projet");
+  cbOublier();
+  verifier(cbEstDefaut(), "continuité : oublier remet les valeurs par défaut");
+  verifier(cbReprendre(JSON.parse(JSON.stringify(g))) && cbSaisie.energies["Electricité"].residuel["2024"] === 0.42 && cbSaisie.gazBase === "PCI", "continuité : reprendre rétablit la saisie");
+  verifier(!cbReprendre({ pays: "XX" }) && !cbReprendre({ energies: { E: { partGo: 150 } } }) && !cbReprendre("x") && cbSaisie.gazBase === "PCI", "continuité : une saisie illisible est refusée sans rien changer");
+  // copie figée : le texte de #donnees-figees produit par copieFigee
+  let figee = null;
+  const vraiClone = document.documentElement.cloneNode, vraiUrl = URL.createObjectURL;
+  document.documentElement.cloneNode = function () { return { querySelector: s => ({ replaceChildren() {}, set textContent(v) { if (s === "#donnees-figees") figee = v; } }), querySelectorAll: () => [], outerHTML: "" }; };
+  URL.createObjectURL = () => "blob:banc";
+  try { copieFigee(); } catch (e) { console.error(e); }
+  document.documentElement.cloneNode = vraiClone; URL.createObjectURL = vraiUrl;
+  const d = figee ? JSON.parse(figee) : null;
+  verifier(d && JSON.stringify(d.cb) === JSON.stringify(g), "copie figée : les hypothèses carbone sont dans les données incluses");
+  localStorage.setItem(CB_CLE, JSON.stringify({ pays: "autre" }));
+  cbFigee(d.cb); verifier(cbSaisie.gazBase === "PCI" && cbSaisie.energies["Electricité"].partGo === 35, "copie figée : à l'ouverture, les hypothèses de la copie");
+  cbFigee(null); verifier(cbEstDefaut(), "copie figée sans hypothèses carbone : valeurs par défaut, pas celles du navigateur");
+  cbOublier();
+  verifier(localStorage.getItem(CB_CLE) === null, "continuité : clé effacée aux valeurs par défaut");
+
+  if (typeof suite2 === "function") await suite2();
+}
