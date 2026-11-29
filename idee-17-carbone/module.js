@@ -361,3 +361,47 @@ function cbDetailCo2(ep) {
   const kg = cbEcartCo2(ep);
   return kg == null ? null : h("span", { class: "vei-detail cb-detail", title: cbT("CO₂e de l'écart : Scope 1 ou Scope 2 (approche localisation), facteur de chaque année", "CO₂e of the gap: Scope 1 or Scope 2 (location-based), each year's factor") }, fmtCO2(kg, true));
 }
+
+/* ---- 7. Revue : faits d'émissions (G1, G2…) dans le dossier, et la même carte sous la réponse de tête ---- */
+function cbFaitsRevue(D) {
+  const m = etat.modele;
+  if (!m || !D || !Array.isArray(D.faits)) return D;
+  const B = cbBilan(m, etat.de, etat.a), actives = B.parEnergie.filter(r => r.scope && r.kWh > 0);
+  if (!actives.length) return D;
+  const faits = D.faits.slice(), s2 = actives.filter(r => r.scope === 2), et = Lg(" et ", " and ");
+  let k = 0;
+  const fait = (plus, ...texte) => { k++; faits.push(Object.assign({ id: "G" + k, type: "emissions" }, plus, { fait: revF(...texte) })); };
+  const reste = ok => ok ? "" : Lg(", total incomplet", ", incomplete total");
+  if (B.scope1 != null) fait(null, "Émissions de Scope 1 (combustibles brûlés sur site) sur la période : {0} (GHG Protocol, estimation{1}).", "Scope 1 emissions (fuels burnt on site) over the period: {0} (GHG Protocol, estimate{1}).", fmtCO2(B.scope1), reste(B.complet.scope1));
+  if (s2.length) fait(null, "Scope 2 sur la période, approche localisation : {0}{1} ; approche marché : {2} ({3}).", "Scope 2 over the period, location-based: {0}{1}; market-based: {2} ({3}).",
+    fmtCO2(B.scope2lb), reste(B.complet.scope2lb), fmtCO2(B.scope2mb), [...new Set(s2.flatMap(r => [...r.motifs]))].map(cbMotif).join(" ; ") + reste(B.complet.scope2mb));
+  if (B.amont) fait(null, "Amont des combustibles et pertes en ligne (Scope 3, catégorie 3), hors Scopes 1 et 2 : {0}.", "Fuel upstream and grid losses (Scope 3, category 3), outside Scopes 1 and 2: {0}.", fmtCO2(B.amont));
+  for (const r of actives) {
+    const facteurs = [...r.parAn.keys()].sort((x, y) => x - y).map(y => { const F = cbFacteursAn(r.energie, y);
+      return !F.lb ? Lg("aucun facteur en " + y, "no factor in " + y) : nf(F.lb.valeur, 4) + Lg(" kgCO₂e/kWh en " + y, " kgCO₂e/kWh in " + y) + (F.lb.saisi ? Lg(" (saisi)", " (entered)") : F.lb.repli ? Lg(" (valeur " + F.lb.anneeSource + ")", " (" + F.lb.anneeSource + " value)") : ""); });
+    fait({ sujet: r.energie }, "{0} : {1} sur la période, Scope {2} ; facteur{3} : {4}.", "{0}: {1} over the period, Scope {2}; {3} factor: {4}.", revQ(r.energie), fmtEnergie(r.kWh * 1000), r.scope,
+      r.scope === 2 ? Lg(" de localisation", "location-based") : Lg(" de combustion", "combustion"), facteurs.join(et));
+  }
+  return Object.assign({}, D, revIndexer(faits));
+}
+if (typeof revDossier === "function") {
+  const cbRevDossierOrigine = revDossier;
+  revDossier = function () { const D = cbRevDossierOrigine.apply(this, arguments); try { return cbFaitsRevue(D); } catch (e) { console.error(e); return D; } };
+}
+if (typeof revPeindre === "function" && typeof revNoeud !== "undefined") {
+  const cbRevPeindreOrigine = revPeindre;
+  revPeindre = function () {
+    const r = cbRevPeindreOrigine.apply(this, arguments);
+    try { const m = etat.modele, rep = m ? revNoeud.querySelector(".rev-reponse") : null; if (rep) rep.after(cbCarteBilan(m, etat.de, etat.a, { cle: "revue" })); } catch (e) { console.error(e); }
+    return r;
+  };
+}
+/* Rédacteur de démonstration : il recopie aussi les faits d'émissions, dans la section des consommations. */
+if (typeof revTexteDemo === "function") {
+  const cbTexteDemoOrigine = revTexteDemo;
+  revTexteDemo = function (faits) {
+    const t = cbTexteDemoOrigine.apply(this, arguments), g = (faits || []).filter(f => f.type === "emissions");
+    if (g.length && t && typeof t.consommations === "string") t.consommations += "\n" + g.map(f => f.fait.replace(/[.\s]+$/, "") + " [" + f.id + "].").join(" ");
+    return t;
+  };
+}
