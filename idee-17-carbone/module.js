@@ -312,3 +312,52 @@ carteValorisation = function (m) {
   } catch (e) { console.error(e); }
   return n;
 };
+
+/* ---- 6. Carte « Émissions de gaz à effet de serre » : Scope 1, Scope 2 localisation et Scope 2 marché côte à côte ---- */
+function cbOuvrirHypotheses() { try { REPLIS_OUVERTS.add("drv-valo"); } catch (e) {} aller("derives"); }
+/* o.periode : texte de la fenêtre ; o.cle : identifiant de la carte (ensemble ou revue). */
+function cbCarteBilan(m, de, a, o) {
+  o = o || {};
+  const B = cbBilan(m, de, a), s2 = B.parEnergie.filter(r => r.scope === 2 && r.kWh > 0);
+  const incomplet = ok => ok ? null : h("div", { class: "cb-incomplet" }, cbT("total incomplet", "incomplete total"));
+  const chiffre = (cls, lib, val, ok, methode) => h("div", { class: "cb-chiffre " + cls }, h("div", { class: "cb-lib" }, lib), h("div", { class: "cb-val" }, fmtCO2(val)), incomplet(val == null || ok), h("div", { class: "cb-methode" }, methode));
+  const motifs = [...new Set(s2.flatMap(r => [...r.motifs]))].map(cbMotif).join(" ; ");
+  return h("section", { class: "acc-carte cb-bilan", "data-cb": o.cle || null },
+    h("div", { class: "cb-tete" }, h("h2", null, cbT("Émissions de gaz à effet de serre (GHG Protocol)", "Greenhouse gas emissions (GHG Protocol)")),
+      h("p", { class: "cb-periode" }, o.periode || Lg("du " + fmtDate(de) + " au " + fmtDate(a), "from " + isoJour(de) + " to " + isoJour(a)))),
+    h("div", { class: "cb-trois" },
+      chiffre("cb-s1", cbT("Scope 1 · combustibles", "Scope 1 · fuels"), B.scope1, B.complet.scope1,
+        B.scope1 == null ? cbT("aucun combustible dans les données", "no fuel in the data") : cbT("combustion sur site × facteur de combustion (Base Carbone de l'ADEME)", "on-site combustion × combustion factor (ADEME Base Carbone)")),
+      chiffre("cb-s2l", cbT("Scope 2 · approche localisation", "Scope 2 · location-based"), B.scope2lb, B.complet.scope2lb,
+        B.scope2lb == null && !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : cbT("énergie achetée × facteur moyen du réseau de chaque année, combustion à la centrale seule", "purchased energy × each year's grid average factor, power-plant combustion only")),
+      chiffre("cb-s2m", cbT("Scope 2 · approche marché", "Scope 2 · market-based"), B.scope2mb, B.complet.scope2mb,
+        !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : Lg("garanties d'origine, puis facteur fournisseur, puis mix résiduel : ", "guarantees of origin, then supplier factor, then residual mix: ") + motifs)),
+    B.amont == null ? null : h("p", { class: "cb-amont" }, Lg("Hors Scopes 1 et 2 : amont des combustibles et pertes en ligne (Scope 3, catégorie 3), " + fmtCO2(B.amont) + ". Les montants en CO₂e des dérives gardent un seul facteur par énergie, amont compris.",
+      "Outside Scopes 1 and 2: fuel upstream and grid losses (Scope 3, category 3), " + fmtCO2(B.amont) + ". Drift CO₂e amounts keep one factor per energy, upstream included.")),
+    B.avertissements.length ? h("ul", { class: "cb-avert" }, B.avertissements.map(t => h("li", null, t))) : null,
+    h("p", { class: "cb-pied" }, h("button", { class: "lien", type: "button", onclick: cbOuvrirHypotheses }, cbT("Voir et modifier les hypothèses carbone", "See and change the carbon assumptions"))));
+}
+/* Vue d'ensemble : la carte suit les trois chiffres de tête, sur la même fenêtre que l'écart à la référence (12 derniers mois, compteurs de niveau Site). */
+function cbDansEnsemble(r) {
+  const m = etat.modele, trois = (r || []).map(n => n && n.querySelector ? n.querySelector(".acc-trois") : null).find(Boolean);
+  if (!m || !trois) return;
+  const W = cbFenetre(m);
+  trois.after(cbCarteBilan(m, W.de, W.a, { cle: "ensemble", periode: Lg("12 derniers mois de données, du " + fmtDate(W.de) + " au " + fmtDate(W.a) + " · compteurs de niveau Site", "Last 12 months of data, from " + isoJour(W.de) + " to " + isoJour(W.a) + " · site-level meters") }));
+}
+if (typeof PAGES_MODULES !== "undefined" && typeof PAGES_MODULES.ensemble === "function") {
+  const cbEnsembleOrigine = PAGES_MODULES.ensemble;
+  PAGES_MODULES.ensemble = function () { const r = cbEnsembleOrigine.apply(this, arguments); try { cbDansEnsemble(r); } catch (e) { console.error(e); } return r; };
+}
+/* Sous le coût mensuel d'une dérive en cours (tableau de la Vue d'ensemble) : son CO2e par mois, facteur de l'année de fin des données. */
+function cbSousLigneCo2(x) {
+  const kg = x && x.ep ? cbCo2Wh(x.ep.energie, x.whMois) : null;
+  if (kg == null) return null;
+  const cl = cbClasser(x.ep.energie);
+  return h("span", { class: "acc-sous-ligne cb-sous", title: cl.scope === 1 ? cbT("CO₂e par mois, Scope 1 (combustion)", "CO₂e per month, Scope 1 (combustion)") : cbT("CO₂e par mois, Scope 2 (approche localisation)", "CO₂e per month, Scope 2 (location-based)") },
+    Lg(fmtCO2(kg) + " / mois", fmtCO2(kg) + " / month"));
+}
+/* Page Dérives : CO2e de l'écart d'un épisode, à côté des euros. */
+function cbDetailCo2(ep) {
+  const kg = cbEcartCo2(ep);
+  return kg == null ? null : h("span", { class: "vei-detail cb-detail", title: cbT("CO₂e de l'écart : Scope 1 ou Scope 2 (approche localisation), facteur de chaque année", "CO₂e of the gap: Scope 1 or Scope 2 (location-based), each year's factor") }, fmtCO2(kg, true));
+}
