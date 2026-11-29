@@ -49,10 +49,12 @@ export async function lancer({ largeur = 1280, hauteur = 900, delaiGlobal = 3000
   // Événements collectés pendant toute la session.
   const ev = { exceptions: [], consoleErreurs: [], consoleAvertissements: [], journal: [], requetesExternes: [], bloquees: [], reponsesExternes: [], websockets: [], dialogues: [] };
   const attente = new Map(), abonnes = new Map();
-  let ws = null, numero = 0, ferme = false;
+  let ws = null, numero = 0, ferme = false, fermeture = null;
 
-  async function fermer() {
-    if (ferme) return; ferme = true;
+  // Un seul arrêt, partagé : un second appel (finally après un signal) attend la fin du premier au lieu de rendre la main tout de suite.
+  function fermer() { if (!fermeture) fermeture = arreter(); return fermeture; }
+  async function arreter() {
+    ferme = true;
     clearTimeout(minuteur);
     process.off("SIGINT", surSignal); process.off("SIGTERM", surSignal);
     try { if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ id: ++numero, method: "Browser.close" })); } } catch (e) {}
