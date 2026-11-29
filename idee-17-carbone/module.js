@@ -205,24 +205,6 @@ function cbBilan(m, de, a) {
 }
 /* Fenêtre de la Vue d'ensemble : 12 derniers mois de données, comme accBilan. */
 const cbFenetre = m => ({ de: Math.max(m.debut, m.fin - 365 * JOUR + 1), a: m.fin });
-/* CO2e d'un épisode de dérive : chaque écart daté × facteur de son année (localisation par défaut). En kgCO2e. */
-function cbEcartCo2(ep, methode) {
-  const A = ep.analyse;
-  let kg = 0;
-  for (let k = ep.iFin - ep.n + 1; k <= ep.iFin; k++) {
-    if (A.ecart[k] == null) continue;
-    const F = cbFacteursAn(ep.energie, cbAn(A.S.debuts[k])), f = methode === "mb" ? F.mb : F.lb;
-    if (!f) return null;
-    kg += A.ecart[k] / 1000 * f.valeur;
-  }
-  return kg;
-}
-/* CO2e d'une consommation projetée (Wh) : facteur de l'année de la fin des données (ou de t). */
-function cbCo2Wh(energie, wh, t) {
-  if (wh == null || !isFinite(wh) || !etat.modele) return null;
-  const F = cbFacteursAn(energie, cbAn(t == null ? etat.modele.fin : t));
-  return F.lb ? wh / 1000 * F.lb.valeur : null;
-}
 AU_CHARGEMENT.push(() => cbMemo.clear());
 
 /* ---- 5. Hypothèses carbone, dans la carte « Coût et carbone : hypothèses » (page Dérives) ---- */
@@ -295,8 +277,8 @@ function cbBlocHypotheses(m) {
   });
   return h("div", { class: "cb-hypotheses" },
     h("h3", null, cbT("Carbone au sens du GHG Protocol", "Carbon under the GHG Protocol")),
-    h("p", { class: "note cb-note" }, cbT("Les montants en CO₂e des dérives multiplient l'écart par le facteur ci-dessus, amont compris, un seul par énergie. Les totaux GHG Protocol de la Vue d'ensemble et de la Revue séparent le Scope 1 (combustibles), le Scope 2 (électricité, chaleur ou vapeur achetées, combustion à la centrale seule, facteur de chaque année) et l'amont et les pertes (Scope 3, catégorie 3).",
-      "Drift CO₂e amounts multiply the gap by the factor above, upstream included, one per energy. The GHG Protocol totals of the Overview and the Review split Scope 1 (fuels), Scope 2 (purchased electricity, heat or steam, power-plant combustion only, each year's factor) and upstream and losses (Scope 3, category 3).")),
+    h("p", { class: "note cb-note" }, cbT("Les montants en CO₂e des dérives (à côté des euros, tuiles, Veille, fiches) multiplient l'écart par le facteur de valorisation ci-dessus, amont compris, un seul par énergie : ils ne se comparent pas aux Scopes 1 et 2. Les totaux GHG Protocol de la Vue d'ensemble et de la Revue séparent le Scope 1 (combustibles), le Scope 2 (électricité, chaleur ou vapeur achetées, combustion à la centrale seule, facteur de chaque année) et l'amont et les pertes (Scope 3, catégorie 3).",
+      "Drift CO₂e amounts (next to the euros, tiles, Watch, reports) multiply the gap by the valuation factor above, upstream included, one per energy: they do not compare with Scopes 1 and 2. The GHG Protocol totals of the Overview and the Review split Scope 1 (fuels), Scope 2 (purchased electricity, heat or steam, power-plant combustion only, each year's factor) and upstream and losses (Scope 3, category 3).")),
     tete, energies,
     h("ul", { class: "cb-rapprochement" }, cbRapprochement(m, an)),
     h("p", { class: "note cb-note" }, cbT("Approche marché : la part couverte par des garanties d'origine prend leur facteur (0 pour une production renouvelable) ; le reste prend le facteur du fournisseur s'il est donné, sinon le mix résiduel de l'année, sinon le facteur moyen du réseau, qui sous-estime, et la page le signale. Aucun mix résiduel par défaut : les valeurs par pays (AIB) ne sont publiées qu'en PDF ou en tableur, pas en page web lisible.",
@@ -334,8 +316,10 @@ function cbCarteBilan(m, de, a, o) {
         B.scope2lb == null && !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : cbT("énergie achetée × facteur moyen du réseau de chaque année, combustion à la centrale seule", "purchased energy × each year's grid average factor, power-plant combustion only")),
       chiffre("cb-s2m", cbT("Scope 2 · approche marché", "Scope 2 · market-based"), B.scope2mb, B.complet.scope2mb,
         !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : Lg("garanties d'origine, puis facteur fournisseur, puis mix résiduel : ", "guarantees of origin, then supplier factor, then residual mix: ") + motifs)),
-    B.amont == null ? null : h("p", { class: "cb-amont" }, Lg("Hors Scopes 1 et 2 : amont des combustibles et pertes en ligne (Scope 3, catégorie 3), " + fmtCO2(B.amont) + ". Les montants en CO₂e des dérives gardent un seul facteur par énergie, amont compris.",
-      "Outside Scopes 1 and 2: fuel upstream and grid losses (Scope 3, category 3), " + fmtCO2(B.amont) + ". Drift CO₂e amounts keep one factor per energy, upstream included.")),
+    B.amont == null ? null : h("p", { class: "cb-amont" }, Lg("Hors Scopes 1 et 2 : amont des combustibles et pertes en ligne (Scope 3, catégorie 3), " + fmtCO2(B.amont) + (B.complet.amont ? "" : " (total incomplet)") + ".",
+      "Outside Scopes 1 and 2: fuel upstream and grid losses (Scope 3, category 3), " + fmtCO2(B.amont) + (B.complet.amont ? "" : " (incomplete total)") + ".")),
+    h("p", { class: "cb-amont cb-convention" }, cbT("Les montants en CO₂e des dérives, à côté des euros (tableau des dérives en cours, page Dérives et sa tuile « Surconsommations à traiter », Veille), gardent le facteur de valorisation des écarts : un seul par énergie, amont compris. Ils ne s'additionnent pas aux Scopes 1 et 2 ci-dessus.",
+      "Drift CO₂e amounts, next to the euros (ongoing drifts table, Drifts page and its “Overconsumption to handle” tile, Watch), keep the drift valuation factor: one per energy, upstream included. They do not add up to Scopes 1 and 2 above.")),
     B.avertissements.length ? h("ul", { class: "cb-avert" }, B.avertissements.map(t => h("li", null, t))) : null,
     h("p", { class: "cb-pied" }, h("button", { class: "lien", type: "button", onclick: cbOuvrirHypotheses }, cbT("Voir et modifier les hypothèses carbone", "See and change the carbon assumptions"))));
 }
@@ -350,18 +334,20 @@ if (typeof PAGES_MODULES !== "undefined" && typeof PAGES_MODULES.ensemble === "f
   const cbEnsembleOrigine = PAGES_MODULES.ensemble;
   PAGES_MODULES.ensemble = function () { const r = cbEnsembleOrigine.apply(this, arguments); try { cbDansEnsemble(r); } catch (e) { console.error(e); } return r; };
 }
-/* Sous le coût mensuel d'une dérive en cours (tableau de la Vue d'ensemble) : son CO2e par mois, facteur de l'année de fin des données. */
+/* CO2e des dérives, à côté des euros : la convention des autres montants de dérive de la page (tuile « Surconsommations à traiter » de la page Dérives, Veille,
+   fiches) : co2De, le facteur de valorisation des écarts, un seul par énergie, amont compris. Les Scopes 1 et 2, sans l'amont, sont dans la carte. */
+const CB_TITRE_DERIVE = ["CO₂e : écart × facteur de valorisation des écarts (page Dérives), amont compris, comme les autres montants de dérive ; hors du découpage en Scopes 1 et 2",
+  "CO₂e: gap × drift valuation factor (Drifts page), upstream included, like the other drift amounts; outside the Scope 1 and 2 split"];
+/* Sous le coût mensuel d'une dérive en cours (tableau de la Vue d'ensemble) : son CO2e par mois (x.co2Mois, calculé par co2De). */
 function cbSousLigneCo2(x) {
-  const kg = x && x.ep ? cbCo2Wh(x.ep.energie, x.whMois) : null;
-  if (kg == null) return null;
-  const cl = cbClasser(x.ep.energie);
-  return h("span", { class: "acc-sous-ligne cb-sous", title: cl.scope === 1 ? cbT("CO₂e par mois, Scope 1 (combustion)", "CO₂e per month, Scope 1 (combustion)") : cbT("CO₂e par mois, Scope 2 (approche localisation)", "CO₂e per month, Scope 2 (location-based)") },
-    Lg(fmtCO2(kg) + " / mois", fmtCO2(kg) + " / month"));
+  const kg = x && x.ep ? x.co2Mois : null;
+  if (kg == null || !isFinite(kg)) return null;
+  return h("span", { class: "acc-sous-ligne cb-sous", title: cbT(CB_TITRE_DERIVE[0], CB_TITRE_DERIVE[1]) }, Lg(fmtCO2(kg) + " / mois", fmtCO2(kg) + " / month"));
 }
-/* Page Dérives : CO2e de l'écart d'un épisode, à côté des euros. */
+/* Page Dérives : CO2e de l'écart d'un épisode, à côté des euros (le même co2De que la Veille et les fiches). */
 function cbDetailCo2(ep) {
-  const kg = cbEcartCo2(ep);
-  return kg == null ? null : h("span", { class: "vei-detail cb-detail", title: cbT("CO₂e de l'écart : Scope 1 ou Scope 2 (approche localisation), facteur de chaque année", "CO₂e of the gap: Scope 1 or Scope 2 (location-based), each year's factor") }, fmtCO2(kg, true));
+  const kg = ep ? co2De(ep.energie, ep.ecart) : null;
+  return kg == null || !isFinite(kg) ? null : h("span", { class: "vei-detail cb-detail", title: cbT(CB_TITRE_DERIVE[0], CB_TITRE_DERIVE[1]) }, fmtCO2(kg, true));
 }
 
 /* ---- 7. Revue : faits d'émissions (G1, G2…) dans le dossier, et la même carte sous la réponse de tête ---- */
@@ -436,6 +422,6 @@ if (typeof CNT_LEXIQUE !== "undefined" && Array.isArray(CNT_LEXIQUE) && !CNT_LEX
   GUIDE.splice(k >= 0 ? k + 1 : u >= 0 ? u + 1 : GUIDE.length, 0, { id: "carbone", t: ["5. Émissions de gaz à effet de serre (GHG Protocol)", "5. Greenhouse gas emissions (GHG Protocol)"], b: [
     ["p", "La Vue d'ensemble et la Revue montrent côte à côte trois chiffres : le Scope 1 (combustibles brûlés sur site), le Scope 2 selon l'approche localisation (facteur moyen du réseau du pays, année par année) et le Scope 2 selon l'approche marché (garanties d'origine, facteur du fournisseur, sinon mix résiduel). L'amont des combustibles et les pertes en ligne sont donnés à part (Scope 3, catégorie 3). Les facteurs viennent de la Base Carbone de l'ADEME, avec leur identifiant et leur année ; une année non publiée prend la dernière valeur publiée, et la page le dit.",
       "The Overview and the Review show three figures side by side: Scope 1 (fuels burnt on site), Scope 2 under the location-based method (the country's grid average factor, year by year) and Scope 2 under the market-based method (guarantees of origin, supplier factor, otherwise residual mix). Fuel upstream and grid losses are given separately (Scope 3, category 3). The factors come from ADEME's Base Carbone, with their identifier and year; a year not yet published takes the latest published value, and the page says so."],
-    ["p", "Les hypothèses se règlent sur la page Dérives, dans « Coût et carbone : hypothèses » : pays du site, gaz relevé en PCS ou en PCI, part de l'électricité couverte par des garanties d'origine et leur facteur, facteur du fournisseur, et, année par année, facteur de localisation et mix résiduel. Aucun mix résiduel n'est fourni par défaut : sans lui, l'approche marché reprend le facteur moyen du réseau, qui sous-estime, et la page le signale. Les montants en CO₂e des dérives gardent un seul facteur par énergie, amont compris : une ligne de rapprochement relie les deux.",
-      "The assumptions are set on the Drifts page, under “Cost and carbon: assumptions”: site country, gas metered in GCV or NCV, share of electricity covered by guarantees of origin and their factor, supplier factor, and, year by year, location-based factor and residual mix. No residual mix is provided by default: without it, the market-based figure falls back on the grid average factor, which understates, and the page flags it. Drift CO₂e amounts keep one factor per energy, upstream included: a reconciliation line links the two."]] });
+    ["p", "Les hypothèses se règlent sur la page Dérives, dans « Coût et carbone : hypothèses » : pays du site, gaz relevé en PCS ou en PCI, part de l'électricité couverte par des garanties d'origine et leur facteur, facteur du fournisseur, et, année par année, facteur de localisation et mix résiduel. Aucun mix résiduel n'est fourni par défaut : sans lui, l'approche marché reprend le facteur moyen du réseau, qui sous-estime, et la page le signale. Les montants en CO₂e des dérives, à côté des euros (Vue d'ensemble, page Dérives, Veille), gardent le facteur de valorisation des écarts, un seul par énergie, amont compris : ils ne s'additionnent pas aux Scopes 1 et 2, et une ligne de rapprochement relie les deux facteurs.",
+      "The assumptions are set on the Drifts page, under “Cost and carbon: assumptions”: site country, gas metered in GCV or NCV, share of electricity covered by guarantees of origin and their factor, supplier factor, and, year by year, location-based factor and residual mix. No residual mix is provided by default: without it, the market-based figure falls back on the grid average factor, which understates, and the page flags it. Drift CO₂e amounts, next to the euros (Overview, Drifts page, Watch), keep the drift valuation factor, one per energy, upstream included: they do not add up to Scopes 1 and 2, and a reconciliation line links the two factors."]] });
 })();
