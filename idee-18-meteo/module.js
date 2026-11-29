@@ -326,3 +326,38 @@ const metSource = () => h("div", { class: "note met-source" }, h("a", { href: "h
 if (typeof itgVueCorr === "function") itgVueCorr = (f => function () { return [metVue(), f.apply(this, arguments)]; })(itgVueCorr);
 if (typeof itgVider === "function") itgVider = (f => function () { metVider(); return f.apply(this, arguments); })(itgVider);
 
+/* ---- 5. Provenance : grille METEO (suit la copie figée), alerte au chargement, ligne du compte rendu ---- */
+let metProv = null;                                                       // provenance lue dans le classeur chargé, ou null
+/* Seulement pour le jeu de l'intégration en cours, et si une colonne Open-Meteo a le rôle de facteur. */
+function metProvenance(J) {
+  const T = itg.table;
+  if (!J || J !== itg.jeu || !T || met.table !== T || !met.info || !itg.corr) return null;
+  const cols = itg.corr.filter(x => x.role === "facteur" && T.colonnes[x.index] && T.colonnes[x.index].met);
+  if (!cols.length) return null;
+  const I = met.info;
+  return { source: "Open-Meteo Historical Weather API (best match : ERA5, ERA5-Land, ECMWF IFS)", attribution: "Weather data by Open-Meteo.com, CC BY 4.0", lieu: I.lieu,
+    cellule: { lat: I.lat, lon: I.lon, altitude: I.altitude }, fuseau: I.fuseau, bases: { chauffage: met.base, refroidissement: met.baseFroid },
+    methode: "T = moyenne des 24 h (repli (max + min) / 2) ; chauffage max(0, base − T), refroidissement max(0, T − base) ; somme par période", mode: met.convention, pas: T.pas,
+    debut: I.premier, fin: I.dernier, obtenu: I.quand, partMinmax: I.partMinmax, colonnes: cols.map(x => ({ nom: x.nom, sens: T.colonnes[x.index].met })) };
+}
+if (typeof itgGrilles === "function") itgGrilles = (f => function (J) { const g = f.apply(this, arguments), p = metProvenance(J); if (p && g) g.METEO = [null, [null, JSON.stringify(p)]]; return g; })(itgGrilles);
+function metVueProv(P) {
+  const l = P.lieu || {}, c = P.cellule || {}, b = P.bases || {}, ou = l.type === "ville" ? metNomLieu(l) : nf(l.lat, 2) + " ; " + nf(l.lon, 2), jour = iso => typeof iso === "string" ? metFmtJour(iso) : "?";
+  return h("div", { class: "met-prov" },
+    h("p", null, h("b", null, metT("Degrés-jours : ", "Degree days: ")), metT("calculés par la page à partir des températures journalières Open-Meteo (réanalyse, pas une station) pour ", "computed by the page from Open-Meteo daily temperatures (reanalysis, not a weather station) for "), metBrut(ou),
+      Lg(" ; cellule de grille " + (c.lat != null ? nf(c.lat, 2) + " ; " + nf(c.lon, 2) : "?") + (c.altitude != null ? ", altitude " + nf(c.altitude, 0) + " m" : "") + ", du " + jour(P.debut) + " au " + jour(P.fin) + ", obtenues le " + jour(P.obtenu)
+        + ". Bases : chauffage " + nf(b.chauffage, 1) + " °C, refroidissement " + nf(b.refroidissement, 1) + " °C ; date de chaque ligne : " + (P.mode === "fin" ? "fin" : "début") + " de période. Colonnes : ",
+        "; grid cell " + (c.lat != null ? c.lat + ", " + c.lon : "?") + (c.altitude != null ? ", elevation " + nf(c.altitude, 0) + " m" : "") + ", from " + P.debut + " to " + P.fin + ", obtained on " + P.obtenu
+        + ". Bases: heating " + nf(b.chauffage, 1) + " °C, cooling " + nf(b.refroidissement, 1) + " °C; each row's date: " + (P.mode === "fin" ? "end" : "start") + " of period. Columns: "),
+      metBrut((P.colonnes || []).map(x => x.nom).join(", ")), "."),
+    metSource());
+}
+if (typeof itgVueRapport === "function") itgVueRapport = (f => function () { const s = f.apply(this, arguments); if (metProv && s && s.append) s.append(metVueProv(metProv)); return s; })(itgVueRapport);
+AU_CHARGEMENT.push(m => {
+  metProv = null;
+  try { const g = grillesChargees && grillesChargees.METEO; if (g) metProv = JSON.parse(g[1][1]); } catch (e) { metProv = null; }
+  if (metProv) m.alertes.push(metT("Facteur degrés-jours calculé par la page à partir de températures Open-Meteo (réanalyse, pas une station) : lieu, base et méthode sur la page Intégration.",
+    "Degree-day variable computed by the page from Open-Meteo temperatures (reanalysis, not a weather station): place, base and method on the Integration page."));
+  if (met.table !== itg.table) metVider();                               // autre classeur : rien ne reste ; données intégrées par la page : le parcours est gardé
+});
+
