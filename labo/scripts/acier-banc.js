@@ -42,6 +42,8 @@ async function aciPartieA(B) {
   verifier(!T.bloquants.length, "fichier journalier : aucun blocage");
   verifier(T.pas === "day" && T.dates.length === 365, "fichier journalier : pas « jour », 365 dates");
   const reglesJour = aciRegles(T);
+  // règle de l'historique court telle qu'elle était avant la correction du 28 novembre 2026 (écart entre première et dernière date, dernière période oubliée)
+  const ecartJours = (T.dates[T.dates.length - 1] - T.dates[0]) / JOUR, avant = ecartJours < 365 ? ["court", Math.max(1, Math.round(ecartJours / 30.4))] : null;
   itgCalculer();
   const modelesRegles = aciModeles();
   itg.corr = T.colonnes.map((c, i) => {
@@ -56,7 +58,7 @@ async function aciPartieA(B) {
   verifier(m.dates.length === J.dates.length && m.dates.every((t, j) => t === J.dates[j]), "dates du tableau de bord = dates du fichier");
   verifier(prevLecture().fidele[0].ok, "la relecture des équations redonne la référence du tableau de bord");
   aciSortie({ type: "A_jour", pas: T.pas, dates: T.dates.length, bloquants: T.bloquants, avert: T.avert, messages: aciMessages(T.avert), regles: reglesJour, modelesRegles,
-    corr: aciRegles(T), modeles: aciModeles(), series: m.series.length, facteurs: m.facteurs.map(f => f.nom) });
+    corr: aciRegles(T), modeles: aciModeles(), series: m.series.length, facteurs: m.facteurs.map(f => f.nom), ecartJours, avantCorrection: avant ? { avert: avant, message: aciMessages([avant])[0] } : null });
 
   // 4. la page Prévision : horizons, test rétrospectif, prévision 2019
   const horizons = prevHorizons(sr), obs = prevObs(sr);

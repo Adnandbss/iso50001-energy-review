@@ -25,7 +25,7 @@ Banc : 79 vérifications réussies, 0 échec, 0 appel réseau.
 | `WeekStatus` | ignorer |  |  | texte |
 | `Day_of_week` | ignorer |  |  | texte |
 
-Avertissement : « Historique de 12 mois, moins d'un an : la saison ne peut pas être apprise. »
+Aucun avertissement.
 
 Calage avec cette correspondance :
 
@@ -59,7 +59,7 @@ Correspondance d'une personne : Date → date ; Consommation → Électricité, 
 |---|---:|---:|---:|---:|---:|---:|
 | Électricité | 365 | 1 596,0 | Semaine ouvrée +1 740,0 ; Férié −1 760,9 ; Dimanche −837,7 | 0,503 | 36,6 % | 0 |
 
-Avertissement affiché : « Historique de 12 mois, moins d'un an : la saison ne peut pas être apprise. »
+Aucun avertissement affiché. Avant la correction de l'intégration du 28 novembre 2026, la page aurait affiché : « Historique de 12 mois, moins d'un an : la saison ne peut pas être apprise. » (écart de 364 jours entre la première et la dernière date, dernière période oubliée).
 
 ### La page Prévision
 
