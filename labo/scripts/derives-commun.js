@@ -2,7 +2,7 @@
    Le même fichier sert côté Node (require, pour derives.js et derives-test.js) et côté page : derives.js le place en tête
    du code exécuté dans la portée de l'outil (derives-banc.js). Aucune règle de détection ici : la détection reste celle de la page.
    Tirages reproductibles : une graine fixe par bâtiment et par série (graineDe), un générateur mulberry32. */
-const DRV_COMMUN = (() => {
+const DERIVES_LAB = (() => {
   const GRAINE = "piste1-derives-2026";
 
   /* FNV-1a 32 bits sur les unités de code UTF-16 de la chaîne. */
@@ -78,4 +78,4 @@ const DRV_COMMUN = (() => {
 
   return { GRAINE, fnv1a, mulberry32, graineDe, multiplicateur, debutsAdmissibles, choisirDebuts, quantile, mediane, medianeCensuree, bootstrapMediane };
 })();
-if (typeof module !== "undefined" && module.exports) module.exports = DRV_COMMUN;
+if (typeof module !== "undefined" && module.exports) module.exports = DERIVES_LAB;
