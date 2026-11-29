@@ -121,7 +121,7 @@ async function test() {
     verifier(xc && xc.role === "facteur" && xc.raison === "meteo" && xc.origine === "meteo" && xf && xf.role === "ignorer" && fr.valeurs.every(v => v === 0), "chauffage proposé en facteur ; refroidissement nul partout, ignoré");
     const role = texteDe(trouver(itgNoeud, n => n.tagName === "SECTION" && /3\. Rôle de chaque colonne/.test(texteDe(n)) && !n.classList.contains("met"))[0]);
     verifier(role.includes("DJU chauffage base 18 °C (Open-Meteo)") && role.includes("degrés-jours calculés par la page à partir des températures Open-Meteo"), "tableau des rôles : la colonne et sa raison");
-    verifier(/Degrés-jours ajoutés au tableau des rôles/.test(texteDe(carte())) && /Lyon, Auvergne-Rhône-Alpes, France/.test(texteDe(carte())) && /cellule de grille rendue par Open-Meteo : 45,74 ; 4,86, altitude 175 m/.test(texteDe(carte())), "constat : lieu, cellule de grille, altitude");
+    verifier(/Degrés-jours ajoutés au tableau des rôles/.test(texteDe(carte())) && /Lyon, Auvergne-Rhône-Alpes, France/.test(texteDe(carte())) && /\. Cellule de grille rendue par Open-Meteo : 45,74 ; 4,86, altitude 175 m/.test(texteDe(carte())), "constat : lieu, cellule de grille, altitude");
     verifier(!JSON.stringify(itgCharge()).includes("Lyon"), "ce que l'IA recevrait (itgCharge) ne contient pas le nom de la ville");
     itgCalculer();
     const mod = itg.modeles[0], cf = mod.coefs.find(c => c.nom === "DJU chauffage base 18 °C (Open-Meteo)");
@@ -235,5 +235,8 @@ async function test() {
   LANGUE = "fr"; CACHE_TR.clear(); etat.onglet = "site"; rendre();
   verifier(!localStorage.getItem("revue-energetique.met.ville") && !localStorage.getItem("revue-energetique.met.lieu"), "rien d'écrit dans le stockage du navigateur");
 
-  verifier(__reseau.length === 0, "aucun appel réseau");
+  // Coordonnées : vrai signe moins (−), comme le reste de la page, en français et en anglais.
+verifier(metGeo(-90.5432, 2) === "−90,54" && metGeo(45.7493, 2) === "45,75" && metGeo(-98.2) === "−98.2" && metGeo(4.8264985) === "4.8264985",
+  "coordonnées : « −90,54 » arrondi, valeur brute d'Open-Meteo « −98.2 », sans signe pour une valeur positive");
+verifier(__reseau.length === 0, "aucun appel réseau");
 }
