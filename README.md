@@ -25,6 +25,10 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 
 Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
 
+### Carbon accounting (GHG Protocol)
+
+Next to the single "upstream included" CO₂e factor used to value drifts, the Overview and the Review show Scope 1 (fuels burnt on site), Scope 2 location-based and Scope 2 market-based side by side. Factors come from ADEME's Base Carbone (open data, version V23.6), one per year and per post, each with its identifier, unit and reading date; Scope 2 counts power-plant combustion only, and upstream and grid losses are reported apart as Scope 3 category 3. The market-based figure follows the Scope 2 hierarchy (guarantees of origin, supplier factor, residual mix). No residual mix ships by default, because no readable web page publishes country values: without one, the page falls back on the grid average and says it understates. Country, GCV/NCV, guarantees, supplier factor and factors by year can be edited in "Cost and carbon: assumptions" (module `idee-17-carbone`).
+
 ## Results with a real model
 
 Run on the sample workbook in `donnees/`, 26 November 2026, Gemini API:
@@ -67,7 +71,7 @@ CONTRAT.md            the contract every module follows (hooks, rules, tests)
 outillage/tout-tester.sh .     # assemble everything and run every test suite (Node, no browser)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 1,992 checks across 14 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 2,105 checks across 15 suites, no network allowed.
 
 ## Notes
 
