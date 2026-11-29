@@ -207,3 +207,56 @@ function mvBilan() {
   const L = mvSeriesSuivies().map(mvSerie), conformes = L.filter(R => R.ok && R.verdict.conforme), non = L.filter(R => R.ok && !R.verdict.conforme), nc = L.filter(R => !R.ok);
   return { total: L.length, conformes: conformes.length, nonConformes: non.length, nonCalculables: nc.length, series: L, aRevoir: non.concat(nc) };
 }
+
+/* ---- 3. Incertitude des économies (ASHRAE G14, formule approchée de Reddy et Claridge 2000) ----
+   Demi-largeur absolue : ΔE = 1,26 · t · CV · E_réf · √((n/n′) · (1 + 2/n) / m), où E_réf est la référence (consommation attendue sans action)
+   de la période de suivi, m sa durée en mois, n, CV et ρ ceux du modèle mensuel sur sa période de référence, t le quantile de Student à n − p ddl.
+   C'est la forme « ΔE/E = 1,26 · t · CV · √(…) / F » multipliée par l'économie E = F · E_réf. */
+function mvDemi(cv, n, p, rho, m, eRef, confiance) {
+  const t = mvStudent(0.5 + (confiance || MV.confiance) / 2, n - p), nEff = mvNEffectif(n, rho);
+  if (t == null || !(cv >= 0) || !(nEff >= 1) || !(m > 0) || !isFinite(eRef)) return null;
+  return { demi: MV.facteur * t * cv * Math.abs(eRef) * Math.sqrt((n / nEff) * (1 + 2 / n) / m), t, nEff };
+}
+/* Durée en mois de n périodes (mois moyen de 30,4375 jours). */
+const mvMoisDe = (pas, n) => pas === "day" ? n / 30.4375 : pas === "week" ? n * 7 / 30.4375 : pas === "year" ? n * 12 : n;
+function mvIncertitude(sr, eRef, mMois) {
+  const R = mvSerie(sr);
+  if (!R.ok) return { ok: false, motif: mvTexteMotif(R) };
+  if (!(eRef > 0)) return { ok: false, motif: mvT("référence de la période de suivi inconnue", "baseline of the reporting period unknown") };
+  const st = R.ref, m = Math.max(1, mMois), D = mvDemi(st.cv, st.n, st.p, st.rho, m, eRef), D68 = mvDemi(st.cv, st.n, st.p, st.rho, m, eRef, 0.68);
+  if (!D) return { ok: false, motif: mvT("résidus trop autocorrélés (moins d'un point indépendant)", "residuals too autocorrelated (less than one independent point)") };
+  return { ok: true, demi: D.demi, demi68: D68.demi, t: D.t, nEff: D.nEff, n: st.n, p: st.p, rho: st.rho, cv: st.cv, m, eRef, R };
+}
+/* Arrondi : la demi-largeur à deux chiffres significatifs, la valeur centrale un chiffre plus loin (85 512 ± 12 345 → 85 500 ± 12 000). */
+function mvArrondi(v, demi) {
+  if (!(demi > 0) || !isFinite(v)) return { v, demi };
+  const q = Math.pow(10, Math.floor(Math.log10(demi)) - 1), r = (x, pas) => Math.round(x / pas) * pas;
+  return { v: r(v, q / 10), demi: r(demi, q) };
+}
+const mvConf = () => " (" + nf(MV.confiance * 100, 0) + Lg(" %)", "%)");
+/* « 85,5 k€ ± 12 k€ (90 %) » ; fmt = fmtEuros ou fmtEnergie. */
+function mvTexte(v, demi, fmt) { const A = mvArrondi(v, demi); return fmt(A.v) + " ± " + fmt(A.demi) + mvConf(); }
+const mvPlusMoins = (demi, fmt) => "± " + fmt(mvArrondi(1, demi).demi) + mvConf();
+/* Gain « si on corrige » (module Design) : E_réf = consommation « si la dérive cesse » prévue sur 12 mois (méthode Prévision), sinon
+   référence mensuelle moyenne des 12 derniers mois complets × 12 (méthode projection : approximation, faute de référence future) ; m = 12. */
+function mvIncertitudeGain(G) {
+  const ep = G.ep, sr = ep && etat.modele.series.find(x => x.nom === ep.serie);
+  if (!sr) return { ok: false, motif: mvT("série introuvable dans le classeur", "series not found in the workbook") };
+  let eRef = null, base = G.methode === "prevision" ? "prevision" : "moyenne";
+  if (base === "prevision") eRef = somme(G.cesse);
+  else { const M = mvSerie(sr).mensuel, der = M ? M.yh.slice(-MV.moisRef) : []; if (der.length) eRef = somme(der) / der.length * 12; }
+  const I = mvIncertitude(sr, eRef, 12);
+  if (!I.ok) return I;
+  return Object.assign(I, { base, valeur: G.wh, euro: coutDe(ep.energie, I.demi), valeurEuro: G.euro, frac: I.demi / Math.abs(G.wh), mesurable: I.demi68 < 0.5 * Math.abs(G.wh) });
+}
+/* Dérive en cours : E_réf = référence de l'épisode, m = sa durée en mois. Le coût par mois affiché (projection sur 3 mois ÷ 3) compte
+   13/3 semaines par mois et non 30,4375/7 : la demi-largeur lui est donc appliquée en proportion (ΔE / |écart de l'épisode|). */
+function mvIncertitudeEpisode(ep) {
+  const sr = ep.analyse ? ep.analyse.serie : etat.modele.series.find(x => x.nom === ep.serie);
+  if (!sr) return { ok: false, motif: mvT("série introuvable dans le classeur", "series not found in the workbook") };
+  const I = mvIncertitude(sr, ep.ref, mvMoisDe(sr.pas, ep.n));
+  if (!I.ok) return I;
+  if (!ep.ecart) return { ok: false, motif: mvT("écart nul", "zero gap") };
+  const whMois = projectionDe(ep).wh3mois / 3, frac = I.demi / Math.abs(ep.ecart), demiMois = frac * Math.abs(whMois);
+  return Object.assign(I, { mEp: mvMoisDe(sr.pas, ep.n), frac, whMois, demiMois, euroMois: coutDe(ep.energie, whMois), euroDemiMois: coutDe(ep.energie, demiMois), mesurable: I.demi68 < 0.5 * Math.abs(ep.ecart) });
+}
