@@ -68,11 +68,27 @@ Aucun appel réseau réel : chaque bloc remplace `globalThis.fetch` par un faux 
 - Provenance : grille `METEO` relue après chargement, alerte, ligne du compte rendu, copie figée par aller-retour JSON, toutes les pages rendues en français et en anglais après un chargement par le module.
 - Confidentialité et mode d'emploi : la phrase de l'accueil cite Open-Meteo en français et en anglais, sans perdre la phrase que vérifie idee-14 ; section « Degrés-jours automatiques » du mode d'emploi, numérotation sans trou. Rien d'écrit dans `localStorage`.
 
+## Essai réel du 29 novembre 2026
+
+Fait dans un vrai navigateur (Chrome, page servie en local), avec `idee-6-integration/essais/essai-large-sale.csv` (102 semaines, 2023-2024) et « Lyon » :
+
+- **Géocodage** : cinq homonymes proposés (Lyon en France, Lyon dans le Mississippi, trois Lyons aux États-Unis), aucun choisi d'office. Une ville inexistante donne une seule requête et « Aucun lieu trouvé pour ce nom. ».
+- **Archive** : l'API d'archives accepte `temperature_2m_mean` (734 jours reçus du 27/12/2022 au 29/12/2024, aucun jour en repli (max + min) / 2). Cellule rendue : 45,73 ; 4,83, altitude 170 m, fuseau Europe/Paris.
+- **Valeurs** : 4 222 DJU de chauffage et 921 de refroidissement, base 18 °C. Recalculées indépendamment à partir de la réponse de l'API pour six semaines (hiver, été, autour du trou de février-mars 2024, dernière semaine) : identiques au dixième.
+- **CORS** : les deux hôtes répondent `access-control-allow-origin: *`, y compris à une requête d'origine `null` (celle d'une page ouverte depuis le disque).
+- **Accord** : il tombe dès que la ville change ; passer la base à 16 °C recalcule (3 288 DJU) sans aucune nouvelle requête.
+- **Affichage** : 1280 px en clair et en français, 390 px en sombre et en anglais, sans débordement ; l'adresse d'archive passe à la ligne.
+
+Corrigé à cette occasion : le lieu choisi est entouré de la couleur d'accent (l'orange restait celui des avertissements), la phrase de provenance commence par une majuscule après le point, et les coordonnées prennent le vrai signe moins (−90,54).
+
+Toujours pas essayé : Safari, une coupure réseau, le bouton « Arrêter », et la copie figée rouverte.
+
 ## Ce qui n'est pas testé
 
-- **Un appel réel à Open-Meteo**, donc le format exact des réponses aujourd'hui (en particulier `temperature_2m_mean` sur l'API d'archives, et ce que l'API rend quand `end_date` dépasse les données disponibles : erreur 400 ou valeurs nulles, les deux cas sont traités).
-- **Le CORS depuis `file://`** (origine `null`) : annoncé par le projet Open-Meteo, non vérifié ici. Un proxy d'entreprise peut bloquer la requête : le message « Open-Meteo injoignable » le dit.
-- L'apparence : mise en page, 390 px, thème sombre (le banc n'a pas de mise en page ; le style réutilise les variables du thème et les classes du coeur).
+Par les tests automatiques, aucun appel réel n'est fait (banc sans réseau). L'essai réel ci-dessus a levé les trois doutes d'origine : `temperature_2m_mean` sur l'API d'archives, le CORS d'origine `null` et l'apparence à 390 px en sombre. Restent :
+
+- ce que l'API rend quand `end_date` dépasse les données disponibles (erreur 400 ou valeurs nulles : les deux cas sont traités et testés en simulation) ;
+- un proxy d'entreprise qui bloquerait la requête (le message « Open-Meteo injoignable » le dit).
 
 ## Changements souhaités ailleurs
 
