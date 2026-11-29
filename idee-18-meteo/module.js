@@ -64,3 +64,77 @@ function metLireCoord(texte, genre) {
   const v = parseFloat(s), max = genre === "lon" ? 180 : 90;
   return isFinite(v) && Math.abs(v) <= max ? v : null;
 }
+
+/* ---- 2. Réseau : adresses, appel avec délai et arrêt, lecture contrôlée des réponses ---- */
+/* Erreur affichable dans les deux langues ; brut : texte venu d'Open-Meteo, montré tel quel, jamais traduit. */
+const metErreur = (fr, en, brut, statut) => Object.assign(new Error(fr), { met: { fr, en, brut: brut == null ? null : String(brut).slice(0, 300), statut } });
+const MET_ERR = {
+  reseau: ["Open-Meteo injoignable (réseau coupé, proxy d'entreprise ou requête bloquée par le navigateur).", "Open-Meteo unreachable (network down, corporate proxy, or request blocked by the browser)."],
+  arret: ["Recherche arrêtée.", "Search stopped."],
+  refus: ["Open-Meteo a refusé la demande :", "Open-Meteo rejected the request:"],
+  quota: ["Quota d'Open-Meteo atteint pour votre adresse (trop de demandes) : réessayez dans une minute, ou demain si la limite du jour est atteinte.", "Open-Meteo quota reached for your address (too many requests): try again in a minute, or tomorrow if the daily limit is reached."],
+  forme: ["Réponse inattendue d'Open-Meteo : les données n'ont pas la forme prévue.", "Unexpected answer from Open-Meteo: the data does not have the expected shape."],
+  illisible: ["Réponse inattendue d'Open-Meteo : contenu illisible.", "Unexpected answer from Open-Meteo: unreadable content."],
+  aucun: ["Aucun lieu trouvé pour ce nom. Vérifiez l'orthographe, ajoutez le pays après une virgule, ou saisissez les coordonnées.", "No place found for this name. Check the spelling, add the country after a comma, or enter the coordinates."]
+};
+const metE = (code, brut, statut) => metErreur(MET_ERR[code][0], MET_ERR[code][1], brut, statut);
+function metUrlGeo(nom, langue) {
+  const p = new URLSearchParams({ name: String(nom).trim().slice(0, 100), count: String(MET.maxLieux), language: langue === "en" ? "en" : "fr", format: "json" });
+  return MET.geo + "?" + p;
+}
+/* Coordonnées arrondies à 0,01° (environ 1 km) : la grille de la réanalyse est bien plus large, rien n'est perdu. */
+function metUrlArchive(lat, lon, debut, fin, sansMoyenne) {
+  const p = new URLSearchParams({ latitude: (+lat).toFixed(MET.decimales), longitude: (+lon).toFixed(MET.decimales), start_date: debut, end_date: fin,
+    daily: sansMoyenne ? MET.variables.replace("temperature_2m_mean,", "") : MET.variables, timezone: "auto" });
+  return MET.archive + "?" + p;
+}
+/* GET sans corps, sans cookie ni page d'origine ; arrêt par la personne ou au bout de met.delai. Rend le JSON lu, ou lève une erreur classée. */
+async function metAppeler(url, signalPersonne) {
+  const ctl = new AbortController(); let depasse = false;
+  const minuteur = setTimeout(() => { depasse = true; ctl.abort(); }, met.delai), relayer = () => ctl.abort();
+  if (signalPersonne) { if (signalPersonne.aborted) ctl.abort(); else signalPersonne.addEventListener("abort", relayer); }
+  const s = Math.round(met.delai / 1000), classer = e => depasse ? metErreur("Open-Meteo n'a pas répondu en " + s + " s : délai dépassé. Réessayez plus tard.", "Open-Meteo did not answer within " + s + " s: timed out. Try again later.")
+    : (signalPersonne && signalPersonne.aborted) || (e && e.name === "AbortError") ? metE("arret") : metE("reseau");
+  try {
+    let rep, texte;
+    try { rep = await fetch(url, { method: "GET", credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal }); texte = await rep.text(); }
+    catch (e) { throw classer(e); }
+    let json = null; try { json = JSON.parse(texte); } catch (e) { json = null; }
+    if (rep.status === 429) throw metE("quota", null, 429);
+    if (rep.status >= 500) throw metErreur("Open-Meteo est indisponible (erreur " + rep.status + " du serveur) : réessayez plus tard.", "Open-Meteo is unavailable (server error " + rep.status + "): try again later.", null, rep.status);
+    if (json && json.error === true) throw metE("refus", typeof json.reason === "string" ? json.reason : "?", rep.status);
+    if (!rep.ok) throw metErreur("Réponse inattendue d'Open-Meteo (HTTP " + rep.status + ").", "Unexpected answer from Open-Meteo (HTTP " + rep.status + ").", null, rep.status);
+    if (!json || typeof json !== "object") throw metE("illisible");
+    return json;
+  } finally { clearTimeout(minuteur); if (signalPersonne) signalPersonne.removeEventListener("abort", relayer); }
+}
+const metNum = v => typeof v === "number" && isFinite(v);
+/* Géocodage : au plus 5 lieux complets ; aucun n'est choisi d'office (villes homonymes). */
+function metLireGeo(json) {
+  const r = json && Array.isArray(json.results) ? json.results.filter(x => x && metNum(x.latitude) && metNum(x.longitude) && Math.abs(x.latitude) <= 90 && Math.abs(x.longitude) <= 180) : [];
+  if (!r.length) throw metE("aucun");
+  const txt = v => typeof v === "string" ? v.slice(0, 80) : null;
+  return r.slice(0, MET.maxLieux).map(x => ({ nom: txt(x.name) || "?", admin1: txt(x.admin1), pays: txt(x.country), lat: x.latitude, lon: x.longitude, altitude: metNum(x.elevation) ? x.elevation : null, fuseau: txt(x.timezone) }));
+}
+/* Archive : daily.time et des tableaux de même longueur, nombres ou null, en °C. Rend Map(jour ISO → T) et la cellule de grille. */
+function metLireArchive(json) {
+  const d = json && json.daily, u = (json && json.daily_units) || {}, t = d && d.time;
+  if (!d || !Array.isArray(t) || !t.length || !t.every(x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x))) throw metE("forme");
+  const col = {};
+  for (const k of MET.variables.split(",")) {
+    if (d[k] == null) continue;
+    if (!Array.isArray(d[k]) || d[k].length !== t.length || !d[k].every(v => v === null || metNum(v))) throw metE("forme");
+    if (u[k] != null && u[k] !== "°C") throw metE("forme");
+    col[k] = d[k];
+  }
+  if (!col.temperature_2m_mean && !(col.temperature_2m_max && col.temperature_2m_min)) throw metE("forme");
+  const jours = new Map(), v = (k, i) => col[k] ? col[k][i] : null; let minmax = 0, pleins = 0;
+  t.forEach((j, i) => {
+    const r = metTempJour(v("temperature_2m_mean", i), v("temperature_2m_max", i), v("temperature_2m_min", i));
+    jours.set(j, r ? Math.round(r.t * 100) / 100 : null);
+    if (r) { pleins++; if (r.source === "minmax") minmax++; }
+  });
+  const n = x => metNum(x) ? x : null;
+  return { jours, info: { lat: n(json.latitude), lon: n(json.longitude), altitude: n(json.elevation), fuseau: typeof json.timezone === "string" ? json.timezone.slice(0, 60) : null,
+    nJours: t.length, pleins, partMinmax: pleins ? minmax / pleins : 0, premier: t[0], dernier: t[t.length - 1] } };
+}

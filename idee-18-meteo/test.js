@@ -34,5 +34,41 @@ async function test() {
   verifier(metLireCoord("59,7439", "lat") === 59.7439 && metLireCoord("−10.2", "lon") === -10.2 && metLireCoord("91", "lat") === null && metLireCoord("181", "lon") === null && metLireCoord("91", "lon") === 91
     && metLireCoord("abc", "lat") === null && metLireCoord("", "lat") === null && metLireCoord("1e3", "lon") === null, "metLireCoord : virgule, signe moins, bornes, refus");
 
+  /* ---- 2. Réseau : adresses, options, erreurs (faux fetch) ---- */
+  const ug = new URL(metUrlGeo("Saint-Étienne", "fr")), ug2 = new URL(metUrlGeo("Saint-Étienne", "en"));
+  verifier(ug.host === "geocoding-api.open-meteo.com" && ug.pathname === "/v1/search" && ug.searchParams.get("name") === "Saint-Étienne" && ug.searchParams.get("count") === "5" && ug.searchParams.get("language") === "fr" && ug.searchParams.get("format") === "json"
+    && [...ug.searchParams.keys()].length === 4 && ug2.searchParams.get("language") === "en", "URL du géocodage : hôte, chemin, name, count, language, format");
+  const ua = new URL(metUrlArchive(59.7439, 10.2045, "2023-04-03", "2024-10-06"));
+  verifier(ua.host === "archive-api.open-meteo.com" && ua.pathname === "/v1/archive" && ua.searchParams.get("latitude") === "59.74" && ua.searchParams.get("longitude") === "10.20" && ua.searchParams.get("start_date") === "2023-04-03" && ua.searchParams.get("end_date") === "2024-10-06"
+    && ua.searchParams.get("daily") === "temperature_2m_mean,temperature_2m_max,temperature_2m_min" && ua.searchParams.get("timezone") === "auto" && [...ua.searchParams.keys()].length === 6, "URL d'archive : coordonnées arrondies à 0,01°, dates, variables, fuseau, rien d'autre");
+  const vraiFetch = globalThis.fetch, json = (corps, status) => new Response(typeof corps === "string" ? corps : JSON.stringify(corps), { status: status || 200, headers: { "content-type": "application/json" } });
+  const essai = async (rep, lire) => { const appels = []; globalThis.fetch = async (url, o) => { appels.push({ url: String(url), o }); return typeof rep === "function" ? rep(o) : rep; };
+    try { const j = await metAppeler(metUrlGeo("Lyon", "fr")); return { ok: lire ? lire(j) : j, appels }; } catch (e) { return { e, appels }; } finally { globalThis.fetch = vraiFetch; } };
+  let r = await essai(json({ results: [{ name: "Lyon", admin1: "Auvergne-Rhône-Alpes", country: "France", latitude: 45.75, longitude: 4.85, elevation: 173, timezone: "Europe/Paris" }] }), metLireGeo);
+  const o = r.appels[0] && r.appels[0].o;
+  verifier(o && o.method === "GET" && o.credentials === "omit" && o.referrerPolicy === "no-referrer" && !("body" in o) && o.signal instanceof AbortSignal, "options du fetch : GET, sans cookie ni page d'origine, sans corps, avec un signal");
+  verifier(r.ok && r.ok.length === 1 && r.ok[0].nom === "Lyon" && r.ok[0].pays === "France" && r.ok[0].admin1 === "Auvergne-Rhône-Alpes" && r.ok[0].lat === 45.75 && r.ok[0].altitude === 173, "géocodage lu : nom, région, pays, coordonnées, altitude");
+  const msg = r => r.e && r.e.met ? r.e.met.fr + (r.e.met.brut ? " " + r.e.met.brut : "") : "";
+  r = await essai(() => { throw new TypeError("Failed to fetch"); });
+  verifier(/Open-Meteo injoignable/.test(msg(r)) && /unreachable/.test(r.e.met.en), "fetch qui lève TypeError : « Open-Meteo injoignable »");
+  r = await essai(json({ error: true, reason: "Parameter 'end_date' is out of allowed range" }, 400));
+  verifier(/a refusé/.test(msg(r)) && r.e.met.brut === "Parameter 'end_date' is out of allowed range", "400 : la raison d'Open-Meteo est citée telle quelle");
+  r = await essai(json({ reason: "trop" }, 429)); verifier(/Quota/.test(msg(r)) && /quota/.test(r.e.met.en), "429 : message de quota");
+  r = await essai(json("<html>Service Unavailable</html>", 503)); verifier(/indisponible \(erreur 503/.test(msg(r)), "503 : message serveur");
+  r = await essai(json("<html>pas du JSON</html>", 200)); verifier(/Réponse inattendue/.test(msg(r)), "corps non JSON : « Réponse inattendue »");
+  r = await essai(json({}), metLireGeo); verifier(/Aucun lieu trouvé/.test(msg(r)), "géocodage {} : « Aucun lieu trouvé »");
+  r = await essai(json({ results: [] }), metLireGeo); verifier(/Aucun lieu trouvé/.test(msg(r)), "géocodage {results: []} : « Aucun lieu trouvé »");
+  r = await essai(json({ daily: { time: ["2024-01-01", "2024-01-02", "2024-01-03"], temperature_2m_mean: [1, 2] } }), metLireArchive);
+  verifier(/Réponse inattendue/.test(msg(r)), "archive aux tableaux de longueurs différentes : refusée");
+  r = await essai(json({ daily: { time: ["2024-01-01"], temperature_2m_mean: [33] }, daily_units: { temperature_2m_mean: "°F" } }), metLireArchive);
+  verifier(/Réponse inattendue/.test(msg(r)), "archive en °F : refusée");
+  r = await essai(json({ latitude: 59.75, longitude: 10.25, elevation: 12, timezone: "Europe/Oslo", daily_units: { temperature_2m_mean: "°C" },
+    daily: { time: ["2024-01-01", "2024-01-02", "2024-01-03"], temperature_2m_mean: [1.5, null, null], temperature_2m_max: [3, 4, null], temperature_2m_min: [0, 1, null] } }), metLireArchive);
+  verifier(r.ok && r.ok.jours.get("2024-01-01") === 1.5 && r.ok.jours.get("2024-01-02") === 2.5 && r.ok.jours.get("2024-01-03") === null && r.ok.info.lat === 59.75 && r.ok.info.altitude === 12 && r.ok.info.fuseau === "Europe/Oslo" && proche(r.ok.info.partMinmax, 0.5), "archive lue : moyenne, repli min/max compté, jour vide, cellule de grille");
+  met.delai = 50;
+  r = await essai(o => new Promise((ok, ko) => o.signal.addEventListener("abort", () => ko(new DOMException("", "AbortError")))));
+  verifier(/délai dépassé/.test(msg(r)) && /timed out/.test(r.e.met.en), "délai dépassé : message propre");
+  met.delai = 20000;
+
   verifier(__reseau.length === 0, "aucun appel réseau");
 }
