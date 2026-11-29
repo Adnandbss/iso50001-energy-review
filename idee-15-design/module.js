@@ -1,5 +1,5 @@
 /* ============================================================================
-   Module « Design » (préfixe dsn) : thème « Lumière » et deux briques de la Vue d'ensemble.
+   Module « Design » (préfixe dsn) : direction artistique « Signal » et deux briques de la Vue d'ensemble.
    0. Jetons de couleur du thème, clair et sombre (DSN_THEME), posés dans une feuille de style de la page.
    1. Marque de l'outil (une jauge stylisée), icône d'onglet, unité en petit dans les tuiles.
    2. « Si on corrige » : gain sur 12 mois d'une dérive en cours, calculé par la page Prévision
@@ -18,91 +18,96 @@ const DSN = { pauseDemo: 140, maxChildren: 3 };
    et mesure les contrastes des couples texte / fond (AA). */
 const DSN_THEME = {
   clair: {
-    "f-texte": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Inter, \"Helvetica Neue\", Arial, sans-serif",
+    "f-texte": "Geist, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
     "f-chiffre": "var(--f-texte)",
-    "plan": "#f6f8fc",
+    "f-mono": "\"Geist Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    "plan": "#fcfcfd",
     "surface": "#ffffff",
-    "creux": "#f2f5fb",
-    "encre": "#1b2340",
-    "encre2": "#535d7c",
-    "muet": "#646c88",
-    "grille": "#edf0f6",
-    "axe": "#d6dcea",
-    "bord": "#e4e8f2",
-    "voile": "rgba(63, 85, 224, .06)",
+    "creux": "#f4f4f5",
+    "encre": "#141416",
+    "encre2": "#52525b",
+    "muet": "#6b6b74",
+    "grille": "#f0f0f2",
+    "axe": "#dcdce1",
+    "bord": "#e8e8ec",
+    "voile": "rgba(20, 20, 30, .04)",
     "signal": "#ef7d3c",
-    "s1": "#3f55e0",
+    "s1": "#2f62ee",
     "s2": "#eb6834",
     "s3": "#1baf7a",
     "s4": "#eda100",
     "s5": "#e87ba4",
     "s6": "#008300",
-    "s7": "#8a4fd8",
+    "s7": "#9b3fbf",
     "s8": "#e34948",
     "plus": "#d9502a",
     "moins": "#13987a",
-    "contexte": "#5d6785",
-    "neutre": "#c8cfdf",
+    "contexte": "#71717a",
+    "neutre": "#cfcfd6",
     "bon": "#11754a",
     "critique": "#c0392b",
     "alerte": "#d97706",
-    "dsn-accent": "#3f55e0",
-    "dsn-accent-texte": "#3446c8",
-    "dsn-accent-pale": "#eef1ff",
+    "dsn-accent": "#2f62ee",
+    "dsn-accent-texte": "#2450d6",
+    "dsn-accent-pale": "#eef3ff",
     "dsn-sur-accent": "#ffffff",
     "dsn-vert": "#11754a",
     "dsn-vert-pale": "#e7f6ee",
     "dsn-vert-aire": "rgba(19, 152, 122, .16)",
     "dsn-rouge": "#b23c16",
     "dsn-rouge-pale": "#fff1ec",
-    "dsn-tete": "#f6f8fc",
-    "dsn-panneau": "rgba(255, 255, 255, .72)",
-    "dsn-panneau-plein": "#fdfdfe",
-    "dsn-ombre": "0 1px 2px rgba(30, 40, 80, .05)",
-    "dsn-ombre-haute": "0 4px 24px rgba(70, 90, 180, .09)",
-    "dsn-halo": "radial-gradient(closest-side, rgba(120, 140, 255, .22), rgba(170, 120, 255, .10) 55%, transparent 78%)" },
+    "dsn-tete": "#fafafa",
+    "dsn-panneau": "rgba(250, 250, 251, .86)",
+    "dsn-panneau-plein": "#fafafb",
+    "dsn-actif": "#ffffff",
+    "dsn-point": "#dedfe4",
+    "dsn-ombre": "0 1px 2px rgba(20, 20, 30, .04)",
+    "dsn-ombre-haute": "0 2px 14px rgba(20, 20, 30, .06)",
+    "dsn-halo": "radial-gradient(var(--dsn-point) 1px, transparent 1.2px) 0 0 / 16px 16px" },
   sombre: {
-    "plan": "#0f1526",
-    "surface": "#161d31",
-    "creux": "#1b233b",
-    "encre": "#e8ecf8",
-    "encre2": "#b3bbd3",
-    "muet": "#949dba",
-    "grille": "#232c45",
-    "axe": "#36405e",
-    "bord": "#283252",
-    "voile": "rgba(140, 155, 255, .08)",
+    "plan": "#0b0b0c",
+    "surface": "#141416",
+    "creux": "#1c1c1f",
+    "encre": "#f2f2f3",
+    "encre2": "#b4b4bb",
+    "muet": "#8e8e96",
+    "grille": "#1f1f23",
+    "axe": "#34343a",
+    "bord": "#26262b",
+    "voile": "rgba(255, 255, 255, .05)",
     "signal": "#f29b56",
-    "s1": "#6d7ff2",
+    "s1": "#4d7cff",
     "s2": "#d95926",
     "s3": "#199e70",
     "s4": "#c98500",
     "s5": "#d55181",
     "s6": "#0ca30c",
-    "s7": "#9a78e6",
+    "s7": "#a64ec4",
     "s8": "#e66767",
     "plus": "#ee6a43",
     "moins": "#22b08f",
-    "contexte": "#b3bbd3",
-    "neutre": "#46506e",
+    "contexte": "#a1a1aa",
+    "neutre": "#3f3f46",
     "bon": "#5fd39a",
     "critique": "#ff7b6b",
     "alerte": "#f2a33a",
-    "dsn-accent": "#4f63e6",
-    "dsn-accent-texte": "#a9b5ff",
-    "dsn-accent-pale": "#262f5a",
+    "dsn-accent": "#2f62ee",
+    "dsn-accent-texte": "#8fb0ff",
+    "dsn-accent-pale": "#17213d",
     "dsn-sur-accent": "#ffffff",
     "dsn-vert": "#5fd39a",
-    "dsn-vert-pale": "#14302a",
+    "dsn-vert-pale": "#122a22",
     "dsn-vert-aire": "rgba(34, 176, 143, .2)",
     "dsn-rouge": "#ff9b7a",
-    "dsn-rouge-pale": "#3a2121",
-    "dsn-tete": "#1b233b",
-    "dsn-panneau": "rgba(22, 29, 49, .78)",
-    "dsn-panneau-plein": "#141b2e",
+    "dsn-rouge-pale": "#341d18",
+    "dsn-tete": "#18181b",
+    "dsn-panneau": "rgba(16, 16, 18, .86)",
+    "dsn-panneau-plein": "#101012",
+    "dsn-actif": "#1c1c1f",
+    "dsn-point": "#232327",
     "dsn-ombre": "0 1px 2px rgba(0, 0, 0, .3)",
-    "dsn-ombre-haute": "0 4px 24px rgba(0, 0, 0, .35)",
-    "dsn-halo": "radial-gradient(closest-side, rgba(110, 125, 255, .10), rgba(150, 110, 255, .04) 55%, transparent 78%)" }
+    "dsn-ombre-haute": "0 2px 14px rgba(0, 0, 0, .35)",
+    "dsn-halo": "radial-gradient(var(--dsn-point) 1px, transparent 1.2px) 0 0 / 16px 16px" }
 };
 function dsnFeuilleTheme() {
   const bloc = (o, schema) => ":root{color-scheme:" + schema + ";" + Object.entries(o).map(([k, v]) => "--" + k + ":" + v).join(";") + "}";
@@ -155,7 +160,7 @@ function dsnLogo() {
 }
 (function dsnIcone() {                                                     // icône d'onglet : la même jauge, en SVG inline (aucune ressource externe)
   try {
-    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='8' fill='%233f55e0'/><path d='M7.5 18.5a6.5 6.5 0 0 1 13 0' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' opacity='.55'/><path d='M14 18.5l4.2-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/><circle cx='14' cy='18.5' r='1.9' fill='%23fff'/></svg>";
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='8' fill='%232f62ee'/><path d='M7.5 18.5a6.5 6.5 0 0 1 13 0' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' opacity='.55'/><path d='M14 18.5l4.2-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/><circle cx='14' cy='18.5' r='1.9' fill='%23fff'/></svg>";
     if (document.head && !document.querySelector("link[rel=icon]")) document.head.append(h("link", { rel: "icon", type: "image/svg+xml", href: "data:image/svg+xml," + svg }));
   } catch (e) {}
 })();
@@ -166,6 +171,14 @@ function dsnUnite(val) {
   if (!r) return val;
   const petit = h("small", { class: "dsn-unite" }); petit.append(document.createTextNode(r[2] + r[3]));
   return [document.createTextNode(r[1]), petit];
+}
+
+/* Surtitre de page, façon « ● 02 · DÉRIVES » : numéro et nom du groupe du menu (petites capitales à chasse fixe, par le CSS).
+   Décoratif, donc caché aux lecteurs d'écran : le menu dit déjà dans quel groupe on est. */
+function dsnSurtitre(id) {
+  const i = PAGES.findIndex(g => g.pages.some(p => p[0] === id));
+  if (i < 0) return null;
+  return h("p", { class: "dsn-surtitre", "aria-hidden": "true" }, String(i + 1).padStart(2, "0") + " · ", PAGES[i].groupe);
 }
 
 /* ---- 2. « Si on corrige » : gain sur 12 mois ---- */
