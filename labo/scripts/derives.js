@@ -9,6 +9,7 @@ const C = require("./derives-commun.js");
 const RACINE = path.resolve(__dirname, "..", ".."), RES = path.join(RACINE, "labo", "resultats");
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
 const BAT_C2 = "6412";   // bâtiment du contrôle C2 (injection passée par le CSV)
+const PLAN = { tailles: [0.03, 0.05, 0.1, 0.2], formes: ["marche", "rampe"], c5: 1 };   // tailles des dérives injectées ; C5 : marche de +100 %
 
 function lancer(b, code, dossier, plan) {
   return new Promise((ok, ko) => {
@@ -40,7 +41,7 @@ async function mesurer(graine, choix) {
   try {
     await Promise.all(Array.from({ length: par }, async () => {
       while (file.length) {
-        const b = file.shift(), l = await lancer(b, code, dossier, { graine });
+        const b = file.shift(), l = await lancer(b, code, dossier, Object.assign({ graine }, PLAN));
         tout.push(...l);
         const fin = l.find(x => x.type === "fin");
         console.log(b.id, b.categorie, Math.round(fin.ms / 1000) + " s");
@@ -53,7 +54,8 @@ async function mesurer(graine, choix) {
 async function main() {
   const graine = arg("graine", C.GRAINE), choix = arg("batiments");
   const { tout, duree } = await mesurer(graine, choix);
-  for (const x of tout.filter(x => x.type === "controle")) console.log(x.nom, x.id, x.serie || "", x.ok ? "ok" : "ÉCART", JSON.stringify(x));
+  for (const x of tout.filter(x => x.type === "controle" && !x.ok && !x.explique)) console.log(x.nom, x.id, x.serie || "", "ÉCART", JSON.stringify(x));
+  fs.writeFileSync(path.join(RES, "derives-brut.jsonl"), tout.map(x => JSON.stringify(x)).join("\n") + "\n");
   console.log(Math.round(duree) + " s");
 }
 main().catch(e => { console.error(e.message || e); process.exit(1); });
