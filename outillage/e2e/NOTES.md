@@ -14,7 +14,7 @@ Aucune dépendance : pas de `package.json`, pas de npm, pas de pip, pas de navig
 | `cdp.mjs` | Lance Chrome et le pilote par le protocole DevTools avec le WebSocket natif de Node (22 ou plus). Collecte les événements, bloque le réseau, nettoie à la sortie. |
 | `inspection.js` | Contrôles écrits à la main, exécutés dans la page ; renvoie un objet JSON. (Le nom `controles.js` prévu au départ est ignoré par `.gitignore`, qui écarte les `controle*.js` produits par l'assemblage.) |
 | `temoin.html`, `temoin.mjs` | Le test du test : une page qui plante dix défauts, et le script qui vérifie que chacun est détecté avec son compte exact. |
-| `parcours.mjs` | Le parcours de la page assemblée, dans quatre combinaisons de largeur et de thème. |
+| `parcours.mjs` | Le parcours de la page assemblée : le site fictif dans quatre combinaisons de largeur et de thème, puis le classeur d'exemple du dépôt à 1280 px en clair. |
 | `lancer.sh` | Assemble la page (mêmes modules que `tout-tester.sh`), vérifie la syntaxe des scripts, lance le témoin puis le parcours ; s'arrête au premier échec. |
 | `sorties/` | Captures des écrans en échec (ignoré par git, vidé à chaque parcours). `--captures` capture tous les écrans. |
 
@@ -28,7 +28,8 @@ Aucune dépendance : pas de `package.json`, pas de npm, pas de pip, pas de navig
 4. **Visite guidée**, à la première combinaison seulement (clé `revue-energetique.acc.visite` absente) : la bulle `.acc-bulle[role=dialog]` apparaît, puis disparaît après un appui sur Échap (`Input.dispatchKeyEvent`). Aux trois autres combinaisons, la clé est posée avant le clic et l'on vérifie qu'aucune bulle ne s'affiche.
 5. Au moins 13 entrées dans `nav.menu`, les mêmes dans les quatre combinaisons.
 6. **Chaque entrée du menu** : clic de souris réel, attente de `aria-current="page"` sur l'entrée et d'un `main.feuille` de plus de 200 caractères (délai 15 s, attente conditionnelle, pas de pause fixe), deux images d'animation et 300 ms, puis contrôles d'écran.
-7. Bilan de la session : aucune exception, aucun `console.error` ni `console.assert`, aucune erreur du journal du navigateur, aucun dialogue (`alert`, `confirm`), aucune requête externe ni WebSocket.
+7. **Classeur réel**, après les quatre combinaisons, à 1280 px en clair : page neuve, `donnees/SER PBI générique - valeurs figées.xlsm` déposé dans l'input fichier de l'accueil (`DOM.setFileInputFiles`, le même chemin qu'un fichier choisi à la main), vérification que `etat.fichier` porte ce nom, que le chargement ne produit ni erreur ni requête, puis les 13 entrées du menu avec les mêmes contrôles d'écran. `--sans-classeur` saute cette étape.
+8. Bilan de la session : aucune exception, aucun `console.error` ni `console.assert`, aucune erreur du journal du navigateur, aucun dialogue (`alert`, `confirm`), aucune requête externe ni WebSocket.
 
 **Contrôles d'écran** (`inspection.js`), chacun compté comme une vérification :
 
@@ -50,7 +51,7 @@ Un écran en échec est capturé dans `sorties/<entrée>-<largeur>-<thème>.png`
 
 - Le contraste des couleurs (mesuré à part, sur les jetons, par `idee-15-design/test.js`), l'ordre de tabulation, la visibilité du focus, le rendu avec un lecteur d'écran.
 - Safari et Firefox : seul Chrome est piloté.
-- Le chargement d'un vrai classeur par l'input fichier (seul le site fictif est parcouru), l'instruction d'une dérive, la visite guidée au-delà de son ouverture et de sa fermeture, les replis ouverts, les interactions dans les pages (filtres, simulateur, questions).
+- Le classeur réel en sombre et à 375 px (seul 1280 px clair est parcouru), un classeur choisi par glisser-déposer, l'instruction d'une dérive, la visite guidée au-delà de son ouverture et de sa fermeture, les replis ouverts, les interactions dans les pages (filtres, simulateur, questions).
 - Les noms accessibles sont calculés par une règle simplifiée, pas par l'algorithme complet de l'arbre d'accessibilité du navigateur.
 - Le clic sur les entrées du menu est un vrai clic de souris, mais les contrôles ne regardent que le haut de chaque page tel que rendu ; un défaut visuel (chevauchement, texte coupé) sans effet sur ces règles passe.
 
@@ -60,10 +61,11 @@ Un écran en échec est capturé dans `sorties/<entrée>-<largeur>-<thème>.png`
 bash outillage/e2e/lancer.sh .                       # assemble, témoin, parcours
 node outillage/e2e/temoin.mjs                        # le témoin seul
 node outillage/e2e/parcours.mjs assemble.html --captures   # le parcours, avec une capture de chaque écran dans sorties/
+node outillage/e2e/parcours.mjs assemble.html --sans-classeur   # le site fictif seulement
 CHROME_PATH=/chemin/vers/chrome bash outillage/e2e/lancer.sh .
 ```
 
-Chrome est cherché dans `CHROME_PATH`, puis `/Applications/Google Chrome.app`, puis `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` dans `PATH`. Sans Chrome, ou avec Node < 22 (pas de WebSocket natif), le script sort avec 2 et le dit. Durée mesurée : environ 25 s sur le Mac, 41 s pour tout le job en CI.
+Chrome est cherché dans `CHROME_PATH`, puis `/Applications/Google Chrome.app`, puis `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` dans `PATH`. Sans Chrome, ou avec Node < 22 (pas de WebSocket natif), le script sort avec 2 et le dit. Durée mesurée du parcours : environ 26 s sur le Mac et 28 s en CI (site fictif et classeur) ; le job CI complet prend environ 45 s.
 
 ## Choix techniques
 
@@ -78,7 +80,7 @@ Chrome est cherché dans `CHROME_PATH`, puis `/Applications/Google Chrome.app`, 
 Mesurées le 29/11/2026 sur la page assemblée de cette branche, en local (Chrome de `/Applications`, macOS) et en CI (Google Chrome 158 du runner, Linux), identiques :
 
 - 13 entrées de menu : Vue d'ensemble, Site, UES, Dérives, Facteurs influents, Graphiques, Arborescence, Prévision, Simulateur, Revue, Évaluation, Intégration, Mode d'emploi ;
-- 56 écrans (4 accueils + 4 × 13 pages), 521 vérifications, 0 échec, 0 appel réseau ;
+- site fictif : 56 écrans (4 accueils + 4 × 13 pages) ; classeur d'exemple : 13 écrans ; en tout 69 écrans, 640 vérifications, 0 échec, 0 appel réseau ;
 - `scrollWidth` = 1280 ou 375 sur chaque écran ; un `h1` par écran ;
 - fond `rgb(252, 252, 253)` en clair et `rgb(11, 11, 12)` en sombre.
 
