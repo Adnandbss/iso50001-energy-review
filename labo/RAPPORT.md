@@ -11,8 +11,9 @@
 - **Ce qui n'a pas marché** : choisir la base des degrés-jours par série (effet nul), le modèle à point de rupture 3P/4P (27 séries dégradées sur 51), les quantiles empiriques des erreurs passées (couverture en baisse), le nettoyage des valeurs grossières avant calage (effet nul : l'intégration les écarte déjà).
 - **Deux défauts de la Vue d'ensemble** reproduits avec le code de la page sur le bâtiment 6412 : « le site consomme 440 % de plus que sa référence » à cause d'une seule semaine de chaleur aberrante (5,57 GWh au lieu d'environ 12 MWh), et « une surconsommation en cours coûte 0 Wh par mois ». Le second ne vient pas de l'absence de prix pour la chaleur, contrairement à la première hypothèse : il apparaît aussi avec un prix. Causes et correctifs en section 6.
 - **Reporté dans la plateforme le 28 novembre 2026** (section 9) : le test affiché par la page recale désormais le modèle à chaque origine et donne exactement les chiffres du protocole strict (20,0 % à 6 mois, 34 séries meilleures que la naïve) ; sa fourchette recalibrée couvre 81,1 % des réels ; les deux défauts de la Vue d'ensemble sont corrigés. Le calendrier imposé n'est pas reporté : il dépend du pays et du site.
+- **Fiabilité de la détection des dérives** (section 10), mesurée en injectant des hausses dans les mêmes séries réelles et en laissant la page les détecter : une hausse durable de **20 %** est repérée en **3 semaines** en médiane (67 % des cas en 4 semaines), une hausse de 10 % en 5 semaines ; **3 à 5 % se distinguent à peine du bruit**. Sans aucune dérive, la page ouvre une surconsommation environ **1,5 fois par an** et par série, si bien qu'elle alerte dans la moitié des fenêtres de 26 semaines : les critères fixés d'avance ne sont pas remplis, la page Dérives n'affiche donc pas de phrase de fiabilité.
 
-Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (5 à 10 minutes sur 8 cœurs ; Python et Node, bibliothèques standard, aucun appel réseau).
+Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (8 à 13 minutes sur 8 cœurs, dont 2 à 3 pour la détection des dérives ; Python et Node, bibliothèques standard, aucun appel réseau).
 
 ## 1. Les données
 
@@ -205,6 +206,11 @@ Reproduits par `labo/scripts/defauts.js` avec le code de la page. Le laboratoire
 | `labo/scripts/resumer.js` | `RESUME.md` (versionné) et `series.csv` |
 | `labo/scripts/defauts.js` | Reproduction des défauts de la Vue d'ensemble, `DEFAUTS.md` (versionné) |
 | `labo/resultats/` | Résultats ; CSV et JSONL ignorés par git |
+| `labo/scripts/derives-commun.js` | Détection (section 10) : aides pures partagées par Node et la page (graine, tirage, marche et rampe, médiane, rééchantillonnage) |
+| `labo/scripts/derives-banc.js` | Détection : code exécuté dans la portée de la page (chargement, injections, `prevRecaler`, `derives()`, contrôles C1, C2, C4, C5) |
+| `labo/scripts/derives.js` | Détection : un banc par bâtiment, en parallèle ; agrégation, contrôle C3, `FIABILITE.json` et `FIABILITE.md` (versionnés), `derives-cas.csv` ; `--verifier` |
+| `labo/scripts/derives-test.js` | Tests des aides de `derives-commun.js`, en Node pur |
+| `labo/resultats/FIABILITE.json`, `FIABILITE.md` | Fiabilité de la détection : chiffres agrégés et tableaux générés |
 
 Pour une partie des bâtiments : `node labo/scripts/mesurer.js --batiments 6412,6416` (écrit `mesures-partiel.jsonl` et `detail-partiel.csv`).
 
@@ -223,6 +229,106 @@ Branche `corrections-labo`, fusionnée dans `main`. Ce qui a été reporté, et 
 Écarts avec la section 5 : la couverture est un peu plus basse que les 81,7 % du laboratoire parce que la page recalibre avec les seules prévisions de son propre test (au moins un an de facteurs derrière chaque origine), alors que le laboratoire prenait aussi des origines plus anciennes ; à 12 mois, il reste moins de prévisions passées pour recalibrer (78,5 %). Le calendrier imposé n'est pas reporté : pour un site français, il faut choisir quoi imposer (jours fériés, jours ouvrés, arrêts de production), ce qui reste à décider.
 
 Limite introduite : comme toute période manquante, un relevé écarté au milieu d'une dérive en cours coupe l'épisode en deux pour la page Dérives ; la projection repose alors sur la partie la plus récente.
+
+## 10. Fiabilité de la détection des dérives
+
+*Ajoutée le 28 novembre 2026. Chiffres complets : `labo/resultats/FIABILITE.md` et `FIABILITE.json`, générés par `node labo/scripts/derives.js`. Cette section mesure la **détection** (page Dérives), pas la prévision.*
+
+### Question
+
+La page Dérives ouvre un épisode quand la consommation s'écarte de la référence plus que l'erreur du modèle ne l'explique (règle `DERIVE` : |z| ≥ 1 pendant au moins 3 périodes, ou une période à |z| ≥ 3). Sur des bâtiments réels, une hausse durable de 3, 5, 10 ou 20 % est-elle repérée, en combien de semaines, avec quelle estimation de l'écart, et combien de fois la page alerte-t-elle sans raison ?
+
+### Protocole
+
+- **Le code de la page, rien d'autre.** Chaque bâtiment est chargé par l'intégration comme en section 2 (`itgOuvrir`, même correspondance des colonnes, `itgCalculer`, `itgCharger`). La référence est recalée par `prevRecaler` (le calage de l'intégration, `itgModele`, sur les seules semaines connues, relevés aberrants écartés) et prolongée par `prevModele`. La détection est `derives()` de la page, appliquée à un modèle réduit à la seule série étudiée, tronquée à la semaine t (consommation et référence masquées après t). `labo/scripts/derives-banc.js` ne contient aucun seuil ni aucune règle d'épisode.
+- **Dérives synthétiques** injectées dans les séries réelles hebdomadaires : consommation × (1 + a) dès le début (« marche »), ou a montant linéairement sur 13 semaines puis constant (« rampe »). Tailles a = 3, 5, 10 et 20 %.
+- **Débuts.** Pour chaque série, 3 débuts tirés avec une graine fixe (« piste1-derives-2026 »), un par tiers des positions admissibles. Une position est admissible si elle a au moins 52 semaines comparées avant elle, 26 semaines après, une consommation relevée, et si aucun épisode n'est ouvert la semaine d'avant. 49 séries sur 51 ont des débuts (les deux séries de chaleur courtes, 6404 et 6429, n'ont pas 78 semaines) ; 147 débuts parmi 5 281 positions admissibles ; 1 212 positions écartées parce qu'un épisode était déjà ouvert. Plan apparié : les mêmes débuts servent à toutes les tailles, formes et aux deux modes, et au bras témoin.
+- **Deux modes**, parce que la page ne cale pas la référence de la même façon selon l'origine des données :
+  - *référence figée*, calée sur les semaines qui précèdent le début de la dérive puis gardée telle quelle : c'est l'usage ISO 50001 (période de référence fixe) et le cas d'un classeur dont les équations sont fixes ;
+  - *référence recalée chaque semaine* sur tout ce qui est connu, dérive comprise : c'est ce que fait la page quand on recharge un fichier qui s'allonge (le modèle de l'intégration est calé sur tout le fichier, donc absorbe une partie de la dérive).
+- **Définitions.**
+  - *Détection* : la première semaine t (de 1 à 26 semaines après le début) où un épisode de surconsommation est ouvert (« en cours ») sur la série tronquée à t.
+  - *Délai* : nombre de semaines de dérive déjà vues à la détection (1 = dès la première semaine).
+  - *Témoin* : même série, mêmes fenêtres, sans dérive. Son taux est la part des fenêtres où la page aurait alerté de toute façon.
+  - *Fausses alertes* : suivi continu des séries non modifiées, de la semaine où 52 semaines comparées sont connues jusqu'à la fin ; une alerte est une nouvelle ouverture d'un épisode de surconsommation (aucun ouvert la semaine d'avant, ou un épisode dont le début a changé). En mode figé, la référence est calée une fois sur les 52 premières semaines comparées. Rapportées à l'année de suivi (52,18 semaines), en entier, hors fermeture du printemps 2020 (9 mars – 4 mai) et hors 2020.
+  - *Biais de l'écart estimé* : écart de l'épisode ouvert (`ep.ecart`, ce que la page chiffre en euros) divisé par l'énergie réellement injectée sur les semaines de cet épisode, moins 1 ; à la détection et en fin de fenêtre (26 semaines).
+  - *Détection a posteriori* : marche de 4, 8, 13 ou 26 semaines, terminée ; la série est analysée en entier (figée : référence calée avant le début ; recalée : modèle calé sur tout le fichier injecté). Détectée si un épisode de surconsommation recouvre la dérive.
+- **Incertitude.** L'intervalle à 95 % du délai médian est obtenu en rééchantillonnant les séries (1 000 tirages, graine fixe), parce que les cas d'une même série ne sont pas indépendants.
+
+Contrôles, tous passés :
+
+| Contrôle | Résultat |
+|---|---|
+| C1 : `prevRecaler` à la dernière semaine redonne la référence et l'erreur de la page ; la détection sur la série seule redonne ses épisodes | Avec la référence de la page, détection identique sur les 51 séries (mêmes épisodes, mêmes écarts). Le recalage est exact sur 17 séries ; sur 34, il diffère (jusqu'à 125 % sur une semaine d'été de chaleur, quelques dixièmes de pour cent ailleurs) pour une seule raison, vérifiée : la température manque la semaine du 10 janvier 2022 ; l'intégration la laisse hors calage (facteurs bruts), alors que `prevRecaler` lit la grille FACTEURS INF où `itgGrilles` l'a interpolée. Sans cette semaine, `prevRecaler` redonne exactement la référence et l'erreur de la page. Cette semaine n'intervient que dans les calages qui vont jusqu'à la fin du fichier. |
+| C2 : une injection passée par le CSV (`itgOuvrir`, `itgCalculer`, `itgCharger`) redonne l'injection faite en mémoire | 6412, 206 semaines, écart maximal 2 × 10⁻¹⁶ |
+| C3 : même graine, même résultat | Deux passes identiques ; avec une autre graine, les taux de détection bougent de 5,4 points au plus, et la décision ne change pas |
+| C4 : une injection de 0 % redonne le témoin | 294 cas sur 294 (dans le mode recalé, le témoin et l'injection passent par deux chemins de calcul différents) |
+| C5 : marche de +100 %, référence figée, électricité | Détectée dans 100 % des 135 cas, délai médian 1 semaine. Sur les 12 cas plus lents (2 à 6 semaines), 8 commencent en juillet, à Noël ou autour de la fermeture de 2020 : la consommation réelle y est très en dessous du modèle, et la doubler ne suffit pas toujours à dépasser la référence ; les 4 autres sont des séries à forte erreur (23 à 31 %) |
+
+### Résultats
+
+Marche (hausse durable dès le début), toutes séries (147 cas, 49 séries). Délai en semaines ; entre crochets, intervalle à 95 % du délai médian ; entre parenthèses, le témoin.
+
+| Mode | Taille | Repérée en 26 semaines (témoin) | Délai médian des repérées | Repérée en 4 semaines (témoin) | En 8 semaines (témoin) | Écart estimé ÷ injecté − 1, à la détection | À 26 semaines |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Figée | 3 % | 63 % (50 %) | 6 [5 – 10] | 22 % (15 %) | 35 % (24 %) | +665 % | +865 % |
+| Figée | 5 % | 71 % (50 %) | 7 [5 – 10] | 26 % (15 %) | 39 % (24 %) | +329 % | +362 % |
+| Figée | 10 % | 85 % (50 %) | 5 [3 – 7] | 37 % (15 %) | 56 % (24 %) | +125 % | +124 % |
+| Figée | 20 % | 95 % (50 %) | 3 [3 – 3] | 67 % (15 %) | 82 % (24 %) | +40 % | +34 % |
+| Recalée | 3 % | 62 % (48 %) | 8 [6 – 11,5] | 18 % (10 %) | 33 % (22 %) | +659 % | +809 % |
+| Recalée | 5 % | 68 % (48 %) | 7 [5 – 10] | 25 % (10 %) | 37 % (22 %) | +334 % | +454 % |
+| Recalée | 10 % | 82 % (48 %) | 5 [3 – 7] | 36 % (10 %) | 52 % (22 %) | +98 % | +120 % |
+| Recalée | 20 % | 93 % (48 %) | 3 [3 – 3] | 64 % (10 %) | 78 % (22 %) | +15 % | +4 % |
+
+Rampe (13 semaines pour atteindre la taille) : repérée en 26 semaines dans 59 / 68 / 79 / 91 % des cas pour 3 / 5 / 10 / 20 % en mode figé (témoin 50 %), délai médian 8 à 10 semaines ; mêmes ordres de grandeur en mode recalé. Électricité seule et chaleur seule : `FIABILITE.md` (la chaleur ne compte que 12 cas).
+
+Fausses alertes sur les séries non modifiées (49 séries, 150 années de suivi) :
+
+| Mode | Par an | Hors fermeture de 2020 | Hors 2020 | Médiane par série |
+|---|---:|---:|---:|---:|
+| Figée | 1,5 | 1,6 | 1,5 | 1,3 |
+| Recalée | 1,5 | 1,6 | 1,5 | 1,6 |
+
+Détection a posteriori, marche terminée, toutes séries (témoin entre parenthèses) :
+
+| Mode | Durée | 3 % | 5 % | 10 % | 20 % |
+|---|---:|---:|---:|---:|---:|
+| Figée | 4 semaines (18 %) | 26 % | 29 % | 41 % | 69 % |
+| Figée | 13 semaines (31 %) | 44 % | 50 % | 65 % | 88 % |
+| Recalée | 4 semaines (12 %) | 16 % | 22 % | 32 % | 59 % |
+| Recalée | 13 semaines (28 %) | 37 % | 40 % | 61 % | 80 % |
+
+### Lecture
+
+- **La page alerte souvent sans raison : environ 1,5 fois par an et par série**, dans les deux modes, et ce n'est pas la pandémie (1,5 aussi hors 2020). Explication probable (non mesurée ici) : sur des séries hebdomadaires réelles, les écarts au modèle se suivent (une période chargée ou une météo mal captée dure plusieurs semaines), si bien que trois semaines de suite à |z| ≥ 1 du même côté arrivent bien plus souvent que si les semaines étaient indépendantes. Conséquence directe : dans une fenêtre de 26 semaines, la page ouvre un épisode de surconsommation sur la moitié des séries **sans aucune dérive** (témoin à 50 %).
+- **Une hausse de 20 % est bien repérée** : en 3 semaines en médiane, dans 67 % des cas en 4 semaines contre 15 % pour le témoin (4,5 fois plus). **Une hausse de 10 %** l'est en 5 semaines en médiane, mais en 4 semaines seulement dans 37 % des cas (2,5 fois le témoin).
+- **Une hausse de 3 à 5 % ne se distingue presque pas du bruit** : 22 à 26 % repérées en 4 semaines contre 15 % sans dérive, 63 à 71 % en 26 semaines contre 50 %. C'est ce qu'annonçait l'erreur du modèle (13,6 % en médiane à la semaine sur ces 51 séries, de 4,7 à 39,9 % : une hausse de 5 % fait z ≈ 0,4).
+- **L'écart chiffré par l'épisode surestime la dérive**, beaucoup pour les petites : pour 3 à 5 %, l'épisode qui se déclenche est surtout fait de bruit (écart estimé 4 à 10 fois l'énergie injectée) ; pour 20 %, +40 % à la détection en mode figé. Deux raisons : la détection elle-même sélectionne les semaines où le bruit s'ajoute à la dérive, et un épisode ne garde que les semaines à |z| ≥ 1 (celles où le bruit masque la dérive le coupent). En mode recalé, le modèle absorbe une partie de la dérive, ce qui compense : +4 % à 26 semaines pour 20 %. Les euros d'un épisode jeune sont donc à lire comme un ordre de grandeur.
+- **Recaler la référence chaque semaine ne coûte presque rien en détection sur 26 semaines** (93 % au lieu de 95 % pour 20 %) : avec au moins un an d'historique, quelques semaines de dérive pèsent peu dans le calage. L'effet se voit a posteriori, quand le modèle est calé sur tout le fichier : une marche de 13 semaines à 20 % est retrouvée dans 80 % des cas au lieu de 88 %.
+- Alertes de cohérence (non bloquantes) : en mode figé, le délai médian passe de 6 à 7 semaines entre 3 et 5 % ; en rampe à 3 %, le mode recalé repère 61 % des cas contre 59 % en mode figé. Les deux écarts sont dans le bruit (intervalles qui se recouvrent).
+
+### Pourquoi la page n'affiche pas de phrase
+
+Les critères fixés avant la mesure, tous requis pour afficher une phrase de fiabilité sur la page Dérives, étaient : contrôles C1 à C5 passés (oui) ; au moins 40 séries d'électricité avec au moins 2 débuts (45 sur 45) ; et, pour la taille citée, une détection en 26 semaines dans au moins 50 % des cas, **au moins 3 fois le taux du témoin**, avec un intervalle à 95 % du délai médian large d'au plus 4 semaines. Le troisième critère échoue pour toutes les tailles et les deux modes : le témoin étant à 50 %, aucun taux ne peut le tripler (le meilleur rapport est 95 % ÷ 50 % = 1,9). Ni la règle de détection ni les critères n'ont été modifiés après coup pour faire apparaître une phrase.
+
+Ce que les mesures permettent de dire honnêtement, et qui pourrait faire l'objet d'une décision : à 4 semaines, la comparaison au témoin redevient nette pour 20 % (67 % contre 15 %), pas pour 10 % (37 % contre 15 %). Afficher une phrase sur cette base demande de fixer d'abord le critère (horizon, rapport au témoin), puis de le vérifier, et non l'inverse. Réduire les fausses alertes (par exemple exiger plus de semaines ou un |z| plus fort) changerait la règle de la page et demande sa propre mesure, avec ce même protocole.
+
+### Limites
+
+- **Fausses alertes : une borne haute.** Ce sont des données réelles : une partie des épisodes ouverts sans dérive injectée sont de vrais changements (rentrée scolaire, travaux, changement d'usage), que rien ne permet de séparer des faux.
+- **La pandémie** perturbe 2020 et 2021 ; les chiffres hors fermeture et hors 2020 montrent qu'elle n'explique pas le taux de fausses alertes.
+- **Une seule règle de détection testée**, celle de la page (`DERIVE`), au pas hebdomadaire ; une règle de type CUSUM ou un pas mensuel donneraient d'autres compromis.
+- **Formes de dérive simples** : marche et rampe de 13 semaines, multiplicatives. Une dérive réelle peut être saisonnière (chauffage seulement) ou intermittente.
+- **Séries autocorrélées** : les écarts hebdomadaires au modèle ne sont pas indépendants, ce qui explique une part des fausses alertes ; le rééchantillonnage par série en tient compte pour l'intervalle, pas pour les taux eux-mêmes.
+- **Chaleur** : 4 séries et 12 cas par taille ; ses chiffres sont fragiles.
+- **Débuts sans épisode ouvert la semaine d'avant** : ce filtre écarte 18 % des positions ; il rend le témoin plus calme qu'une semaine prise au hasard.
+- **Électricité des écoles et crèches en été** : quand la consommation s'effondre, une dérive multiplicative s'effondre avec elle ; les dérives qui commencent en juillet sont repérées plus tard (contrôle C5).
+
+### Reproduire
+
+`node labo/scripts/derives.js` (après `convertir.py` et l'assemblage, voir `lancer.sh`) : environ 45 secondes par passe sur 7 processus, 2 min 30 s en tout avec les deux passes de contrôle de C3 (objectif de 20 minutes largement tenu, aucune réduction du nombre de débuts n'a été nécessaire). Graine par défaut : FIABILITE.json est redonné au chiffre près (vérifié par deux exécutions complètes). Une autre graine : `--graine texte`. Une partie des bâtiments : `--batiments 6412,6416` (écrit `FIABILITE-partiel.*`, non versionné). Tests des aides : `node labo/scripts/derives-test.js`. Constante de la page contre les mesures : `node labo/scripts/derives.js --verifier` (aujourd'hui : aucune phrase attendue, aucune constante présente).
+
+Ajustements au plan initial : la détection a posteriori est mesurée aux trois débuts de chaque série plutôt qu'au premier seulement (plus de cas, même coût négligeable) ; l'admissibilité d'un début ne dépend pas du mode, car la semaine d'avant le début les deux modes ont exactement la même référence (celle calée sur les semaines jusqu'à cette semaine) ; la décision cite la plus petite taille solide dans chaque mode séparément.
 
 ## Source des données
 
