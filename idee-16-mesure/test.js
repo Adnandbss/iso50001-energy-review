@@ -95,4 +95,28 @@ if (typeof itgMco === "function") {
   if (garde) grillesChargees.INTEGRATION = garde; else delete grillesChargees.INTEGRATION;
 }
 
+/* ---- 4. Incertitude des économies, cas calculés à la main ---- */
+// Cas 3 : 1,26 × t(0,95 ; 10) × 0,10 × 1 000 000 × √((12/12)(1 + 2/12)/12) = 1,26 × 1,81246 × 100 000 × 0,311805 = 71 206,9
+const d3 = mvDemi(0.10, 12, 2, 0, 12, 1e6);
+verifier(proche(d3.demi, 71206.9, 0.5) && proche(d3.t, 1.81246, 1e-4) && d3.nEff === 12, "cas 3 : CV 10 %, n = 12, p = 2, ρ = 0, m = 12, E_réf = 1 000 000 → ± 71 206,9 (t = 1,81246)");
+verifier(proche(mvDemi(0.10, 12, 2, 0.5, 12, 1e6).demi, 123334.0, 0.5) && mvDemi(0.10, 12, 2, 0.5, 12, 1e6).nEff === 4, "cas 3, ρ = 0,5 : n' = 4, ± 123 334,0");
+verifier(proche(mvDemi(0.10, 12, 2, -0.3, 12, 1e6).demi, 71206.9, 0.5), "cas 3, ρ = −0,3 : pas de correction, ± 71 206,9");
+verifier(proche(mvDemi(0.10, 12, 2, 0, 3, 250000).demi, 35603.4, 0.5), "cas 3, épisode de 3 mois (m = 3, E_réf = 250 000) : ± 35 603,4");
+verifier(mvDemi(0.10, 3, 3, 0, 12, 1e6) === null && mvDemi(0.10, 12, 2, 0.95, 12, 1e6) === null, "ddl nul ou n' < 1 : pas de chiffre");
+verifier(proche(mvMoisDe("week", 13), 2.9897, 1e-4) && proche(mvMoisDe("day", 91), 2.9897, 1e-4) && mvMoisDe("month", 3) === 3, "durées en mois : 13 semaines = 91 jours = 2,9897 mois ; 3 mois = 3");
+{
+  const sr = m.series[0], R = mvSerie(sr), a = mvIncertitude(sr, 1e6, 0.4), b = mvIncertitude(sr, 1e6, 1);
+  verifier(a.ok && a.m === 1 && proche(a.demi, b.demi, 1e-9) && proche(b.demi, mvDemi(R.ref.cv, 12, 5, R.ref.rho, 1, 1e6).demi, 1e-9), "m plafonné par le bas à 1 mois ; demi-largeur = formule avec n, p, CV et ρ de la période de référence");
+  verifier(!mvIncertitude(sr, 0, 12).ok && !mvIncertitude(sr, null, 12).ok && mvIncertitude(sr, null, 12).motif.length > 5, "référence de la période de suivi inconnue : non calculable, avec un motif");
+  verifier(b.demi68 < b.demi && proche(b.demi68 / b.demi, mvStudent(0.84, 7) / mvStudent(0.95, 7), 1e-9), "demi-largeur à 68 % : t(0,84) au lieu de t(0,95)");
+}
+// arrondi et texte
+const A1 = mvArrondi(85512, 12345);
+verifier(A1.v === 85500 && A1.demi === 12000, "arrondi : 85 512 ± 12 345 → 85 500 ± 12 000");
+verifier(mvTexte(85512, 12345, fmtEuros) === "85,5 k€ ± 12 k€ (90 %)", "texte en français : « 85,5 k€ ± 12 k€ (90 %) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
+verifier(mvTexte(85.512e6, 12.345e6, fmtEnergie) === "85,5 MWh ± 12 MWh (90 %)" && mvTexte(4412, 1234, fmtEuros).replace(/\s/g, " ") === "4 410 € ± 1 200 € (90 %)", "texte en énergie (« 85,5 MWh ± 12 MWh (90 %) ») et petits montants");
+LANGUE = "en"; CACHE_TR.clear();
+verifier(mvTexte(85512, 12345, fmtEuros) === "€85.5k ± €12k (90%)", "texte en anglais : « €85.5k ± €12k (90%) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
+LANGUE = "fr"; CACHE_TR.clear();
+
 verifier(__reseau.length === 0, "aucun appel réseau");
