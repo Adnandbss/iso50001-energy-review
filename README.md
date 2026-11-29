@@ -73,5 +73,6 @@ The test bench loads the real workbook into a minimal fake DOM and runs each mod
 ## Notes
 
 - Baselines and drift rules come from the original Excel model; the page reproduces its calculation exactly (checked to 1e-9 on every series).
+- Measurement & verification: each baseline gets CV(RMSE) and NMBE per ASHRAE Guideline 14 (monthly, compliant / not compliant), and savings and drift costs carry their uncertainty at 90 % (e.g. "€85.5k ± €4.8k (90%)") — see [`idee-16-mesure/NOTES.md`](idee-16-mesure/NOTES.md) (in French).
 - The sample workbook is a generic template; file metadata has been cleared.
 - Built with Claude Code (Anthropic) as a pair-programmer and as parallel sub-agents, each working on one module against a written contract (`CONTRAT.md`, `VAGUE1.md`, `VAGUE2.md`), on its own branch, merged after the full suite passed.
