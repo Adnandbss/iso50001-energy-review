@@ -9,7 +9,7 @@ const C = require("./derives-commun.js");
 const RACINE = path.resolve(__dirname, "..", ".."), RES = path.join(RACINE, "labo", "resultats");
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
 const BAT_C2 = "6412";   // bâtiment du contrôle C2 (injection passée par le CSV)
-const PLAN = { tailles: [0.03, 0.05, 0.1, 0.2], formes: ["marche", "rampe"], c5: 1 };   // tailles des dérives injectées ; C5 : marche de +100 %
+const PLAN = { tailles: [0.03, 0.05, 0.1, 0.2], formes: ["marche", "rampe"], c5: 1, aPosteriori: [4, 8, 13, 26] };   // tailles des dérives injectées ; C5 : marche de +100 %
 
 function lancer(b, code, dossier, plan) {
   return new Promise((ok, ko) => {

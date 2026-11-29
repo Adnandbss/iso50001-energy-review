@@ -210,7 +210,58 @@ async function test() {
       const I5 = dlbInjecter(sr, o, "marche", P.c5), r5 = dlbSuivre(sr, o, I5.conso, I5.part, refDe);
       dlbSortie(Object.assign({ type: "c5" }, base, cas, { a: P.c5, detecte: r5.detecte, delai: r5.delai, err: Rf.err }));
     }
-    dlbSortie(Object.assign({ type: "temps" }, base, { ms: Date.now() - ts }));
+    const tsRecalee = Date.now();
+    // 4. référence recalée à chaque semaine sur tout ce qui est connu, dérive comprise. Témoin : les états de la série non modifiée.
+    for (const o of debuts) {
+      const cas = { mode: "recalee", o: isoJour(m.dates[o]) };
+      let tw = null;
+      for (let t = o; t < o + F && tw == null; t++) if (etats.get(t) && etats.get(t).sur) tw = t;
+      const temoin = { detecte: tw != null, delai: tw == null ? null : tw - o + 1 };
+      const suivreRecale = (forme, a) => {
+        const I = dlbInjecter(sr, o, forme, a), srI = Object.assign({}, sr, { conso: I.conso });
+        prevMemo.recalages = new Map();                                   // la série injectée n'est pas dans le modèle : son recalage ne doit rien hériter
+        return dlbSuivre(srI, o, I.conso, I.part, t => dlbRefRecalee(srI, t));
+      };
+      for (const forme of P.formes) for (const a of P.tailles) {
+        const r = suivreRecale(forme, a);
+        dlbSortie(Object.assign({ type: "cas" }, base, cas, { forme, a, detecte: r.detecte, delai: r.delai, aDet: r.aDet, aFin: r.aFin, temoinDetecte: temoin.detecte, temoinDelai: temoin.delai }));
+      }
+      const r0 = suivreRecale("marche", 0);
+      dlbSortie(Object.assign({ type: "controle", nom: "C4" }, base, cas, { ok: r0.detecte === temoin.detecte && r0.delai === temoin.delai, detecte: r0.detecte, delai: r0.delai, temoinDetecte: temoin.detecte, temoinDelai: temoin.delai }));
+    }
+    const msRecalee = Date.now() - tsRecalee;
+    // 5. fausses alertes : suivi continu de la série non modifiée, après les 52 premières semaines comparées. Une alerte = un épisode de
+    //    surconsommation ouvert à t alors qu'aucun ne l'était à t − 1, ou que son début a changé. En mode figé, la référence est calée
+    //    une fois sur les 52 premières semaines comparées.
+    const RF0 = dlbRefFigee(sr, tDebut), figes = new Map();
+    for (let t = tDebut; t <= tFin; t++) { const s = RF0 ? dlbOuvertSur(dlbDetecter(sr, sr.conso, RF0.ref, RF0.err, t)) : null; figes.set(t, s ? { sur: { debut: s.debut } } : { sur: null }); }
+    for (const [mode, E] of [["figee", figes], ["recalee", etats]]) {
+      const alertes = [];
+      let semaines = 0, semainesHorsFermeture = 0, semainesHors2020 = 0;
+      for (let t = tDebut + 1; t <= tFin; t++) {
+        const d = m.dates[t], ferme = d >= DLB.confinement[0] && d <= DLB.confinement[1], an2020 = new Date(d).getUTCFullYear() === 2020;
+        semaines++; if (!ferme) semainesHorsFermeture++; if (!an2020) semainesHors2020++;
+        const a = E.get(t), b = E.get(t - 1), s = a && a.sur, p = b && b.sur;
+        if (s && (!p || p.debut !== s.debut)) alertes.push({ t: isoJour(d), debut: isoJour(s.debut), ferme, an2020 });
+      }
+      dlbSortie(Object.assign({ type: "alertes" }, base, { mode, semainesSuivies: semaines, semainesHorsFermeture, semainesHors2020, alertes: alertes.length,
+        alertesHorsFermeture: alertes.filter(x => !x.ferme).length, alertesHors2020: alertes.filter(x => !x.an2020).length, dates: alertes.map(x => x.t) }));
+    }
+    // 6. détection a posteriori : marche de D semaines terminée, série analysée en entier. Figée : référence calée avant le début ;
+    //    recalée : modèle calé sur tout le fichier injecté. Détectée si un épisode de surconsommation recouvre la dérive.
+    const tTout = m.dates.length - 1;
+    for (const o of debuts) {
+      const Rf = dlbRefFigee(sr, o - 1);
+      for (const D of P.aPosteriori) for (const a of [0].concat(P.tailles)) {
+        const part = k => k < D ? DERIVES_LAB.multiplicateur("marche", a, k) : 0, conso = sr.conso.map((v, j) => v == null ? null : v * (1 + part(j - o))), srI = Object.assign({}, sr, { conso });
+        const recouvre = A => A.episodes.some(ep => ep.sens === "surconsommation" && ep.debut <= m.dates[o + D - 1] && ep.fin >= m.dates[o]);
+        prevMemo.recalages = new Map();
+        const Rr = dlbRefRecalee(srI, tTout);
+        dlbSortie(Object.assign({ type: "aposteriori" }, base, { o: isoJour(m.dates[o]), D, a,
+          figee: recouvre(dlbDetecter(sr, conso, Rf.ref, Rf.err, tTout)), recalee: Rr ? recouvre(dlbDetecter(srI, conso, Rr.ref, Rr.err, tTout)) : null }));
+      }
+    }
+    dlbSortie(Object.assign({ type: "temps" }, base, { ms: Date.now() - ts, msRecalee }));
   });
   // l'état de la page n'a pas bougé : la détection complète redonne la liste du départ
   cacheDerives = null;
