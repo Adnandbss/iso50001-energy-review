@@ -86,11 +86,14 @@ cbSaisie = cbDefaut(); cbEcrire();
   verifier(proche(B.scope2lb, El[2023] / 1000 * f23 + El[2024] / 1000 * f24, 1e-9), "classeur : Scope 2 localisation = kWh 2023 × f2023 + kWh 2024 × f2024 = " + fmtCO2(B.scope2lb));
   verifier(proche(B.scope2mb, B.scope2lb, 1e-12) && B.complet.scope2lb && B.complet.scope1, "classeur : marché = localisation par défaut ; totaux complets"); }
 
-/* ---- 6. Dérives en CO2e ---- */
-{ const D = derives(), ep = D.episodes.find(e => e.energie === "Electricité" && e.n > 1) || D.episodes[0], A = ep.analyse;
-  let attendu = 0; for (let k = ep.iFin - ep.n + 1; k <= ep.iFin; k++) if (A.ecart[k] != null) attendu += A.ecart[k] / 1000 * cbFacteur(cbClasser(ep.energie).cle, new Date(A.S.debuts[k]).getUTCFullYear(), { base: "PCS" }).valeur;
-  verifier(proche(cbEcartCo2(ep), attendu, 1e-12) && Math.sign(cbEcartCo2(ep)) === Math.sign(ep.ecart), "dérive : CO2e = somme des écarts datés × facteur de leur année (" + fmtCO2(cbEcartCo2(ep), true) + ")");
-  verifier(proche(cbCo2Wh("Electricité", 1e6), 1000 * cbFacteur("electricite", new Date(etat.modele.fin).getUTCFullYear()).valeur, 1e-12), "projection : facteur de l'année de fin des données"); }
+/* ---- 6. Dérives en CO2e : une seule convention, celle des autres montants de dérive (co2De, facteur de valorisation, amont compris) ---- */
+{ const D = derives(), eps = ["Electricité", "Gaz"].map(en => D.episodes.find(e => e.energie === en)).filter(Boolean);
+  verifier(eps.length === 2 && eps.every(ep => { const sp = cbDetailCo2(ep), fe = valoDe(ep.energie).fe;
+    return sp && sp.textContent === fmtCO2(ep.ecart / 1000 * fe, true) && sp.textContent === fmtCO2(veiEnjeu(ep, { critere: "cout" }).co2, true) && /amont compris/.test(sp.getAttribute("title")); }),
+    "dérive : CO₂e de l'écart = écart × facteur de valorisation (0,0461 électricité, 0,215 gaz), le même que la Veille ; titre « amont compris »");
+  const x = { ep: eps[0], whMois: 1e6, co2Mois: co2De(eps[0].energie, 1e6) }, sp = cbSousLigneCo2(x);
+  verifier(sp && sp.textContent === fmtCO2(46.1) + " / mois" && /facteur de valorisation/.test(sp.getAttribute("title")), "dérive en cours : 1 MWh d'électricité par mois → " + fmtCO2(46.1) + " / mois (facteur de valorisation 0,0461)");
+  verifier(cbSousLigneCo2({ ep: eps[0], whMois: 1e6, co2Mois: null }) === null, "dérive en cours sans facteur de valorisation : pas de CO₂e"); }
 cbSaisie = JSON.parse(garde); cbEcrire();
 
 /* ---- 7. Hypothèses carbone dans « Coût et carbone : hypothèses » (page Dérives) ---- */
@@ -105,6 +108,7 @@ cbSaisie = cbDefaut(); cbEcrire();
   verifier(/Pays du site/.test(t) && /Gaz relevé en/.test(t) && /Facteurs par année/.test(t) && /Scope 1/.test(t) && /Scope 2/.test(t), "hypothèses : pays, PCS/PCI, facteurs par année, Scope 1 et 2");
   verifier(/Scope 1 0,181 \+ amont 0,0344 = 0,215 kgCO₂e\/kWh/.test(t) && /facteur de valorisation des écarts, amont compris : 0,215/.test(t), "hypothèses : rapprochement 0,181 + 0,0344 = 0,215, facteur de valorisation amont compris");
   verifier(/Scope 2 0,035 \+ amont 0,0131 \+ pertes 0,0038 = 0,0519/.test(t), "hypothèses : rapprochement électricité 2024 (combustion + amont + pertes)");
+  verifier(/Les montants en CO₂e des dérives \(à côté des euros, tuiles, Veille, fiches\) multiplient l'écart par le facteur de valorisation ci-dessus, amont compris/.test(t), "hypothèses : la note dit la convention des CO₂e de dérive (facteur de valorisation, amont compris)");
   const loc = parAria(bloc, /^Facteur de localisation Electricité 2023$/)[0];
   verifier(loc && loc.value === "0,0394" && loc.getAttribute("inputmode") === "decimal", "hypothèses : facteur de localisation 2023 pré-rempli (0,0394), virgule acceptée");
   verifier(trouver(app_, n => n.tagName === "INPUT" && n.attrs.type === "number").length === 2 * etat.modele.energies.length, "hypothèses : les champs de prix et de facteur d'origine restent les seuls champs « number » de la page");
@@ -144,7 +148,8 @@ for (const l of ["fr", "en"]) {
   verifier(l === "fr" ? /mix résiduel non renseigné/.test(t) && /dernière valeur publiée/.test(t) : /residual mix not provided/.test(t) && /latest published value/.test(t), "vue d'ensemble (" + l + ") : avertissements visibles (mix résiduel, repli d'année du gaz)");
   verifier(l === "en" ? !/(Émissions|combustibles|approche|réseau|Voir et modifier|dernière valeur|Hors Scopes)/.test(t) : true, "vue d'ensemble (" + l + ") : carte sans texte français résiduel");
   const td = trouver(app_, n => n.tagName === "TD" && /^(Coût \/ mois|Cost \/ month)$/.test(n.getAttribute("data-lib") || "")), d = accDerives();
-  verifier(td.length === d.liste.length && td.length > 0 && d.liste.every((x, k) => td[k].textContent.includes(fmtCO2(cbCo2Wh(x.ep.energie, x.whMois)) + (l === "fr" ? " / mois" : " / month"))), "vue d'ensemble (" + l + ") : CO₂e par mois sous les euros des " + td.length + " dérives en cours");
+  verifier(td.length === d.liste.length && td.length > 0 && d.liste.every((x, k) => proche(x.co2Mois, x.whMois / 1000 * valoDe(x.ep.energie).fe, 1e-12) && td[k].textContent.includes(fmtCO2(x.co2Mois) + (l === "fr" ? " / mois" : " / month"))), "vue d'ensemble (" + l + ") : CO₂e par mois sous les euros des " + td.length + " dérives en cours = kWh par mois × facteur de valorisation");
+  verifier(l === "fr" ? /gardent le facteur de valorisation des écarts : un seul par énergie, amont compris\. Ils ne s'additionnent pas aux Scopes 1 et 2/.test(t) : /keep the drift valuation factor: one per energy, upstream included\. They do not add up to Scopes 1 and 2/.test(t), "vue d'ensemble (" + l + ") : la carte dit la convention des CO₂e de dérive (facteur de valorisation, amont compris)");
   const lien = trouver(carte_, n => n.tagName === "BUTTON" && /hypothèses carbone|carbon assumptions/.test(n.textContent))[0];
   cliquer(lien);
   verifier(etat.onglet === "derives" && REPLIS_OUVERTS.has("drv-valo"), "vue d'ensemble (" + l + ") : le lien ouvre les hypothèses (page Dérives, repli ouvert)");
@@ -154,8 +159,8 @@ rendu("ensemble", "fr");
 if (typeof drvLignes === "function") for (const l of ["fr", "en"]) {
   const app_ = rendu("derives", l), items = trouver(app_, n => n.tagName === "LI" && n.classList.contains("drv-item")), lignes = drvLignes();
   const ok = items.length > 0 && items.every(li => { const x = lignes.find(y => y.cle === li.getAttribute("data-cle")), sp = trouver(li, n => n.classList.contains("cb-detail"))[0];
-    return x && sp && sp.textContent === fmtCO2(cbEcartCo2(x.ep), true) && sp.classList.contains("vei-detail"); });
-  verifier(ok, "page Dérives (" + l + ") : CO₂e de l'écart (Scope 1 ou 2, facteur de chaque année) sous les euros des " + items.length + " lignes");
+    return x && sp && sp.textContent === fmtCO2(co2De(x.ep.energie, x.ep.ecart), true) && sp.textContent === fmtCO2(x.enjeu.co2, true) && sp.classList.contains("vei-detail"); });
+  verifier(ok, "page Dérives (" + l + ") : CO₂e de l'écart (facteur de valorisation, le même que la Veille) sous les euros des " + items.length + " lignes");
 }
 rendu("ensemble", "fr");
 
