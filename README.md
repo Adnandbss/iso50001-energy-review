@@ -1,6 +1,10 @@
 # ISO 50001 energy review — from a Power BI report to a single-file tool with agents
 
-**Live demo: https://adnandbss.github.io/iso50001-energy-review/** — click *Try it with a fictitious site*. Nothing to install; in the default demo mode, no data leaves your browser.
+[![tests](https://github.com/Adnandbss/iso50001-energy-review/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Adnandbss/iso50001-energy-review/actions/workflows/tests.yml)
+
+Every push runs the bench and a headless-Chrome walkthrough of every page in light and dark at 1280 and 375 px: no console error, no external request, no horizontal overflow, named buttons and fields.
+
+**Live demo: https://adnandbss.github.io/iso50001-energy-review/** — click *Try it with a fictitious site*. Nothing to install; in the default demo mode, no data leaves your browser unless you ask for degree days (city or coordinates and dates go to Open-Meteo, after consent).
 
 An energy review dashboard for industrial sites, rebuilt from a Power BI report into **one HTML file with no dependencies and no server**. It reads the site's Excel workbook in the browser, recomputes the regression baselines, finds drifts, forecasts the coming months, and lets tool-using AI agents investigate drifts and draft the review — with every figure computed by the page, never by the model.
 
@@ -21,9 +25,13 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Simulator | "What if production rose 10 % and the winter were cold?" — replays the baseline models, flags extrapolation, accepts a scenario written in one sentence |
 | Review | Agents draft the ISO 50001 review from computed facts; a deterministic check and a second agent before human sign-off and PDF export |
 | Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know" |
-| Integration | Any CSV or Excel export → profiled, columns mapped (rules or AI), baseline regressions fitted, dashboard loaded |
+| Integration | Any CSV or Excel export → profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline regressions fitted, dashboard loaded |
 
 Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
+
+### Carbon accounting (GHG Protocol)
+
+Next to the single "upstream included" CO₂e factor used to value drifts, the Overview and the Review show Scope 1 (fuels burnt on site), Scope 2 location-based and Scope 2 market-based side by side. Factors come from ADEME's Base Carbone (open data, version V23.6), one per year and per post, each with its identifier, unit and reading date; Scope 2 counts power-plant combustion only, and upstream and grid losses are reported apart as Scope 3 category 3. The market-based figure follows the Scope 2 hierarchy (guarantees of origin, supplier factor, residual mix). No residual mix ships by default, because no readable web page publishes country values: without one, the page falls back on the grid average and says it understates. Country, GCV/NCV, guarantees, supplier factor and factors by year can be edited in "Cost and carbon: assumptions" and are kept per workbook (module `idee-17-carbone`). The tCO₂e shown next to the euros of a drift keep the single upstream-included valuation factor, like every other drift amount, and the page says they do not add up to Scopes 1 and 2.
 
 ## Results with a real model
 
@@ -43,6 +51,8 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 - **The "80 %" band only held 76.5 % of actuals.** It is now recalibrated by conformal prediction on the page's own past errors, using only forecasts whose actuals were known at each origin: **81.1 %**.
 - **Two overview bugs found on real data and fixed:** one mis-scaled heat reading turned a −1.6 % gap into "+440 %", and a drift on a sub-meter was reported as "costing 0 Wh per month".
 - What did not help: per-meter degree-day base, 3P/4P change-point models, raw error quantiles. A school-holiday calendar helped a little (−0.4 pt) but is country-specific and is not in the tool.
+- **Drift detection, measured the same way:** synthetic increases injected into the same real series, detected by the page's own code. A sustained **+20 %** is flagged in **3 weeks** (median; 67 % of cases within 4 weeks), +10 % in 5 weeks, while +3–5 % is barely distinguishable from noise. Untouched series raise about **1.5 false alarms per year**, so the criteria set in advance are not met and the Drifts page shows no reliability claim — see [section 10](labo/RAPPORT.md#10-fiabilité-de-la-détection-des-dérives).
+- **A second check on a steel plant** (UCI dataset 851, one year of 15-minute data, CC BY 4.0) shows the limits of a calendar alone: with weekdays, Korean public holidays and Sundays as drivers, the daily forecast is off by 33.5 % at 7 days and 43.2 % at 6 months, no better than "same weekday last week", because the plant stops on days no calendar announces and its consumption fell through the year. One year of history leaves the page's own backtest only six late-December origins, and columns derived from consumption (CO2, reactive energy) would fake a 2 % error. One integration bug was fixed: a full year was flagged as "12 months, under a year". See [section 11](labo/RAPPORT.md#11-seconde-validation--une-aciérie-uci-2018) of the report.
 
 ## Try it
 
@@ -59,18 +69,20 @@ moteur-original.js    the core script of the agent prototype, extracted for read
 idee-*/               one folder per module: module.js, module.css, test.js, NOTES.md
 outillage/            assembler (prototype + modules + core patches → one HTML), headless test bench
 recherche/            open datasets, weather and degree-day sources, energy prices and emission factors
-labo/                 the forecast tested on 45 real buildings: scripts, summary, report
+labo/                 the forecast tested on 45 real buildings and one steel plant: scripts, summaries, report
 CONTRAT.md            the contract every module follows (hooks, rules, tests)
 ```
 
 ```bash
 outillage/tout-tester.sh .     # assemble everything and run every test suite (Node, no browser)
+bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 1,992 checks across 14 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,400 checks across 18 suites, no network allowed.
 
 ## Notes
 
 - Baselines and drift rules come from the original Excel model; the page reproduces its calculation exactly (checked to 1e-9 on every series).
+- Measurement & verification: each baseline gets CV(RMSE) and NMBE per ASHRAE Guideline 14 (monthly, compliant / not compliant), and savings and drift costs carry their uncertainty at 90 % (e.g. "€85.5k ± €4.8k (90%)") — see [`idee-16-mesure/NOTES.md`](idee-16-mesure/NOTES.md) (in French).
 - The sample workbook is a generic template; file metadata has been cleared.
 - Built with Claude Code (Anthropic) as a pair-programmer and as parallel sub-agents, each working on one module against a written contract (`CONTRAT.md`, `VAGUE1.md`, `VAGUE2.md`), on its own branch, merged after the full suite passed.

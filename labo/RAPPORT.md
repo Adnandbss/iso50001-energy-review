@@ -1,6 +1,6 @@
 # Laboratoire : la prévision du tableau de bord mise à l'épreuve sur 45 bâtiments réels
 
-*Novembre 2026. Données : COFACTOR Drammen (Norvège), voir la source en fin de document. Le laboratoire n'a pas modifié la plateforme ; le 28 novembre, les deux corrections et la fourchette recalibrée y ont été reportées (section 9).*
+*Novembre 2026. Données : COFACTOR Drammen (Norvège) ; seconde validation sur une aciérie (UCI, section 11) ; voir les sources en fin de document. Le laboratoire n'a pas modifié la plateforme ; le 28 novembre, les deux corrections et la fourchette recalibrée y ont été reportées (section 9).*
 
 ## En bref
 
@@ -11,8 +11,9 @@
 - **Ce qui n'a pas marché** : choisir la base des degrés-jours par série (effet nul), le modèle à point de rupture 3P/4P (27 séries dégradées sur 51), les quantiles empiriques des erreurs passées (couverture en baisse), le nettoyage des valeurs grossières avant calage (effet nul : l'intégration les écarte déjà).
 - **Deux défauts de la Vue d'ensemble** reproduits avec le code de la page sur le bâtiment 6412 : « le site consomme 440 % de plus que sa référence » à cause d'une seule semaine de chaleur aberrante (5,57 GWh au lieu d'environ 12 MWh), et « une surconsommation en cours coûte 0 Wh par mois ». Le second ne vient pas de l'absence de prix pour la chaleur, contrairement à la première hypothèse : il apparaît aussi avec un prix. Causes et correctifs en section 6.
 - **Reporté dans la plateforme le 28 novembre 2026** (section 9) : le test affiché par la page recale désormais le modèle à chaque origine et donne exactement les chiffres du protocole strict (20,0 % à 6 mois, 34 séries meilleures que la naïve) ; sa fourchette recalibrée couvre 81,1 % des réels ; les deux défauts de la Vue d'ensemble sont corrigés. Le calendrier imposé n'est pas reporté : il dépend du pays et du site.
+- **Fiabilité de la détection des dérives** (section 10), mesurée en injectant des hausses dans les mêmes séries réelles et en laissant la page les détecter : une hausse durable de **20 %** est repérée en **3 semaines** en médiane (67 % des cas en 4 semaines), une hausse de 10 % en 5 semaines ; **3 à 5 % se distinguent à peine du bruit**. Sans aucune dérive, la page ouvre une surconsommation environ **1,5 fois par an** et par série, si bien qu'elle alerte dans la moitié des fenêtres de 26 semaines : les critères fixés d'avance ne sont pas remplis, la page Dérives n'affiche donc pas de phrase de fiabilité.
 
-Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (5 à 10 minutes sur 8 cœurs ; Python et Node, bibliothèques standard, aucun appel réseau).
+Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (8 à 13 minutes sur 8 cœurs, dont 2 à 3 pour la détection des dérives ; Python et Node, bibliothèques standard, aucun appel réseau).
 
 ## 1. Les données
 
@@ -184,7 +185,7 @@ Reproduits par `labo/scripts/defauts.js` avec le code de la page. Le laboratoire
 
 ## 7. Limites
 
-- **Des bâtiments publics, pas une usine.** L'outil est fait pour des sites industriels, avec des facteurs de production. Ici, le seul facteur est la météo, et l'occupation (vacances, pandémie) n'est connue que par le calendrier. Les conclusions sur le calendrier ne se transposent pas telles quelles à une usine, où le plan de production joue ce rôle.
+- **Des bâtiments publics, pas une usine.** L'outil est fait pour des sites industriels, avec des facteurs de production. Ici, le seul facteur est la météo, et l'occupation (vacances, pandémie) n'est connue que par le calendrier. La section 11 refait l'essai sur une aciérie : le calendrier seul n'y suffit pas, et le plan de production, qui jouerait ce rôle, n'est pas dans les données.
 - **La pandémie** perturbe 2020 et une partie de 2021, soit près de la moitié des cibles testées. Elle est mesurée (section 5) mais aucune méthode ne la prévoit.
 - **Historique court** : trois à quatre ans, dont la première année ne sert qu'à démarrer. Les premières origines ont un an de données pour caler le modèle, ce qui pénalise toutes les méthodes de la même façon.
 - **Prévisions qui se chevauchent** : les paires d'une même série ne sont pas indépendantes ; les écarts de quelques dixièmes de point entre variantes sont à lire avec le nombre de séries améliorées et dégradées, plus parlant.
@@ -205,6 +206,11 @@ Reproduits par `labo/scripts/defauts.js` avec le code de la page. Le laboratoire
 | `labo/scripts/resumer.js` | `RESUME.md` (versionné) et `series.csv` |
 | `labo/scripts/defauts.js` | Reproduction des défauts de la Vue d'ensemble, `DEFAUTS.md` (versionné) |
 | `labo/resultats/` | Résultats ; CSV et JSONL ignorés par git |
+| `labo/scripts/derives-commun.js` | Détection (section 10) : aides pures partagées par Node et la page (graine, tirage, marche et rampe, médiane, rééchantillonnage) |
+| `labo/scripts/derives-banc.js` | Détection : code exécuté dans la portée de la page (chargement, injections, `prevRecaler`, `derives()`, contrôles C1, C2, C4, C5) |
+| `labo/scripts/derives.js` | Détection : un banc par bâtiment, en parallèle ; agrégation, contrôle C3, `FIABILITE.json` et `FIABILITE.md` (versionnés), `derives-cas.csv` ; `--verifier` |
+| `labo/scripts/derives-test.js` | Tests des aides de `derives-commun.js`, en Node pur |
+| `labo/resultats/FIABILITE.json`, `FIABILITE.md` | Fiabilité de la détection : chiffres agrégés et tableaux générés |
 
 Pour une partie des bâtiments : `node labo/scripts/mesurer.js --batiments 6412,6416` (écrit `mesures-partiel.jsonl` et `detail-partiel.csv`).
 
@@ -224,6 +230,207 @@ Branche `corrections-labo`, fusionnée dans `main`. Ce qui a été reporté, et 
 
 Limite introduite : comme toute période manquante, un relevé écarté au milieu d'une dérive en cours coupe l'épisode en deux pour la page Dérives ; la projection repose alors sur la partie la plus récente.
 
+## 10. Fiabilité de la détection des dérives
+
+*Ajoutée le 28 novembre 2026. Chiffres complets : `labo/resultats/FIABILITE.md` et `FIABILITE.json`, générés par `node labo/scripts/derives.js`. Cette section mesure la **détection** (page Dérives), pas la prévision.*
+
+### Question
+
+La page Dérives ouvre un épisode quand la consommation s'écarte de la référence plus que l'erreur du modèle ne l'explique (règle `DERIVE` : |z| ≥ 1 pendant au moins 3 périodes, ou une période à |z| ≥ 3). Sur des bâtiments réels, une hausse durable de 3, 5, 10 ou 20 % est-elle repérée, en combien de semaines, avec quelle estimation de l'écart, et combien de fois la page alerte-t-elle sans raison ?
+
+### Protocole
+
+- **Le code de la page, rien d'autre.** Chaque bâtiment est chargé par l'intégration comme en section 2 (`itgOuvrir`, même correspondance des colonnes, `itgCalculer`, `itgCharger`). La référence est recalée par `prevRecaler` (le calage de l'intégration, `itgModele`, sur les seules semaines connues, relevés aberrants écartés) et prolongée par `prevModele`. La détection est `derives()` de la page, appliquée à un modèle réduit à la seule série étudiée, tronquée à la semaine t (consommation et référence masquées après t). `labo/scripts/derives-banc.js` ne contient aucun seuil ni aucune règle d'épisode.
+- **Dérives synthétiques** injectées dans les séries réelles hebdomadaires : consommation × (1 + a) dès le début (« marche »), ou a montant linéairement sur 13 semaines puis constant (« rampe »). Tailles a = 3, 5, 10 et 20 %.
+- **Débuts.** Pour chaque série, 3 débuts tirés avec une graine fixe (« piste1-derives-2026 »), un par tiers des positions admissibles. Une position est admissible si elle a au moins 52 semaines comparées avant elle, 26 semaines après, une consommation relevée, et si aucun épisode n'est ouvert la semaine d'avant. 49 séries sur 51 ont des débuts (les deux séries de chaleur courtes, 6404 et 6429, n'ont pas 78 semaines) ; 147 débuts parmi 5 281 positions admissibles ; 1 212 positions écartées parce qu'un épisode était déjà ouvert. Plan apparié : les mêmes débuts servent à toutes les tailles, formes et aux deux modes, et au bras témoin.
+- **Deux modes**, parce que la page ne cale pas la référence de la même façon selon l'origine des données :
+  - *référence figée*, calée sur les semaines qui précèdent le début de la dérive puis gardée telle quelle : c'est l'usage ISO 50001 (période de référence fixe) et le cas d'un classeur dont les équations sont fixes ;
+  - *référence recalée chaque semaine* sur tout ce qui est connu, dérive comprise : c'est ce que fait la page quand on recharge un fichier qui s'allonge (le modèle de l'intégration est calé sur tout le fichier, donc absorbe une partie de la dérive).
+- **Définitions.**
+  - *Détection* : la première semaine t (de 1 à 26 semaines après le début) où un épisode de surconsommation est ouvert (« en cours ») sur la série tronquée à t.
+  - *Délai* : nombre de semaines de dérive déjà vues à la détection (1 = dès la première semaine).
+  - *Témoin* : même série, mêmes fenêtres, sans dérive. Son taux est la part des fenêtres où la page aurait alerté de toute façon.
+  - *Fausses alertes* : suivi continu des séries non modifiées, de la semaine où 52 semaines comparées sont connues jusqu'à la fin ; une alerte est une nouvelle ouverture d'un épisode de surconsommation (aucun ouvert la semaine d'avant, ou un épisode dont le début a changé). En mode figé, la référence est calée une fois sur les 52 premières semaines comparées. Rapportées à l'année de suivi (52,18 semaines), en entier, hors fermeture du printemps 2020 (9 mars – 4 mai) et hors 2020.
+  - *Biais de l'écart estimé* : écart de l'épisode ouvert (`ep.ecart`, ce que la page chiffre en euros) divisé par l'énergie réellement injectée sur les semaines de cet épisode, moins 1 ; à la détection et en fin de fenêtre (26 semaines).
+  - *Détection a posteriori* : marche de 4, 8, 13 ou 26 semaines, terminée ; la série est analysée en entier (figée : référence calée avant le début ; recalée : modèle calé sur tout le fichier injecté). Détectée si un épisode de surconsommation recouvre la dérive.
+- **Incertitude.** L'intervalle à 95 % du délai médian est obtenu en rééchantillonnant les séries (1 000 tirages, graine fixe), parce que les cas d'une même série ne sont pas indépendants.
+
+Contrôles, tous passés :
+
+| Contrôle | Résultat |
+|---|---|
+| C1 : `prevRecaler` à la dernière semaine redonne la référence et l'erreur de la page ; la détection sur la série seule redonne ses épisodes | Avec la référence de la page, détection identique sur les 51 séries (mêmes épisodes, mêmes écarts). Le recalage est exact sur 17 séries ; sur 34, il diffère (jusqu'à 125 % sur une semaine d'été de chaleur, quelques dixièmes de pour cent ailleurs) pour une seule raison, vérifiée : la température manque la semaine du 10 janvier 2022 ; l'intégration la laisse hors calage (facteurs bruts), alors que `prevRecaler` lit la grille FACTEURS INF où `itgGrilles` l'a interpolée. Sans cette semaine, `prevRecaler` redonne exactement la référence et l'erreur de la page. Cette semaine n'intervient que dans les calages qui vont jusqu'à la fin du fichier. |
+| C2 : une injection passée par le CSV (`itgOuvrir`, `itgCalculer`, `itgCharger`) redonne l'injection faite en mémoire | 6412, 206 semaines, écart maximal 2 × 10⁻¹⁶ |
+| C3 : même graine, même résultat | Deux passes identiques ; avec une autre graine, les taux de détection bougent de 5,4 points au plus, et la décision ne change pas |
+| C4 : une injection de 0 % redonne le témoin | 294 cas sur 294 (dans le mode recalé, le témoin et l'injection passent par deux chemins de calcul différents) |
+| C5 : marche de +100 %, référence figée, électricité | Détectée dans 100 % des 135 cas, délai médian 1 semaine. Sur les 12 cas plus lents (2 à 6 semaines), 8 commencent en juillet, à Noël ou autour de la fermeture de 2020 : la consommation réelle y est très en dessous du modèle, et la doubler ne suffit pas toujours à dépasser la référence ; les 4 autres sont des séries à forte erreur (23 à 31 %) |
+
+### Résultats
+
+Marche (hausse durable dès le début), toutes séries (147 cas, 49 séries). Délai en semaines ; entre crochets, intervalle à 95 % du délai médian ; entre parenthèses, le témoin.
+
+| Mode | Taille | Repérée en 26 semaines (témoin) | Délai médian des repérées | Repérée en 4 semaines (témoin) | En 8 semaines (témoin) | Écart estimé ÷ injecté − 1, à la détection | À 26 semaines |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Figée | 3 % | 63 % (50 %) | 6 [5 – 10] | 22 % (15 %) | 35 % (24 %) | +665 % | +865 % |
+| Figée | 5 % | 71 % (50 %) | 7 [5 – 10] | 26 % (15 %) | 39 % (24 %) | +329 % | +362 % |
+| Figée | 10 % | 85 % (50 %) | 5 [3 – 7] | 37 % (15 %) | 56 % (24 %) | +125 % | +124 % |
+| Figée | 20 % | 95 % (50 %) | 3 [3 – 3] | 67 % (15 %) | 82 % (24 %) | +40 % | +34 % |
+| Recalée | 3 % | 62 % (48 %) | 8 [6 – 11,5] | 18 % (10 %) | 33 % (22 %) | +659 % | +809 % |
+| Recalée | 5 % | 68 % (48 %) | 7 [5 – 10] | 25 % (10 %) | 37 % (22 %) | +334 % | +454 % |
+| Recalée | 10 % | 82 % (48 %) | 5 [3 – 7] | 36 % (10 %) | 52 % (22 %) | +98 % | +120 % |
+| Recalée | 20 % | 93 % (48 %) | 3 [3 – 3] | 64 % (10 %) | 78 % (22 %) | +15 % | +4 % |
+
+Rampe (13 semaines pour atteindre la taille) : repérée en 26 semaines dans 59 / 68 / 79 / 91 % des cas pour 3 / 5 / 10 / 20 % en mode figé (témoin 50 %), délai médian 8 à 10 semaines ; mêmes ordres de grandeur en mode recalé. Électricité seule et chaleur seule : `FIABILITE.md` (la chaleur ne compte que 12 cas).
+
+Fausses alertes sur les séries non modifiées (49 séries, 150 années de suivi) :
+
+| Mode | Par an | Hors fermeture de 2020 | Hors 2020 | Médiane par série |
+|---|---:|---:|---:|---:|
+| Figée | 1,5 | 1,6 | 1,5 | 1,3 |
+| Recalée | 1,5 | 1,6 | 1,5 | 1,6 |
+
+Détection a posteriori, marche terminée, toutes séries (témoin entre parenthèses) :
+
+| Mode | Durée | 3 % | 5 % | 10 % | 20 % |
+|---|---:|---:|---:|---:|---:|
+| Figée | 4 semaines (18 %) | 26 % | 29 % | 41 % | 69 % |
+| Figée | 13 semaines (31 %) | 44 % | 50 % | 65 % | 88 % |
+| Recalée | 4 semaines (12 %) | 16 % | 22 % | 32 % | 59 % |
+| Recalée | 13 semaines (28 %) | 37 % | 40 % | 61 % | 80 % |
+
+### Lecture
+
+- **La page alerte souvent sans raison : environ 1,5 fois par an et par série**, dans les deux modes, et ce n'est pas la pandémie (1,5 aussi hors 2020). Explication probable (non mesurée ici) : sur des séries hebdomadaires réelles, les écarts au modèle se suivent (une période chargée ou une météo mal captée dure plusieurs semaines), si bien que trois semaines de suite à |z| ≥ 1 du même côté arrivent bien plus souvent que si les semaines étaient indépendantes. Conséquence directe : dans une fenêtre de 26 semaines, la page ouvre un épisode de surconsommation sur la moitié des séries **sans aucune dérive** (témoin à 50 %).
+- **Une hausse de 20 % est bien repérée** : en 3 semaines en médiane, dans 67 % des cas en 4 semaines contre 15 % pour le témoin (4,5 fois plus). **Une hausse de 10 %** l'est en 5 semaines en médiane, mais en 4 semaines seulement dans 37 % des cas (2,5 fois le témoin).
+- **Une hausse de 3 à 5 % ne se distingue presque pas du bruit** : 22 à 26 % repérées en 4 semaines contre 15 % sans dérive, 63 à 71 % en 26 semaines contre 50 %. C'est ce qu'annonçait l'erreur du modèle (13,6 % en médiane à la semaine sur ces 51 séries, de 4,7 à 39,9 % : une hausse de 5 % fait z ≈ 0,4).
+- **L'écart chiffré par l'épisode surestime la dérive**, beaucoup pour les petites : pour 3 à 5 %, l'épisode qui se déclenche est surtout fait de bruit (écart estimé 4 à 10 fois l'énergie injectée) ; pour 20 %, +40 % à la détection en mode figé. Deux raisons : la détection elle-même sélectionne les semaines où le bruit s'ajoute à la dérive, et un épisode ne garde que les semaines à |z| ≥ 1 (celles où le bruit masque la dérive le coupent). En mode recalé, le modèle absorbe une partie de la dérive, ce qui compense : +4 % à 26 semaines pour 20 %. Les euros d'un épisode jeune sont donc à lire comme un ordre de grandeur.
+- **Recaler la référence chaque semaine ne coûte presque rien en détection sur 26 semaines** (93 % au lieu de 95 % pour 20 %) : avec au moins un an d'historique, quelques semaines de dérive pèsent peu dans le calage. L'effet se voit a posteriori, quand le modèle est calé sur tout le fichier : une marche de 13 semaines à 20 % est retrouvée dans 80 % des cas au lieu de 88 %.
+- Alertes de cohérence (non bloquantes) : en mode figé, le délai médian passe de 6 à 7 semaines entre 3 et 5 % ; en rampe à 3 %, le mode recalé repère 61 % des cas contre 59 % en mode figé. Les deux écarts sont dans le bruit (intervalles qui se recouvrent).
+
+### Pourquoi la page n'affiche pas de phrase
+
+Les critères fixés avant la mesure, tous requis pour afficher une phrase de fiabilité sur la page Dérives, étaient : contrôles C1 à C5 passés (oui) ; au moins 40 séries d'électricité avec au moins 2 débuts (45 sur 45) ; et, pour la taille citée, une détection en 26 semaines dans au moins 50 % des cas, **au moins 3 fois le taux du témoin**, avec un intervalle à 95 % du délai médian large d'au plus 4 semaines. Le troisième critère échoue pour toutes les tailles et les deux modes : le témoin étant à 50 %, aucun taux ne peut le tripler (le meilleur rapport est 95 % ÷ 50 % = 1,9). Ni la règle de détection ni les critères n'ont été modifiés après coup pour faire apparaître une phrase.
+
+Ce que les mesures permettent de dire honnêtement, et qui pourrait faire l'objet d'une décision : à 4 semaines, la comparaison au témoin redevient nette pour 20 % (67 % contre 15 %), pas pour 10 % (37 % contre 15 %). Afficher une phrase sur cette base demande de fixer d'abord le critère (horizon, rapport au témoin), puis de le vérifier, et non l'inverse. Réduire les fausses alertes (par exemple exiger plus de semaines ou un |z| plus fort) changerait la règle de la page et demande sa propre mesure, avec ce même protocole.
+
+### Limites
+
+- **Fausses alertes : une borne haute.** Ce sont des données réelles : une partie des épisodes ouverts sans dérive injectée sont de vrais changements (rentrée scolaire, travaux, changement d'usage), que rien ne permet de séparer des faux.
+- **La pandémie** perturbe 2020 et 2021 ; les chiffres hors fermeture et hors 2020 montrent qu'elle n'explique pas le taux de fausses alertes.
+- **Une seule règle de détection testée**, celle de la page (`DERIVE`), au pas hebdomadaire ; une règle de type CUSUM ou un pas mensuel donneraient d'autres compromis.
+- **Formes de dérive simples** : marche et rampe de 13 semaines, multiplicatives. Une dérive réelle peut être saisonnière (chauffage seulement) ou intermittente.
+- **Séries autocorrélées** : les écarts hebdomadaires au modèle ne sont pas indépendants, ce qui explique une part des fausses alertes ; le rééchantillonnage par série en tient compte pour l'intervalle, pas pour les taux eux-mêmes.
+- **Chaleur** : 4 séries et 12 cas par taille ; ses chiffres sont fragiles.
+- **Débuts sans épisode ouvert la semaine d'avant** : ce filtre écarte 18 % des positions ; il rend le témoin plus calme qu'une semaine prise au hasard.
+- **Électricité des écoles et crèches en été** : quand la consommation s'effondre, une dérive multiplicative s'effondre avec elle ; les dérives qui commencent en juillet sont repérées plus tard (contrôle C5).
+
+### Reproduire
+
+`node labo/scripts/derives.js` (après `convertir.py` et l'assemblage, voir `lancer.sh`) : environ 45 secondes par passe sur 7 processus, 2 min 30 s en tout avec les deux passes de contrôle de C3 (objectif de 20 minutes largement tenu, aucune réduction du nombre de débuts n'a été nécessaire). Graine par défaut : FIABILITE.json est redonné au chiffre près (vérifié par deux exécutions complètes). Une autre graine : `--graine texte`. Une partie des bâtiments : `--batiments 6412,6416` (écrit `FIABILITE-partiel.*`, non versionné). Tests des aides : `node labo/scripts/derives-test.js`. Constante de la page contre les mesures : `node labo/scripts/derives.js --verifier` (aujourd'hui : aucune phrase attendue, aucune constante présente).
+
+Ajustements au plan initial : la détection a posteriori est mesurée aux trois débuts de chaque série plutôt qu'au premier seulement (plus de cas, même coût négligeable) ; l'admissibilité d'un début ne dépend pas du mode, car la semaine d'avant le début les deux modes ont exactement la même référence (celle calée sur les semaines jusqu'à cette semaine) ; la décision cite la plus petite taille solide dans chaque mode séparément.
+
+## 11. Seconde validation : une aciérie (UCI, 2018)
+
+*28 novembre 2026. Chiffres : `labo/resultats/ACIER.md` (page et protocole strict) et `labo/resultats/acier_audit.md` (données et facteurs), régénérés par `labo/scripts/lancer-acier.sh`. Source et licence en fin de document.*
+
+### En bref
+
+- **Question.** Drammen ne contient que des bâtiments publics, avec la météo pour seul facteur. Que donne la même méthode sur un site industriel, où la consommation suit la marche de l'usine ?
+- **Le site.** Une aciérie de Gwangyang (Corée du Sud), telle que la décrit l'UCI : l'électricité au quart d'heure, du 1er janvier au 31 décembre 2018, et rien d'autre (ni production, ni météo). Un an, une série.
+- **Ce qui tient.** La chaîne de l'outil : le fichier converti au jour passe par l'intégration et la Prévision sans blocage, et le laboratoire redonne exactement le calage de l'intégration et celui de `prevRecaler` (écart 0). La fourchette conforme tient ses 80 % sur l'ensemble : 79,5 à 80,8 % selon l'horizon.
+- **Ce qui ne tient pas.** Avec le calendrier pour seuls facteurs (semaine ouvrée, férié, dimanche), la prévision journalière se trompe de **33,5 %** à 7 jours et de **43,2 %** à 6 mois (WAPE). C'est à peine mieux que « même jour de la semaine précédente » (36,6 %, verdict « égal ») à 7 jours, et nettement moins bien à 6 mois (37,5 %, verdict « pire »). Le biais va de +20,5 à +33,1 % : la consommation a baissé dans l'année (126,2 MWh en janvier, 59,4 MWh en décembre), et aucun calendrier ne l'annonce. Sans plan de production, la méthode n'a rien pour suivre la marche de l'usine.
+- **Le test affiché par la page.** Il n'est pas impossible, contrairement à ce que le plan prévoyait, mais il est réduit à 6 origines, du 18 au 23 décembre, sur 8 jours d'avance. Il annonce 101,3 % d'erreur contre 85,1 % pour la naïve, sur les 13 jours de fin d'année. Ce test n'est pas représentatif, et la page ne dit pas qu'il porte sur les fêtes.
+- **Trois faiblesses de la plateforme apparaissent sur ce fichier.** Les règles proposent le CO2 comme facteur (R² 0,9976, une fuite). La logique de la page mélange semaine et week-end au pas journalier (44,3 % d'erreur contre 34,0 % sur les 5 premiers jours, +178,9 % de biais le week-end). La Vue d'ensemble affiche « 0 % » par construction. Un bogue a été corrigé : le fichier d'un an exactement était annoncé comme « 12 mois, moins d'un an ».
+
+### 11.1 Les données
+
+- Archive `steel+industry+energy+consumption.zip` (481 973 octets, SHA-256 `d82d28b3…aeaef`), téléchargée une fois depuis l'UCI. Elle contient `Steel_industry_data.csv` (2 731 389 octets, SHA-256 `9b1cee6f…acc`, détail dans `acier_audit.md`). Les deux restent dans `labo/donnees-brutes/acier/`, ignoré par git.
+- Le fichier compte 35 040 lignes au quart d'heure, soit 365 dates de 96 lignes exactement, la ligne « 00:00 » comprise. La convention est donc tranchée sur les données : 00:00 vaut 24:00 du même jour, et les relevés sont regroupés par la date telle quelle. Sinon, la première date aurait eu 95 lignes et le 1er janvier 2019 une seule. Σ Usage_kWh est conservée au regroupement (959 636,71 kWh). Il y a 104 jours de week-end.
+- `labo/scripts/convertir_acier.py` écrit le fichier journalier au format de l'outil : consommation, « Semaine ouvrée », « Férié », « Dimanche », heures par type de charge. Il écrit aussi le même fichier avec toutes les colonnes d'origine, et les semaines ISO. Un mode `--auto-test` vérifie les deux conventions sur un jeu synthétique. Aucune valeur n'est corrigée.
+
+### 11.2 Granularité : le jour
+
+| | Au jour | À la semaine ISO |
+|---|---:|---:|
+| Points | 365 | 52 |
+| Variance de « Semaine ouvrée » | 0,2037 | 0,0000 (toujours 5 jours de semaine) |
+| Périodes hors de la valeur la plus fréquente de « jour ouvré hors férié » | 120 jours | 13 semaines |
+| R² de la consommation sur ce seul facteur | 0,479 | 0,163 |
+
+À la semaine, le calendrier ne varie que les quelques semaines qui contiennent un férié, et il ne resterait que 52 points pour caler et tester. Au jour, le même facteur explique près de la moitié de la variance. Les prévisions journalières sont ensuite additionnées par semaine ISO pour les comparer à Drammen.
+
+### 11.3 Facteurs retenus et exclus (audit)
+
+- **Retenus, connus d'avance :** « Semaine ouvrée » (WeekStatus du fichier) ; « Dimanche » ; « Férié », les jours fériés coréens de 2018 lus sur deux sources citées par leur adresse dans `convertir_acier.py`. Ces sources divergent sur le 15 février (gardé) et le 18 février (dimanche, laissé). Les jours de semaine fériés consomment 872 kWh en médiane (16 jours), contre 3 198 kWh pour les autres jours de semaine (245 jours). Mais l'usine a tourné **8 des 16 fériés de semaine** : le calendrier officiel n'est qu'une approximation de son calendrier de marche.
+- **Exclus, parce qu'ils dérivent de la consommation :** le CO2 (r = 0,9905 au jour, 0,421 tCO2 par MWh) ; l'énergie réactive (r = 0,9370 et −0,8168) ; les facteurs de puissance, mesurés sur le même courant ; NSM, constant au jour.
+- **Exclu, parce qu'il révèle la marche réelle : le type de charge.** Il suit une grille horaire quand l'usine tourne, mais il passe tout entier en « charge légère » les jours d'arrêt. Il y a 62 jours de ce genre, avec une consommation médiane de 303 kWh contre 3 008 kWh pour les autres. Parmi eux, 5 jours de semaine non fériés (14 février, 1er–3 août, 31 décembre), qu'aucun calendrier n'annonce. À l'inverse, 17 dimanches sur 52 ont des heures de charge. Seules 56,2 % des clés (heure, WeekStatus, mois) n'ont qu'un type de charge. Ce n'est donc pas un calendrier tarifaire connu d'avance : comme facteur, il ferait fuir la consommation dans le modèle.
+- **Contre-exemple chiffré** (`ACIER.md`, section 4) : avec le CO2 du jour visé comme facteur, l'erreur tombe à **2,1 %** à 7 jours (MAPE 3,7 %). C'est une fuite, pas une prévision : le CO2 du jour n'est connu qu'avec la consommation du jour.
+
+### 11.4 Ce que la page fait du fichier
+
+- **Au quart d'heure :** blocage, « Un relevé toutes les 15 minutes : la page ne regroupe pas. Fournissez un total par jour, par semaine ou par mois. » La conversion est donc obligatoire.
+- **Le fichier journalier avec toutes les colonnes d'origine, tel que le proposent les règles :** `Usage_kWh` devient une consommation d'énergie « À préciser » et de niveau UES. Les colonnes d'énergie réactive et de facteur de puissance deviennent des consommations d'« Électricité », à cause du mot *power*, alors qu'elles ne sont pas des énergies. `CO2(tCO2)` devient un facteur, parce qu'une unité est détectée. Avec cette correspondance, l'intégration retient le CO2 pour expliquer l'usage : **R² 0,9976**, erreur type 2,8 %, aucune alerte.
+- **Le fichier converti :** les règles proposent « Semaine ouvrée » et les deux colonnes d'heures de charge comme facteurs. Elles ignorent « Férié » et « Dimanche » (« rôle non reconnu »). Le calage retient « Heures charge maximale » et « Semaine ouvrée » (R² 0,598) : la fuite par le type de charge passerait inaperçue. Avec la correspondance d'une personne (Semaine ouvrée, Férié, Dimanche), le modèle chargé a une constante de 1 596,0 kWh par jour et les coefficients +1 740,0 (jour ouvré), −1 760,9 (férié) et −837,7 (dimanche) ; R² 0,503, erreur type 36,6 %, aucune valeur écartée.
+- **Avertissement :** avant la correction (11.7), la page affichait « Historique de 12 mois, moins d'un an : la saison ne peut pas être apprise. » pour un fichier du 1er janvier au 31 décembre. Elle n'affiche plus rien.
+- **Test rétrospectif.** Le plan prévoyait un test impossible. Le raisonnement tient dans la fenêtre de ± 10 jours : le poids des seuls jours connus qui précèdent la cible tombe à 1,91 à 5 jours, 1,36 à 6 jours et 0,91 à 7 jours, sous le seuil de 1,4 (`PREV.minPoids`). Mais `prevPoids` mesure la distance dans l'année de façon circulaire : pour une cible de fin décembre, les premiers jours de janvier 2018, déjà connus, comptent comme « la même époque ». Le test retient ainsi **6 origines (18–23 décembre), 8 jours d'avance, 48 paires**. Il affiche « Sur le passé, cette méthode s'est trompée de 101,3 % en moyenne ; elle fait moins bien que la méthode naïve (85,1 %). Test fait jusqu'à 8 jours d'avance seulement ». Le verdict porte sur 13 jours de fêtes et d'arrêt (biais +98,9 %, couverture 58,3 %). Le laboratoire vérifie que ces origines sont exactement celles que permet la règle des poids.
+- **Prévision 2019 :** « Atterrissage 2019 de « Électricité » : 960 MWh, entre 59 MWh et 1,6 GWh ». Sur 3 mois : 239,8 MWh (15,2 à 400,1 MWh). La fourchette est très large (σ du modèle 47,8 %, bornes additionnées jour par jour). Aucun réel 2019 dans le fichier : cette prévision n'est pas vérifiable.
+- **Vue d'ensemble :** « Le site consomme 0 % de plus que sa référence » ; « Sur 12 mois · +0 Wh · +0 € · aucune surconsommation en cours ». C'est vrai par construction : la référence est calée par moindres carrés sur la même année, et les écarts s'annulent.
+
+### 11.5 Protocole strict
+
+Le laboratoire n'utilise pas le test de la page, réduit à la fin décembre. Il prend une origine par jour à partir du 56e jour. Huit semaines de calage donnent 56 points : au moins 8 par facteur pour les 3 facteurs (la règle de l'intégration), et un week-end dans chaque semaine. À chaque origine, le modèle est recalé par `itgModele` sur les jours connus, avec exactement l'entrée de `prevRecaler` : le contrôle redonne la constante, les coefficients et l'erreur à l'identique sur 10 origines, et le calage sur 365 jours redonne le modèle chargé. Les facteurs calendaires sont pris **à la date visée**, puisqu'ils sont connus d'avance : **ce n'est pas ce que fait la page** (11.7). Fourchette du modèle : c ± z·σ·c, avec σ calculé comme dans `prevPrevoir`. Fourchette conforme : λ de la vraie `prevLambdas`, avec les seules comparaisons dont le réel était connu à l'origine (vérifié). Naïves : celle de la page (`prevNaive`, ici presque toujours la dernière valeur faute d'année précédente) et « même jour de la semaine précédente », la référence honnête au pas journalier. L'horizon de 365 jours est impossible avec un an de données.
+
+| Horizon | Origines | Paires | WAPE | MAPE | Biais | Couverture modèle | Couverture conforme | Naïve page | Naïve hebdo | Verdict / page | Verdict / hebdo |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7 jours | 303 | 2 121 | 33,5 % | 77,0 % | +20,5 % | 79,3 % | 80,5 % | 53,7 % | 36,6 % | mieux | égal |
+| 28 jours | 282 | 7 896 | 33,8 % | 77,6 % | +20,8 % | 79,6 % | 80,8 % | 56,0 % | 36,9 % | mieux | égal |
+| 91 jours | 219 | 19 929 | 37,4 % | 86,7 % | +25,2 % | 78,3 % | 79,8 % | 57,6 % | 38,5 % | mieux | égal |
+| 182 jours | 128 | 23 296 | 43,2 % | 96,1 % | +33,1 % | 78,0 % | 79,5 % | 57,8 % | 37,5 % | mieux | pire |
+
+- **Par type de jour (7 jours) :** pour les jours ouvrés, 27,3 % d'erreur (naïve hebdomadaire 27,6 %) et 98,0 % de couverture. Pour les samedis et dimanches, 66,0 % (78,8 %) et 47,6 % de couverture. Pour les fériés, 75,5 % (117,9 %) et 27,5 %. La fourchette, proportionnelle à la prévision, est trop large les jours de marche et trop étroite les jours de repos. Les 80 % de l'ensemble sont une moyenne de deux erreurs opposées.
+- **Variantes** (un élément changé à la fois, 7 jours) : sans facteur, 41,6 % (MAPE 165,5 %) ; avec « Semaine ouvrée », 33,0 % (MAPE 93,9 %) ; avec « Férié » en plus, 34,1 % (87,4 %) ; avec « Dimanche » en plus, 33,5 % (77,0 %). Les fériés et le dimanche corrigent surtout les petits jours (MAPE), pas le total. La sélection de l'intégration retient tous les facteurs à 100 % des origines : les imposer ne change rien, contrairement à Drammen (section 4.3).
+- **Par semaine ISO** (origines du dimanche) : erreur 24,4 / 24,5 / 27,6 / 34,1 % à 7 / 28 / 91 / 182 jours, contre 23,6 / 23,5 / 25,4 / 23,8 % pour « la semaine précédente ». À Drammen, la méthode faisait 20,0 % à 6 mois contre 22,9 % pour sa naïve (section 3). Ici, elle ne bat pas la naïve. La couverture hebdomadaire (96 à 98 %) est trop prudente, parce que les bornes sont additionnées jour par jour.
+
+### 11.6 Ce qui tient, ce qui ne tient pas sur un site industriel
+
+- **Tient :** le chemin de l'outil (conversion, intégration, recalage à chaque origine, fourchette conforme). Le calendrier explique les jours de marche et de repos : il fait passer l'erreur du modèle constant de 41,6 % à 33,5 % à 7 jours, et la méthode bat largement la naïve de la page (53,7 % à 7 jours).
+- **Ne tient pas :** prévoir une usine avec son seul calendrier. L'usine s'arrête des jours que le calendrier ne dit pas (14 février, 1er–3 août, 31 décembre) et tourne des fériés. Sa consommation baisse au fil de l'année, ce qui produit un biais de +20 à +33 %. Une naïve d'une semaine suit cette tendance mieux que le modèle. Il faudrait le plan de production (tonnes, jours de marche prévus), que le jeu ne fournit pas.
+- **Ne tient pas non plus, avec un an d'historique :** la preuve affichée par la page (fin décembre seulement), la saisonnalité (une seule année) et l'écart de la Vue d'ensemble (0 % par construction).
+
+### 11.7 Défauts de la plateforme
+
+| Défaut | Où | Ce qu'on voit | Statut |
+|---|---|---|---|
+| Historique d'un an exactement annoncé « 12 mois, moins d'un an » | `idee-6-integration/module.js`, `itgAnalyser` | Écart de 364 jours entre la première et la dernière date : la dernière période était oubliée | **Corrigé** : durée couverte = écart + un pas, courte sous 365 jours moins un demi-pas, mois arrondis par défaut. Tests : 365 jours, 52 lundis, 12 mois et 8 760 heures ne sont pas courts ; 364 jours, 51 lundis, 11 mois et 8 736 heures le sont |
+| Les règles proposent comme facteur une colonne qui suit la consommation (CO2, r = 0,999 avec l'usage), et comme consommations l'énergie réactive et les facteurs de puissance (mot *power*) | `itgRegles`, `itgCaler` | R² 0,9976 sans alerte | Documenté. Correctif proposé : alerter quand un facteur retenu a une corrélation de plus de 0,98 en valeur absolue avec la consommation, ou porte une unité d'émissions ; ne pas classer en énergie une colonne en kVarh ou en % |
+| Au pas journalier, la prévision prend les facteurs des jours voisins du calendrier (± 10 jours), pas ceux du jour visé | `prevPrevoir` | 5 premiers jours : erreur 44,3 % contre 34,0 % ; week-ends +178,9 %, fériés +90,1 % de biais | Documenté. Rejoint le « calendrier imposé » non reporté (section 9) : un facteur calendaire connu d'avance devrait être pris à la date visée |
+| Test rétrospectif réduit à la fin décembre par la distance circulaire de `prevPoids` | `prevRetro`, `prevPoids` | 6 origines, 13 jours de fêtes, et la note dit « chaque prévision testée demande un an de facteurs déjà connus » | Documenté. Correctif proposé : dire dans la phrase de preuve sur quelles dates porte le test, ou exiger des origines réparties sur plusieurs mois |
+| Vue d'ensemble : écart à une référence calée sur la même période | `accBilan` | « 0 % de plus que sa référence » | Documenté. Correctif proposé : signaler que la référence couvre la période affichée |
+
+La correction du premier défaut touche `idee-6-integration`, que d'autres travaux modifient peut-être aussi. Elle tient en deux lignes.
+
+### 11.8 Limites
+
+- **Une série, un an.** Les origines journalières se chevauchent fortement. À 182 jours, toutes les origines tombent entre le 25 février et le 2 juillet, et les cibles au second semestre. Rien n'est généralisable : chaque chiffre est donné avec son nombre d'origines et de paires dans `ACIER.md`.
+- **Ni météo ni plan de production :** aucun autre téléchargement n'était autorisé, et le jeu n'a pas de production. La conclusion sur un site industriel reste donc partielle. Elle dit ce que le calendrier seul permet, pas ce que permettrait un vrai facteur de production.
+- **Jours fériés** tirés de deux sources citées, qui divergent sur deux dates. L'usine n'en chôme que la moitié.
+- **Le protocole strict n'est pas la page :** il prend les facteurs à la date visée. Ses chiffres disent ce que la méthode ferait si la page le faisait aussi (11.7).
+- Le laboratoire ne valide ni la détection des dérives ni les critères ASHRAE/IPMVP sur ce site.
+
+### 11.9 Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `labo/scripts/lancer-acier.sh` | Tout relancer, hors ligne (environ une minute) |
+| `labo/scripts/convertir_acier.py` | Convention d'horodatage, jour, fichiers pour l'outil, jours fériés et leurs sources ; `--auto-test` |
+| `labo/scripts/auditer_acier.py` | `acier_audit.md` (versionné) : fichiers, type de charge, colonnes dérivées, calendrier, granularité |
+| `labo/scripts/acier-banc.js` | Code exécuté dans la portée de la page : partie A (outil), partie B (protocole strict), contrôles |
+| `labo/scripts/mesurer_acier.js` | Lance le banc ; `acier-mesures.jsonl`, `acier_detail.csv` (ignorés) |
+| `labo/scripts/resumer_acier.js` | `ACIER.md` (versionné) |
+
 ## Source des données
 
-COFACTOR Drammen Buildings Dataset (45 bâtiments publics de Drammen, Norvège, relevés horaires), Zenodo, DOI [10.5281/zenodo.14752397](https://doi.org/10.5281/zenodo.14752397), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Les données ont été agrégées à la semaine et transformées (degrés-jours, sommes hebdomadaires) pour ce laboratoire ; elles ne sont pas redistribuées dans ce dépôt.
+**Aciérie (section 11).** V E, S., Shin, C., & Cho, Y. (2021). *Steel Industry Energy Consumption* [Dataset]. UCI Machine Learning Repository. DOI [10.24432/C52G8C](https://doi.org/10.24432/C52G8C), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Relevés au quart d'heure de l'électricité d'une aciérie de Gwangyang (Corée du Sud), selon la description de l'UCI. Les données ont été regroupées au jour et transformées (calendrier, jours fériés) pour ce laboratoire. Elles ne sont pas redistribuées dans ce dépôt.
+
+**Bâtiments (sections 1 à 10).** COFACTOR Drammen Buildings Dataset (45 bâtiments publics de Drammen, Norvège, relevés horaires), Zenodo, DOI [10.5281/zenodo.14752397](https://doi.org/10.5281/zenodo.14752397), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Les données ont été agrégées à la semaine et transformées (degrés-jours, sommes hebdomadaires) pour ce laboratoire ; elles ne sont pas redistribuées dans ce dépôt.

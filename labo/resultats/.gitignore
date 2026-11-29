@@ -1,2 +1,5 @@
 # sorties brutes des mesures (les CSV sont déjà ignorés à la racine) ; seuls les résumés Markdown sont versionnés
 *.jsonl
+# mesures sur une partie des bâtiments (node labo/scripts/derives.js --batiments …) : jamais versionnées
+*-partiel.json
+*-partiel.md
