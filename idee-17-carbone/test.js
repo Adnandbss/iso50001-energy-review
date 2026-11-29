@@ -214,3 +214,31 @@ async function suite() {
 
   if (typeof suite2 === "function") await suite2();
 }
+
+/* ---- suite : lexique, mode d'emploi, pages, site fictif ---- */
+async function suite2() {
+  /* ---- 11. Lexique, mode d'emploi, toutes les pages en français et en anglais ---- */
+  verifier(["scope1", "scope2", "cblocal", "cbmarche", "cbgo", "cbresiduel"].every(k => CNT_LEXIQUE.some(x => x[0] === k)), "lexique : Scope 1, Scope 2, approches, garantie d'origine, mix résiduel");
+  const lex = GUIDE.find(s => s.id === "lexique"), gd = GUIDE.find(s => s.id === "carbone"), k = GUIDE.indexOf(gd);
+  verifier(lex && JSON.stringify(lex.b).includes("Mix résiduel") && gd && GUIDE[k - 1].id === "mod-derives" && /^\d+\. /.test(gd.t[0]), "mode d'emploi : section carbone après la page Dérives, numérotée ; lexique repris");
+  for (const l of ["fr", "en"]) {
+    let ok = true, mauvais = [];
+    for (const o of ONGLETS) { try { const n = rendu(o[0], l), t = texteDe(n); if (/undefined|NaN|\[object /.test(t)) { ok = false; mauvais.push(o[0]); } } catch (e) { ok = false; mauvais.push(o[0] + " (" + e.message + ")"); } }
+    verifier(ok, "toutes les pages se rendent (" + l + ") sans « undefined », « NaN » ni « [object »" + (mauvais.length ? " : " + mauvais.join(", ") : ""));
+  }
+  const ga = texteDe(rendu("guide", "fr"));
+  verifier(/Émissions de gaz à effet de serre \(GHG Protocol\)/.test(ga) && /Mix résiduel/.test(ga), "mode d'emploi rendu : section carbone et lexique");
+
+  /* ---- 12. Site fictif : années 2025 et 2026 sans facteur publié ---- */
+  rendu("ensemble", "fr");
+  accCharger();
+  const mf = etat.modele, W = cbFenetre(mf), app_ = rendu("ensemble", "fr"), carte_ = trouver(app_, n => n.classList.contains("cb-bilan"))[0], t = texteDe(carte_);
+  verifier(accFictif() && carte_ && /facteur 2024 \(dernière valeur publiée\) appliqué à (2025, 2026|2026)/.test(t), "site fictif : repli 2024 (dernière valeur publiée) affiché pour les années récentes");
+  verifier(!/undefined|NaN|\[object /.test(texteDe(app_)), "site fictif : aucun « undefined », « NaN » ni « [object »");
+  const B = cbBilan(mf, mf.debut, mf.fin);
+  verifier(B.parEnergie.find(r => r.cl && r.cl.cle === "electricite").replis.map(x => x.annee).join() === "2025,2026" && B.scope1 > 0 && B.scope2lb > 0, "site fictif : 2025 et 2026 en repli sur 2024 ; Scope 1 et 2 calculés");
+  const te = texteDe(rendu("ensemble", "en"));
+  verifier(/latest published value/.test(te) && /location-based/.test(te), "site fictif (en) : carte traduite");
+  rendu("ensemble", "fr");
+  verifier(__reseau.length === 0, "aucun appel réseau dans tout le test");
+}

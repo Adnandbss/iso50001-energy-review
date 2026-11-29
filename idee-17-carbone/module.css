@@ -1,0 +1,41 @@
+/* Module Carbone (préfixe cb) : carte des émissions (Vue d'ensemble, Revue) et hypothèses (page Dérives). Variables du coeur et du module Design. */
+.cb-bilan { background: var(--surface); border: 1px solid var(--bord); border-radius: 14px; box-shadow: var(--dsn-ombre, none); padding: 18px 20px; min-width: 0; margin: 16px 0; }
+.cb-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.cb-tete h2 { font: 600 15px/1.3 var(--f-texte); margin: 0; }
+.cb-periode { margin: 0; font-size: 12.5px; color: var(--muet); }
+.cb-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cb-chiffre { background: var(--creux); border: 1px solid var(--grille); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.cb-lib { font-size: 12.5px; font-weight: 600; color: var(--encre2); }
+.cb-val { font: 500 24px/1.2 var(--f-chiffre, var(--f-texte)); letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--encre); }
+.cb-methode { font-size: 12px; color: var(--muet); margin-top: 6px; overflow-wrap: anywhere; }
+.cb-incomplet { display: inline-block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--critique); }
+.cb-amont { font-size: 12.5px; color: var(--encre2); margin: 12px 0 0; }
+.cb-avert { margin: 10px 0 0; padding: 8px 12px 8px 28px; border-left: 3px solid var(--alerte); background: var(--voile); border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--encre2); }
+.cb-avert li + li { margin-top: 3px; }
+.cb-pied { margin: 10px 0 0; }
+.cb-sous, .cb-detail { white-space: nowrap; }
+/* Hypothèses carbone, dans la carte « Coût et carbone : hypothèses » */
+.cb-hypotheses { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bord); min-width: 0; }
+.cb-hypotheses h3 { font: 600 14px/1.3 var(--f-texte); margin: 0 0 6px; }
+.cb-energie { margin: 10px 0 0; min-width: 0; }
+.cb-nom { margin: 0 0 6px; font-size: 13px; color: var(--encre2); }
+.cb-filtres { margin-bottom: 6px; align-items: flex-end; }
+.cb-filtre { min-width: 0; max-width: 100%; }
+.cb-casse { text-transform: none; letter-spacing: 0; }
+.cb-champ { width: 9em; max-width: 100%; }
+.cb-note { margin: 4px 0; flex: 1 1 240px; min-width: 0; }
+.cb-table { max-width: 100%; overflow-x: auto; }
+.cb-table table { border-collapse: collapse; font-size: 12.5px; }
+.cb-table th, .cb-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--grille); vertical-align: middle; }
+.cb-table .cb-champ { width: 7.5em; }
+.cb-source { color: var(--muet); max-width: 16em; }
+.cb-rapprochement { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--encre2); }
+@media (max-width: 640px) {
+  .cb-trois { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cb-bilan { padding: 14px; }
+  .cb-val { font-size: 21px; }
+  .cb-filtres > .cb-filtre { flex: 1 1 100%; }
+  .cb-champ { width: 100%; }
+  .cb-table .cb-champ { width: 6.5em; }
+}
+@media print { .cb-bilan { box-shadow: none; break-inside: avoid; } .cb-pied { display: none; } }
