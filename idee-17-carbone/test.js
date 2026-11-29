@@ -86,6 +86,44 @@ cbSaisie = cbDefaut(); cbEcrire();
   verifier(proche(cbCo2Wh("Electricité", 1e6), 1000 * cbFacteur("electricite", new Date(etat.modele.fin).getUTCFullYear()).valeur, 1e-12), "projection : facteur de l'année de fin des données"); }
 cbSaisie = JSON.parse(garde); cbEcrire();
 
+/* ---- 7. Hypothèses carbone dans « Coût et carbone : hypothèses » (page Dérives) ---- */
+const rendu = (id, l) => { LANGUE = l || "fr"; CACHE_TR.clear(); cacheDerives = null; etat.onglet = id; rendre(); return document.getElementById("app"); };
+const parAria = (n, re) => trouver(n, x => (x.tagName === "INPUT" || x.tagName === "SELECT") && re.test(x.getAttribute("aria-label") || ""));
+const changer = (champ, v) => { champ.value = String(v); champ.dispatchEvent({ type: "change", target: champ, currentTarget: champ }); };
+cbSaisie = cbDefaut(); cbEcrire();
+{ const m = etat.modele, W = cbFenetre(m);
+  let app_ = rendu("derives"), bloc = trouver(app_, n => n.classList.contains("cb-hypotheses"))[0];
+  verifier(bloc && bloc.parentNode && trouver(bloc.parentNode.parentNode, n => n.tagName === "H2" && /Coût et carbone : hypothèses/.test(n.textContent)).length === 1, "hypothèses : bloc carbone dans la carte « Coût et carbone : hypothèses »");
+  const t = texteDe(bloc);
+  verifier(/Pays du site/.test(t) && /Gaz relevé en/.test(t) && /Facteurs par année/.test(t) && /Scope 1/.test(t) && /Scope 2/.test(t), "hypothèses : pays, PCS/PCI, facteurs par année, Scope 1 et 2");
+  verifier(/Scope 1 0,181 \+ amont 0,0344 = 0,215 kgCO₂e\/kWh/.test(t) && /facteur de valorisation des écarts, amont compris : 0,215/.test(t), "hypothèses : rapprochement 0,181 + 0,0344 = 0,215, facteur de valorisation amont compris");
+  verifier(/Scope 2 0,035 \+ amont 0,0131 \+ pertes 0,0038 = 0,0519/.test(t), "hypothèses : rapprochement électricité 2024 (combustion + amont + pertes)");
+  const loc = parAria(bloc, /^Facteur de localisation Electricité 2023$/)[0];
+  verifier(loc && loc.value === "0,0394" && loc.getAttribute("inputmode") === "decimal", "hypothèses : facteur de localisation 2023 pré-rempli (0,0394), virgule acceptée");
+  verifier(trouver(app_, n => n.tagName === "INPUT" && n.attrs.type === "number").length === 2 * etat.modele.energies.length, "hypothèses : les champs de prix et de facteur d'origine restent les seuls champs « number » de la page");
+  verifier(trouver(bloc, n => n.tagName === "INPUT").every(n => (n.getAttribute("aria-label") || "").length > 5), "hypothèses : chaque champ a un aria-label");
+  const part = parAria(bloc, /^Part couverte par des garanties d'origine Electricité$/)[0], avant = cbBilan(m, W.de, W.a).scope2mb;
+  changer(part, 40);
+  const apres = cbBilan(m, W.de, W.a);
+  verifier(cbSaisie.energies["Electricité"].partGo === 40 && proche(apres.scope2mb, 0.6 * apres.scope2lb, 1e-9) && proche(avant, apres.scope2lb, 1e-9), "hypothèses : part 40 % → saisie mise à jour, marché = 60 % de la localisation");
+  verifier(/"partGo":40/.test(localStorage.getItem(CB_CLE) || ""), "hypothèses : réglages écrits dans " + CB_CLE);
+  etat.figee = "01/01/2026"; const stock_ = localStorage.getItem(CB_CLE);
+  app_ = rendu("derives"); changer(parAria(app_, /^Facteur fournisseur Electricité$/)[0], "0,05");
+  verifier(cbSaisie.energies["Electricité"].feFournisseur === 0.05 && localStorage.getItem(CB_CLE) === stock_, "copie figée : la saisie compte, rien n'est écrit");
+  etat.figee = null;
+  app_ = rendu("derives"); changer(parAria(app_, /^Mix résiduel Electricité 2024$/)[0], "abc");
+  verifier(cbSaisie.energies["Electricité"].residuel["2024"] === undefined, "hypothèses : texte non numérique ignoré");
+  app_ = rendu("derives"); changer(parAria(app_, /^Facteur de combustion Gaz$/)[0], "-2");
+  verifier(cbSaisie.energies["Gaz"] === undefined, "hypothèses : facteur négatif ignoré");
+  app_ = rendu("derives");
+  const raz = trouver(app_, n => n.tagName === "BUTTON" && n.textContent === "Rétablir les valeurs carbone par défaut")[0];
+  verifier(raz, "hypothèses : bouton « Rétablir les valeurs carbone par défaut »");
+  if (raz) cliquer(raz);
+  verifier(cbEstDefaut() && localStorage.getItem(CB_CLE) === null && !trouver(document.getElementById("app"), n => n.tagName === "BUTTON" && /Rétablir les valeurs carbone/.test(n.textContent)).length, "hypothèses : valeurs par défaut rétablies, clé effacée");
+  app_ = rendu("derives", "en"); const te = texteDe(trouver(app_, n => n.classList.contains("cb-hypotheses"))[0]);
+  verifier(/Carbon under the GHG Protocol/.test(te) && /Site country/.test(te) && /Factors by year/.test(te) && !/(Facteur|Pays du site|garanties d'origine|non renseigné|Rétablir|identifiant|poste|validité|Année|Par défaut| lu le )/.test(te), "hypothèses (en) : traduites, sans texte français résiduel");
+  rendu("derives", "fr"); }
+
 /* ---- Compatibilité : les calculs d'origine ne bougent pas ---- */
 verifier(co2De("Gaz", 1e6) === 215 && Math.abs(co2De("Electricité", 1e6) - 46.1) < 1e-9 && valoDe("Gaz").fe === 0.215, "co2De et valoDe inchangés (0,215 et 0,0461)");
 verifier(__reseau.length === 0, "aucun appel réseau");

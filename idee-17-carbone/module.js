@@ -13,25 +13,27 @@
    (Scope 3, catégorie 3), total de la fiche. Aucun mix résiduel : aucune source lisible en page web (voir NOTES.md). */
 const CB_LU = "2026-11-28";
 const CB_API = "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines?qs=Identifiant_de_l%27%C3%A9l%C3%A9ment:";
-const CB_POSTES = { combustion: "Combustion à la centrale", amont: "Amont", pertes: "Transport et distribution (pertes)", total: "total de la fiche" };
-/* [énergie, année des données, identifiant ADEME, base (PCS, PCI ou null), combustion, amont, pertes, total, millésime affiché] */
+const CB_POSTES = { combustion: ["Combustion à la centrale", "power-plant combustion"], amont: ["Amont", "upstream"], pertes: ["Transport et distribution (pertes)", "transmission and distribution (losses)"], total: ["total de la fiche", "sheet total"] };
+/* [énergie, année des données, identifiant ADEME, base (PCS, PCI ou null), combustion, amont, pertes, total, millésime affiché (fr, en)] */
 const CB_FICHES = [
-  ["electricite", 2019, 28332, null, 0.0418, 0.0135, 0.0054, 0.0607, "Année 2019"],
-  ["electricite", 2020, 28333, null, 0.0407, 0.0138, 0.0054, 0.0599, "Année 2020"],
-  ["electricite", 2021, 37091, null, 0.038, 0.0138, 0.00515, 0.0569, "Année 2021"],
-  ["electricite", 2022, 42513, null, 0.0338, 0.0135, 0.00474, 0.052, "Année 2022"],
-  ["electricite", 2023, 43273, null, 0.0394, 0.0133, 0.0053, 0.058, "Année 2023"],
-  ["electricite", 2024, 43642, null, 0.035, 0.0131, 0.0038, 0.0519, "Données valides pour l'année 2024"],
-  ["gaz", 2022, 37133, "PCS", 0.181, 0.0344, null, 0.215, "Gaz naturel - 2022, validité 28/02/2025"],
-  ["gaz", 2022, 37132, "PCI", 0.201, 0.0382, null, 0.239, "Gaz naturel - 2022, validité 28/02/2025"],
-  ["fioul", 2017, 14085, "PCI", 0.272, 0.0527, null, 0.325, "validité « déc-17 »"],
-  ["propane", 2017, 13558, "PCI", 0.233, 0.0382, null, 0.271, "validité « déc-17 »"]];
+  ["electricite", 2019, 28332, null, 0.0418, 0.0135, 0.0054, 0.0607, ["Année 2019", "Year 2019"]],
+  ["electricite", 2020, 28333, null, 0.0407, 0.0138, 0.0054, 0.0599, ["Année 2020", "Year 2020"]],
+  ["electricite", 2021, 37091, null, 0.038, 0.0138, 0.00515, 0.0569, ["Année 2021", "Year 2021"]],
+  ["electricite", 2022, 42513, null, 0.0338, 0.0135, 0.00474, 0.052, ["Année 2022", "Year 2022"]],
+  ["electricite", 2023, 43273, null, 0.0394, 0.0133, 0.0053, 0.058, ["Année 2023", "Year 2023"]],
+  ["electricite", 2024, 43642, null, 0.035, 0.0131, 0.0038, 0.0519, ["Données valides pour l'année 2024", "Data valid for the year 2024"]],
+  ["gaz", 2022, 37133, "PCS", 0.181, 0.0344, null, 0.215, ["Gaz naturel - 2022, validité 28/02/2025", "Natural gas - 2022, valid 2025-02-28"]],
+  ["gaz", 2022, 37132, "PCI", 0.201, 0.0382, null, 0.239, ["Gaz naturel - 2022, validité 28/02/2025", "Natural gas - 2022, valid 2025-02-28"]],
+  ["fioul", 2017, 14085, "PCI", 0.272, 0.0527, null, 0.325, ["validité « déc-17 »", "valid “Dec-17”"]],
+  ["propane", 2017, 13558, "PCI", 0.233, 0.0382, null, 0.271, ["validité « déc-17 »", "valid “Dec-17”"]]];
 const CB_FACTEURS = CB_FICHES.flatMap(([energie, annee, id, base, combustion, amont, pertes, total, millesime]) =>
   [["combustion", combustion], ["amont", amont], ["pertes", pertes], ["total", total]].filter(p => p[1] != null).map(([poste, valeur]) => ({
-    pays: "FR", energie, annee, id, base, poste, valeur, unite: "kgCO2e/kWh", millesime,
+    pays: "FR", energie, annee, id, base, poste, valeur, unite: "kgCO2e/kWh", millesime: millesime[0], millesimeEn: millesime[1],
     scope: poste === "combustion" ? (energie === "electricite" ? 2 : 1) : poste === "total" ? null : 3,
-    source: "ADEME Base Carbone V23.6, identifiant " + id + ", poste « " + CB_POSTES[poste] + " »" + (base ? ", kWh " + base : ""),
+    source: "ADEME Base Carbone V23.6, identifiant " + id + ", poste « " + CB_POSTES[poste][0] + " »" + (base ? ", kWh " + base : ""),
     url: CB_API + id, lu: CB_LU, secondaire: false })));
+/* Source d'un facteur, dans la langue de la page. */
+const cbSourceTexte = d => Lg(d.source + ", " + d.millesime, "ADEME Base Carbone V23.6, identifier " + d.id + ", post “" + CB_POSTES[d.poste][1] + "”" + (d.base ? ", kWh " + (d.base === "PCS" ? "GCV" : "NCV") : "") + ", " + d.millesimeEn);
 /* Garantie d'origine renouvelable : le facteur de la production qu'elle certifie (0 pour l'éolien, le solaire, l'hydraulique). */
 const CB_GO_DEFAUT = { valeur: 0, unite: "kgCO2e/kWh", source: "GHG Protocol, Scope 2 Guidance (2015), chapitres 6 et 7 : approche marché, certificats d'origine renouvelable",
   url: "https://ghgprotocol.org/scope-2-guidance", lu: CB_LU };
@@ -59,7 +61,7 @@ function cbFacteur(cle, annee, o) {
   const l = CB_FACTEURS.filter(f => f.energie === cle && f.poste === poste && f.base === base && (cle !== "electricite" || f.pays === pays));
   if (!l.length) return null;
   const avant = l.filter(f => f.annee <= annee).sort((x, y) => y.annee - x.annee)[0], f = avant || l.slice().sort((x, y) => x.annee - y.annee)[0];
-  return { valeur: f.valeur, anneeSource: f.annee, repli: f.annee !== annee, source: f.source, url: f.url, id: f.id, base, millesime: f.millesime };
+  return { valeur: f.valeur, anneeSource: f.annee, repli: f.annee !== annee, source: f.source, url: f.url, id: f.id, base, poste, millesime: f.millesime, millesimeEn: f.millesimeEn };
 }
 
 /* ---- 3. Hypothèses carbone de l'utilisateur ----
@@ -220,3 +222,93 @@ function cbCo2Wh(energie, wh, t) {
   return F.lb ? wh / 1000 * F.lb.valeur : null;
 }
 AU_CHARGEMENT.push(() => cbMemo.clear());
+
+/* ---- 5. Hypothèses carbone, dans la carte « Coût et carbone : hypothèses » (page Dérives) ---- */
+const cbAnneesDonnees = m => { const s = new Set(); m.dates.forEach(t => { if (t >= m.debut && t <= m.fin) s.add(cbAn(t)); }); return [...s].sort((x, y) => x - y); };
+const cbF4 = v => nf(v, 4);
+/* Champ décimal (texte, pour accepter la virgule française) : une saisie refusée (texte, négatif) remet la valeur affichée. */
+function cbChamp(lib, aria, valeur, poser, o) {
+  o = o || {};
+  const affiche = valeur == null ? "" : LANGUE === "en" ? String(valeur) : String(valeur).replace(".", ",");
+  const champ = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", class: "cb-champ", value: affiche, placeholder: o.placeholder, "aria-label": aria,
+    onchange: e => { if (poser(e.target.value)) rendre(); else e.target.value = affiche; } });
+  return lib == null ? champ : h("label", { class: "filtre cb-filtre" }, h("span", { class: "cb-casse" }, lib), champ);
+}
+/* Tableau des facteurs d'une énergie de Scope 2, une ligne par année des données : localisation (pré-remplie) et mix résiduel. */
+function cbTableAnnees(m, e, cl, annees) {
+  const E = cbE(e), pays = cbSaisie.pays;
+  const lignes = annees.map(y => {
+    const d = cl.cle === "electricite" ? cbFacteur(cl.cle, y, { pays }) : null, saisi = E.lb[y];
+    const source = cbNombre(saisi) ? cbT("valeur saisie", "value entered")
+      : !d ? cbT("aucun facteur par défaut : à saisir", "no default factor: to be entered")
+      : d.repli ? Lg((d.anneeSource < y ? "dernière valeur publiée" : "première valeur publiée") + " (" + d.anneeSource + "), ADEME " + d.id, (d.anneeSource < y ? "latest published value" : "earliest published value") + " (" + d.anneeSource + "), ADEME " + d.id)
+      : Lg("ADEME " + y + ", identifiant " + d.id, "ADEME " + y + ", identifier " + d.id);
+    return h("tr", null, h("td", null, String(y)),
+      h("td", null, cbChamp(null, Lg("Facteur de localisation " + e + " " + y, "Location-based factor " + e + " " + y), cbNombre(saisi) ? saisi : d ? d.valeur : null, v => cbPoser(e, "lb", v, y), { placeholder: cbT("à saisir", "to enter") })),
+      h("td", { class: "cb-source" }, source),
+      h("td", null, cbChamp(null, Lg("Mix résiduel " + e + " " + y, "Residual mix " + e + " " + y), E.residuel[y], v => cbPoser(e, "residuel", v, y), { placeholder: cbT("non renseigné", "not provided") })));
+  });
+  return h("div", { class: "table-defile cb-table" }, h("table", null,
+    h("thead", null, h("tr", null, [cbT("Année", "Year"), cbT("Localisation (kgCO₂e/kWh)", "Location-based (kgCO₂e/kWh)"), cbT("Source", "Source"), cbT("Mix résiduel (kgCO₂e/kWh)", "Residual mix (kgCO₂e/kWh)")].map(x => h("th", null, x)))),
+    h("tbody", null, lignes)));
+}
+/* Ligne de rapprochement : Scope 1 ou 2 + amont (+ pertes) = facteur de la fiche, à comparer au facteur de valorisation des écarts (amont compris). */
+function cbRapprochement(m, an) {
+  return m.energies.map(e => {
+    const cl = cbClasser(e), v = valoDe(e);
+    if (!cl || cl.cle === "chaleur") return null;
+    const base = cbSaisie.gazBase, c = cbFacteur(cl.cle, an, { base, pays: "FR" }), am = cbFacteur(cl.cle, an, { base, poste: "amont", pays: "FR" }), p = cbFacteur(cl.cle, an, { base, poste: "pertes", pays: "FR" });
+    const t = cbFacteur(cl.cle, an, { base, poste: "total", pays: "FR" });
+    if (!c || !am || !t) return null;
+    const somme_ = t.valeur, quoi = Lg(cl.scope === 1 ? "Scope 1 " : "Scope 2 ", cl.scope === 1 ? "Scope 1 " : "Scope 2 ");
+    const calc = quoi + cbF4(c.valeur) + Lg(" + amont ", " + upstream ") + cbF4(am.valeur) + (p ? Lg(" + pertes ", " + losses ") + cbF4(p.valeur) : "") + " = " + cbF4(somme_) + " kgCO₂e/kWh";
+    const fiche = Lg(" (total de la fiche ADEME " + c.id + ", " + c.anneeSource + (c.base ? ", " + c.base : "") + ")", " (total of ADEME sheet " + c.id + ", " + c.anneeSource + (c.base ? ", " + (c.base === "PCS" ? "GCV" : "NCV") : "") + ")");
+    const valo = v.fe == null ? "" : Lg(" ; facteur de valorisation des écarts, amont compris : " + cbF4(v.fe) + (v.modifie ? " (saisi)" : ""), "; drift valuation factor, upstream included: " + cbF4(v.fe) + (v.modifie ? " (entered)" : ""));
+    return h("li", null, h("b", null, e), Lg(" : ", ": ") + calc + fiche + valo + ".");
+  }).filter(Boolean);
+}
+function cbBlocHypotheses(m) {
+  const s = cbSaisie, annees = cbAnneesDonnees(m), an = annees.length ? annees[annees.length - 1] : cbAn(m.fin);
+  const avecGaz = m.energies.some(e => { const c = cbClasser(e); return c && c.cle === "gaz"; });
+  const tete = h("div", { class: "filtres cb-filtres" },
+    filtre(cbT("Pays du site", "Site country"), liste(CB_PAYS.map(p => ({ v: p[0], t: Lg(p[1], p[2]) })), s.pays, v => { s.pays = v; cbEcrire(); rendre(); })),
+    avecGaz ? filtre(cbT("Gaz relevé en", "Gas metered in"), liste([{ v: "PCS", t: Lg("PCS (pouvoir calorifique supérieur, celui des factures)", "GCV (gross calorific value, as on bills)") },
+      { v: "PCI", t: Lg("PCI (pouvoir calorifique inférieur)", "NCV (net calorific value)") }], s.gazBase, v => { s.gazBase = v; cbEcrire(); rendre(); })) : null);
+  const energies = m.energies.map(e => {
+    const cl = cbClasser(e), E = cbE(e);
+    if (!cl) return h("p", { class: "note cb-energie" }, Lg("« " + e + " » : énergie non classée (ni combustible, ni électricité, chaleur ou vapeur achetée), hors des totaux carbone.", "“" + e + "”: unclassified energy (neither a fuel nor purchased electricity, heat or steam), left out of the carbon totals."));
+    if (cl.scope === 1) {
+      const d = cbFacteur(cl.cle, an, { base: s.gazBase }), b = d && d.base ? Lg(d.base, d.base === "PCS" ? "GCV" : "NCV") : "";
+      return h("div", { class: "cb-energie" }, h("p", { class: "cb-nom" }, h("b", null, e), " · ", cbT("Scope 1 : combustion sur site", "Scope 1: on-site combustion")),
+        h("div", { class: "filtres cb-filtres" }, cbChamp(Lg("Facteur de combustion (kgCO₂e/kWh " + b + ")", "Combustion factor (kgCO₂e/kWh " + b + ")"), Lg("Facteur de combustion " + e, "Combustion factor " + e), cbNombre(E.fe1) ? E.fe1 : d ? d.valeur : null, v => cbPoser(e, "fe1", v)),
+          h("p", { class: "note cb-note" }, cbNombre(E.fe1) ? cbT("Valeur saisie par vous. Videz le champ pour revenir à la valeur par défaut.", "Value entered by you. Clear the field to go back to the default value.")
+            : d ? Lg("Par défaut : ", "Default: ") + cbSourceTexte(d) + Lg(", lu le " + fmtDate(Date.parse(CB_LU)) + ".", ", read on " + CB_LU + ".") : "")));
+    }
+    return h("div", { class: "cb-energie" }, h("p", { class: "cb-nom" }, h("b", null, e), " · ", cl.cle === "chaleur" ? cbT("Scope 2 : chaleur ou vapeur achetée", "Scope 2: purchased heat or steam") : cbT("Scope 2 : électricité achetée", "Scope 2: purchased electricity")),
+      h("div", { class: "filtres cb-filtres" },
+        cbChamp(cbT("Part couverte par des garanties d'origine (%)", "Share covered by guarantees of origin (%)"), Lg("Part couverte par des garanties d'origine " + e, "Share covered by guarantees of origin " + e), E.partGo, v => cbPoser(e, "partGo", v), { max: "100", placeholder: "0" }),
+        cbChamp(cbT("Facteur des garanties (kgCO₂e/kWh)", "Guarantee factor (kgCO₂e/kWh)"), Lg("Facteur des garanties d'origine " + e, "Guarantee of origin factor " + e), E.feGo, v => cbPoser(e, "feGo", v), { placeholder: "0" }),
+        cbChamp(cbT("Facteur fournisseur (kgCO₂e/kWh, facultatif)", "Supplier factor (kgCO₂e/kWh, optional)"), Lg("Facteur fournisseur " + e, "Supplier factor " + e), E.feFournisseur, v => cbPoser(e, "feFournisseur", v), { placeholder: cbT("non renseigné", "not provided") })),
+      repli("cb-annees", cbT("Facteurs par année", "Factors by year"), cbTableAnnees(m, e, cl, annees)));
+  });
+  return h("div", { class: "cb-hypotheses" },
+    h("h3", null, cbT("Carbone au sens du GHG Protocol", "Carbon under the GHG Protocol")),
+    h("p", { class: "note cb-note" }, cbT("Les montants en CO₂e des dérives multiplient l'écart par le facteur ci-dessus, amont compris, un seul par énergie. Les totaux GHG Protocol de la Vue d'ensemble et de la Revue séparent le Scope 1 (combustibles), le Scope 2 (électricité, chaleur ou vapeur achetées, combustion à la centrale seule, facteur de chaque année) et l'amont et les pertes (Scope 3, catégorie 3).",
+      "Drift CO₂e amounts multiply the gap by the factor above, upstream included, one per energy. The GHG Protocol totals of the Overview and the Review split Scope 1 (fuels), Scope 2 (purchased electricity, heat or steam, power-plant combustion only, each year's factor) and upstream and losses (Scope 3, category 3).")),
+    tete, energies,
+    h("ul", { class: "cb-rapprochement" }, cbRapprochement(m, an)),
+    h("p", { class: "note cb-note" }, cbT("Approche marché : la part couverte par des garanties d'origine prend leur facteur (0 pour une production renouvelable) ; le reste prend le facteur du fournisseur s'il est donné, sinon le mix résiduel de l'année, sinon le facteur moyen du réseau, qui sous-estime, et la page le signale. Aucun mix résiduel par défaut : les valeurs par pays (AIB) ne sont publiées qu'en PDF ou en tableur, pas en page web lisible.",
+      "Market-based method: the share covered by guarantees of origin takes their factor (0 for renewable generation); the rest takes the supplier factor if given, otherwise the year's residual mix, otherwise the grid average factor, which understates, and the page says so. No default residual mix: country values (AIB) are only published as PDF or spreadsheet, not as a readable web page.")),
+    cbEstDefaut() ? null : h("button", { class: "lien", type: "button", onclick: () => { cbSaisie = cbDefaut(); cbEcrire(); rendre(); } }, cbT("Rétablir les valeurs carbone par défaut", "Restore the default carbon values")),
+    h("p", { class: "note cb-note" }, etat.figee ? cbT("Dans une copie figée, vos modifications carbone ne sont pas conservées.", "In a frozen copy, your carbon changes are not kept.")
+      : cbT("Vos hypothèses carbone sont gardées dans ce navigateur, avec le travail de ce classeur, dans le fichier projet et dans la copie figée.", "Your carbon assumptions are kept in this browser, with this workbook's work, in the project file and in the frozen copy.")));
+}
+const cbCarteValoOrigine = carteValorisation;
+carteValorisation = function (m) {
+  const n = cbCarteValoOrigine.apply(this, arguments);
+  try {
+    const corps = n.lastChild, note = corps && corps.lastChild, bloc = cbBlocHypotheses(m);
+    if (note && note.classList && note.classList.contains("note")) corps.insertBefore(bloc, note); else n.append(bloc);
+  } catch (e) { console.error(e); }
+  return n;
+};
