@@ -1,0 +1,52 @@
+# Assemble the dashboard and run every test suite on each push and pull request.
+# No dependency is installed: the bench only needs the Python and Node of the runner.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banc:
+    name: bench (assemble + every suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Versions
+        run: python3 --version && node --version
+      - name: Assemble and run every suite
+        run: bash outillage/tout-tester.sh .
+
+  e2e:
+    name: browser e2e (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Versions
+        run: node --version && (google-chrome --version || true)
+      - name: Self-test, then walkthrough of every page
+        run: bash outillage/e2e/lancer.sh .
+      - name: Screenshots of failing screens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-sorties
+          path: outillage/e2e/sorties/
+          retention-days: 7
+          if-no-files-found: ignore
