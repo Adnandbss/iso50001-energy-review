@@ -347,10 +347,12 @@ function accTableau(d, sujet) {
       h("td", null, h("button", { class: "lien acc-nom", type: "button", title: accT("Voir cette dérive sur la page Dérives", "See this drift on the Drifts page"), onclick: () => { accOuvrirDerive(x.ep); aller("derives"); } }, x.ep.serie),
         h("span", { class: "acc-sous-ligne" }, (x.ep.groupe === "site" ? "Site" : "UES") + " · " + x.ep.energie + (x.ep.groupe === "ues" && sites.has(x.ep.energie) ? Lg(" · compris dans le compteur général", " · included in the main meter") : ""))),
       h("td", { "data-lib": tr(accT("Depuis", "Since")) }, x.ep.libDebut, h("span", { class: "acc-sous-ligne" }, fmtPct(x.ep.pct, true))),
-      h("td", { "data-lib": tr(accT("Coût / mois", "Cost / month")) }, accMontant(x)),
+      h("td", { "data-lib": tr(accT("Coût / mois", "Cost / month")) }, accMontant(x),
+        typeof mvCoutNoeud === "function" ? mvCoutNoeud(x) : null),                                                 // incertitude ASHRAE G14 (module 16)
       h("td", { "data-lib": tr(accT("Statut", "Status")) }, x.instruit ? accPastille("vert", accT("fiche rédigée", "report written")) : accPastille("rouge", accT("à traiter", "to handle"))),
       avecGain ? h("td", { class: "acc-gain", "data-lib": tr(accT("Gain si corrigée (12 mois)", "Gain if fixed (12 months)")) }, h("button", { class: "lien acc-gain-lien", type: "button", "aria-pressed": String(!!choisi), title: accT("Voir ce gain dans « Si on corrige »", "Show this gain in “If it is fixed”"), onclick: () => { dsn.sujet = dsnCleEp(x.ep); rendre(); } },
-        G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh)), h("span", { class: "acc-sous-ligne" }, dsnNomMethode(G))) : null,
+        G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh)), h("span", { class: "acc-sous-ligne" }, dsnNomMethode(G)),
+        typeof mvGainNoeud === "function" ? mvGainNoeud(G, true) : null) : null,                                    // incertitude ASHRAE G14 (module 16)
       h("td", { class: "acc-action" }, h("button", { class: "btn petit", type: "button", onclick: () => accInstruire(x.ep) }, x.instruit ? accT("Voir la fiche", "See the report") : accT("Instruire", "Investigate"))));
   });
   const entetes = [accT("Dérive", "Drift"), accT("Depuis", "Since"), accT("Coût / mois", "Cost / month"), accT("Statut", "Status"), avecGain ? accT("Gain si corrigée (12 mois)", "Gain if fixed (12 months)") : null, h("span", { class: "dsn-cache" }, accT("Action", "Action"))].filter(Boolean);
