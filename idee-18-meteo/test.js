@@ -221,6 +221,18 @@ async function test() {
     const { grilles: gRef, d1904: dRef } = await lireClasseur(__buf); charger(gRef, dRef, __nom, null);
     verifier(metProv === null && !etat.modele.alertes.some(a => /Open-Meteo/.test(a)), "autre classeur : plus de provenance Open-Meteo");
   } finally { globalThis.fetch = vraiFetch; LANGUE = "fr"; CACHE_TR.clear(); }
+  /* ---- 6. Confidentialité de l'accueil et mode d'emploi ---- */
+  for (const l of ["fr", "en"]) {
+    const sauve = etat.modele; etat.modele = null; LANGUE = l; CACHE_TR.clear(); rendre();
+    const acc = texteDe(document.getElementById("app")); etat.modele = sauve;
+    verifier(l === "fr" ? /Hors IA, et après un accord donné sur la page Intégration : la recherche de degrés-jours envoie à Open-Meteo le nom de ville ou les coordonnées que vous saisissez et les dates de début et de fin, rien du fichier\./.test(acc) && /donné dans les réglages d'IA \(un accord, fonction par fonction\)/.test(acc)
+      : /Outside AI, and after consent given on the Integration page: the degree-day search sends Open-Meteo the city name or coordinates/.test(acc) && /given in the AI settings \(one consent, feature by feature\)/.test(acc) && !/n'est envoyé nulle part/.test(acc), "accueil (" + l + ") : la phrase de confidentialité cite l'exception Open-Meteo");
+    etat.onglet = "guide"; rendre();
+    const g = texteDe(document.getElementById("app")), nums = GUIDE.filter(s => /^\d+\. /.test(s.t[0])).map(s => parseInt(s.t[0], 10));
+    verifier(GUIDE.some(s => s.id === "meteo") && (l === "fr" ? /\d+\. Degrés-jours automatiques/.test(g) && /Rien ne part avant « J'autorise ces envois à Open-Meteo »/.test(g) : /\d+\. Automatic degree days/.test(g) && /Nothing is sent before “I authorise these requests to Open-Meteo”/.test(g))
+      && nums.every((n, i) => n === i + 1), "mode d'emploi (" + l + ") : section « Degrés-jours automatiques », numérotation sans trou ni doublon");
+  }
+  LANGUE = "fr"; CACHE_TR.clear(); etat.onglet = "site"; rendre();
   verifier(!localStorage.getItem("revue-energetique.met.ville") && !localStorage.getItem("revue-energetique.met.lieu"), "rien d'écrit dans le stockage du navigateur");
 
   verifier(__reseau.length === 0, "aucun appel réseau");
