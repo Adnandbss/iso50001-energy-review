@@ -1,0 +1,30 @@
+# Assemble the dashboard and run every test suite on each push and pull request.
+# No dependency is installed: the bench only needs the Python and Node of the runner.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banc:
+    name: bench (assemble + every suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Versions
+        run: python3 --version && node --version
+      - name: Assemble and run every suite
+        run: bash outillage/tout-tester.sh .
