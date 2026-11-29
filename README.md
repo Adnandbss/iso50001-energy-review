@@ -25,7 +25,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Simulator | "What if production rose 10 % and the winter were cold?" — replays the baseline models, flags extrapolation, accepts a scenario written in one sentence |
 | Review | Agents draft the ISO 50001 review from computed facts; a deterministic check and a second agent before human sign-off and PDF export |
 | Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know" |
-| Integration | Any CSV or Excel export → profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline regressions fitted, dashboard loaded |
+| Integration | Any CSV, TXT or Excel export, from 10-minute readings to monthly totals → grouped by day when finer, profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline regressions fitted, dashboard loaded |
 
 Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
 
@@ -78,7 +78,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,400 checks across 18 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,420 checks across 18 suites, no network allowed.
 
 ## Notes
 
