@@ -28,4 +28,71 @@ verifier(V(0.29, -0.099, SH) && !V(0.31, 0, SH) && SH.cv === 0.30 && SH.nmbe ===
 verifier(["week", "day", "month"].every(p => mvSeuils(p).cv === 0.15 && mvSeuils(p).nmbe === 0.05 && mvSeuils(p).pas === "month") && mvSeuils("week").agrege && !mvSeuils("month").agrege, "semaine, jour et mois : seuils mensuels (semaine et jour agrégés en mois)");
 verifier(mvNEffectif(12, 0.5) === 4 && mvNEffectif(12, 0) === 12 && mvNEffectif(12, -0.3) === 12, "n' : 12 points, ρ = 0,5 → 4 ; ρ = 0 → 12 ; ρ = −0,3 → 12");
 
+/* ---- 2. Agrégation mensuelle sur un modèle synthétique hebdomadaire ---- */
+{
+  const vrai = etat.modele, lundis = [];
+  for (let t = Date.UTC(2024, 0, 1); t <= Date.UTC(2024, 5, 17); t += 7 * JOUR) lundis.push(t);
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const fabriquer = trous => {
+    const conso = lundis.map((t, j) => trous.includes(iso(t)) ? null : iso(t) === "2024-05-06" ? 1e6 : 1000 + j);
+    return { nom: "synthétique", pas: "week", conso, ref: conso.map(v => v == null ? null : 1000), nbPoints: conso.filter(v => v != null).length };
+  };
+  const sr = fabriquer(["2024-03-11"]);
+  etat.modele = { dates: lundis, series: [sr], facteurs: [] };
+  const M = mvMensuel(sr), lib = M.libs.join(", ");
+  verifier(lib === "janv. 2024, févr. 2024, avr. 2024", "synthétique : janvier, février et avril gardés ; mars (une semaine manque), mai (relevé aberrant) et juin (dernier lundi absent de la grille) exclus — obtenu " + lib);
+  verifier(M.y[0] === 1000 * 5 + (0 + 1 + 2 + 3 + 4) && M.yh[0] === 5000 && M.y[1] === 4000 + (5 + 6 + 7 + 8) && M.debuts[2] === Date.UTC(2024, 3, 1), "synthétique : sommes des semaines du mois, en Wh (janvier : 5 lundis)");
+  const sr2 = fabriquer(["2024-01-01", "2024-01-08"]);
+  etat.modele.series = [sr2];
+  verifier(mvMensuel(sr2).libs[0] === "févr. 2024", "synthétique : une série qui commence le 15 janvier n'a pas de mois de janvier complet");
+  const W = mvPeriodeRef({ cles: [100, 101, 103, 111, 112, 113] }, false);
+  verifier(W.idx.join() === "0,1,2,3" && W.court && mvPeriodeRef({ cles: [100, 101, 103, 111, 112, 113] }, true).idx.length === 6, "période de référence : les mois complets des 12 mois calendaires qui suivent le premier (court si moins de 12) ; tout le fichier pour l'intégration");
+  etat.modele = vrai; mvMemo = { modele: null, series: new Map() };
+}
+
+/* ---- 3. Classeur réel : paramètres, mois complets, verdicts ---- */
+const m = etat.modele;
+verifier(JSON.stringify(m.series.map(sr => mvParametres(sr).p)) === "[5,4,2,3,3,2,4,3,1]", "p par série (coefficients non nuls + constantes) : 5, 4, 2, 3, 3, 2, 4, 3, 1");
+verifier(m.series.filter(sr => sr.type.toLowerCase() === "saisonnier").every(sr => mvParametres(sr).saisonnier && mvParametres(sr).constantes === 2), "modèles saisonniers : deux équations, deux constantes");
+const FIGES = [[12, 0.048407762, -0.008668871, 0.07271845, true], [12, 0.115589594, 0.02228718, 0.243547077, true], [12, 0.060805438, 0, -0.136593122, true], [12, 0.534417193, 0.121645142, 0.067880274, false], [12, 0.061883133, 0.001315142, -0.079843851, true],
+  [12, 0.562329018, 0.093450545, 0.149343511, false], [12, 0.135163345, -0.030868325, -0.240216476, true], [11, 0.212478294, 0.097896066, -0.047879633, false], [8, 0.141581789, -0.014529453, 0.041341915, true]];
+m.series.forEach((sr, i) => {
+  const R = mvSerie(sr), [n, cv, nmbe, rho, ok] = FIGES[i];
+  verifier(R.ok && R.n === n && proche(R.ref.cv, cv, 1e-6) && proche(R.ref.nmbe, nmbe, 1e-6) && proche(R.ref.rho, rho, 1e-6) && R.verdict.conforme === ok && R.court === (n < 12),
+    "série " + i + " : n = " + n + " mois, CV " + (cv * 100).toFixed(1) + " %, NMBE " + (nmbe * 100).toFixed(1) + " %, " + (ok ? "conforme" : "non conforme") + (n < 12 ? ", période courte" : ""));
+});
+verifier(mvSerie(m.series[0]) === mvSerie(m.series[0]), "calcul mémorisé par classeur chargé");
+// recalcul indépendant : mois du coeur (seaux, agreger) sur avril 2023 – mars 2024, formules réécrites ici
+{
+  const S = seaux("month", m.debut, m.fin), d0 = S.etiquettes.indexOf("avr. 2023");
+  for (const i of [0, 1, 4]) {
+    const sr = m.series[i], y = agreger(sr.conso, S).slice(d0, d0 + 12), yh = agreger(sr.ref, S).slice(d0, d0 + 12), p = mvParametres(sr).p;
+    const e = y.map((v, k) => v - yh[k]), ym = y.reduce((a, v) => a + v, 0) / 12, cv = Math.sqrt(e.reduce((a, v) => a + v * v, 0) / (12 - p)) / ym, nmbe = e.reduce((a, v) => a + v, 0) / ((12 - p) * ym);
+    verifier(proche(mvSerie(sr).ref.cv, cv, 1e-12) && proche(mvSerie(sr).ref.nmbe, nmbe, 1e-12), "série " + i + " : CV et NMBE recalculés à partir des mois du coeur");
+  }
+}
+const B = mvBilan();
+verifier(B.total === derives().analyses.length && B.conformes === 6 && B.nonConformes === 3 && B.nonCalculables === 0, "bilan : 6 séries conformes sur 9, 3 non conformes");
+verifier(mvSerie(m.series[0]).natif.n === 52 && mvSerie(m.series[0]).natif.cv > mvSerie(m.series[0]).ref.cv, "pas natif (information) : 52 semaines, CV plus élevé qu'au mois");
+// nombre de mois trop petit pour p : non calculable, avec son motif
+{
+  const R = mvCalculSerie(Object.assign({}, m.series[0]));
+  verifier(R.ok === false && R.motif.code === "absente" && mvTexteMotif(R).length > 5, "série inconnue du classeur : non calculable, avec un motif");
+  const vrai = MV.moisRef; MV.moisRef = 4;
+  const R4 = mvCalculSerie(m.series[0]); MV.moisRef = vrai;
+  verifier(!R4.ok && R4.motif.code === "ddl" && R4.n === 4 && /n = 4 pour p = 5/.test(mvTexteMotif(R4)), "4 mois pour 5 paramètres : non calculable (n − p < 1), motif « n = 4 pour p = 5 »");
+}
+// intégration : moindres carrés avec constante → NMBE nul sur les points calés ; p lu dans le rapport
+if (typeof itgMco === "function") {
+  const x = [], y = [];
+  for (let k = 0; k < 40; k++) { x.push(10 + 7 * Math.sin(k)); y.push(500 + 30 * x[k] + 25 * Math.cos(3.1 * k)); }
+  const F = itgMco(y, [x]), st = mvStats(y, x.map(v => F.c + F.b[0] * v), 2);
+  verifier(st && Math.abs(st.nmbe) < 1e-9 && st.cv > 0, "intégration : moindres carrés avec constante, NMBE = 0 à 1e-9 près sur tout le fichier");
+  const garde = grillesChargees.INTEGRATION;
+  grillesChargees.INTEGRATION = [null, [null, JSON.stringify({ modeles: [{ nom: m.series[0].nom, coefs: [{ nom: "a", b: 1 }, { nom: "b", b: 2 }] }] })]];
+  const P = mvParametres(m.series[0]), R = mvCalculSerie(m.series[0]);
+  verifier(P.p === 3 && P.integre && R.integre && R.n === 18, "intégration : p = coefficients retenus + 1, période de référence = tout le fichier (18 mois)");
+  if (garde) grillesChargees.INTEGRATION = garde; else delete grillesChargees.INTEGRATION;
+}
+
 verifier(__reseau.length === 0, "aucun appel réseau");
