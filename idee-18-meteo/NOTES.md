@@ -28,6 +28,19 @@ Accroches, sans modifier les fichiers d'idee-6 : le module réaffecte `itgVueCor
 - **Confidentialité.** La ville n'est écrite nulle part dans le navigateur (pas de `localStorage`). Elle n'est pas dans l'intitulé des colonnes, que `itgCharge()` enverrait à l'IA si la personne demande ensuite une proposition. Elle figure dans la provenance (grille `METEO`), donc dans une copie figée ou un projet exporté : c'est voulu, la provenance d'un facteur doit être relisible.
 - **Hors périmètre** : un classeur déjà préparé (EQUATION figées) ne reçoit pas de degrés-jours ; une recherche de la base qui ajuste le mieux la régression ; la méthode COSTIC pondérée ; des normales ou des scénarios de degrés-jours pour la prévision. Suites possibles.
 
+### Contrôle sur les températures de Drammen (hors réseau)
+
+`node labo/scripts/degres-jours-drammen.js` lit, en lecture seule, les températures horaires des fichiers COFACTOR de Drammen (`labo/donnees-brutes/drammen`, non suivi par git). Il calcule les moyennes journalières, applique `metPeriodes` et `metAgreger` lues dans `module.js` et exécutées telles quelles (semaine ISO, base 17), et compare au DJ17 horaire du laboratoire (`convertir.py` : Σ max(0, 17 − T) sur les heures ÷ nombre d'heures × 7). Résultat du 28/11/2026, sur 211 semaines complètes de 2018 à 2022 :
+
+| Semaines | Nombre | Corrélation | Écart moyen (page − labo) |
+|---|---|---|---|
+| Toutes | 211 | 0,9994 | −1,61 DJ par semaine (−2,2 %) |
+| Hiver (T moyenne < 5 °C) | 93 | 1,0000 | 0,00 |
+| Mi-saison (8 à 15 °C) | 42 | 0,9912 | −1,90 (−5,2 %) |
+| Été (> 15 °C) | 50 | 0,8990 | −5,16 (−58,7 % d'un total de 8,8) |
+
+La méthode journalière ne surestime jamais : elle sous-estime dès que la température franchit la base dans la journée, peu en mi-saison et beaucoup, en relatif, l'été, où il reste peu de degrés-jours. Ce contrôle porte sur la méthode, à températures égales ; il ne dit rien de l'écart entre une station et la réanalyse d'Open-Meteo, qui reste à mesurer avec un appel réel.
+
 ## Exception à la règle 3 du contrat
 
 La règle 3 interdit tout `fetch` en dehors des fonctions d'appel aux modèles. Ce module en fait un, dans `metAppeler`, pour la seule raison de la piste : obtenir des températures. Garde-fous :
