@@ -851,7 +851,8 @@ body.ia-modal { overflow: hidden; }
 .met input.met-coord { width: 130px; }
 .met-lieux { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
 .met-lieux .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; white-space: normal; max-width: 100%; }
-.met-lieux .btn[aria-pressed="true"] { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+/* Lieu choisi : couleur d'accent du thème (bleu « Signal ») ; l'orange --signal reste réservé aux avertissements. Repli sans le module Design. */
+.met-lieux .btn[aria-pressed="true"] { border-color: var(--dsn-accent, var(--s1)); box-shadow: inset 0 0 0 1px var(--dsn-accent, var(--s1)); background: var(--dsn-accent-pale, transparent); }
 .met-pli { font-size: 12px; color: var(--encre2); font-variant-numeric: tabular-nums; }
 .met-url, .met-url code { overflow-wrap: anywhere; word-break: break-all; }
 .met-url code { font-size: 12px; }
@@ -10227,6 +10228,8 @@ async function metAppeler(url, signalPersonne) {
     return json;
   } finally { clearTimeout(minuteur); if (signalPersonne) signalPersonne.removeEventListener("abort", relayer); }
 }
+/* Coordonnée affichée avec le vrai signe moins (−), comme le reste de la page ; d décimales, ou la valeur brute d'Open-Meteo sans d. */
+const metGeo = (x, d) => (d == null ? String(x) : nf(x, d)).replace(/^-/, "−");
 const metNum = v => typeof v === "number" && isFinite(v);
 /* Géocodage : au plus 5 lieux complets ; aucun n'est choisi d'office (villes homonymes). */
 function metLireGeo(json) {
@@ -10293,7 +10296,7 @@ function metManque() {
 /* L'avis : exactement ce qui part, vers qui, et ce qui ne part pas. Rien ne part avant le clic sur « J'autorise ». */
 function metAvis() {
   const p = metPlage(), c = metCoord(), ville = met.mode === "ville", manque = metManque(), dates = Lg(" et les dates du " + metFmtJour(p.debut) + " au " + metFmtJour(p.fin), " and the dates from " + p.debut + " to " + p.fin);
-  const xy = c ? Lg("latitude " + nf(c.lat, 2) + ", longitude " + nf(c.lon, 2), "latitude " + c.lat.toFixed(2) + ", longitude " + c.lon.toFixed(2)) : null;
+  const xy = c ? Lg("latitude " + metGeo(c.lat, 2) + ", longitude " + metGeo(c.lon, 2), "latitude " + metGeo(c.lat.toFixed(2)) + ", longitude " + metGeo(c.lon.toFixed(2))) : null;
   return h("div", { class: "avis met-avis" },
     h("p", null, h("b", null, metT("Avant l'envoi : ce qui quittera ce poste. ", "Before sending: what will leave this computer. ")), metT("Rien ne part avant votre accord ; ensuite, chaque demande part au clic sur son bouton.", "Nothing is sent before your consent; after it, each request is sent when you click its button.")),
     h("ul", null,
@@ -10324,7 +10327,7 @@ function metRemplirZone() {
       parts.push(itgActions(...metBouton(metT("Chercher le lieu", "Find the place"), !met.ville.trim() ? metManque() : !ok ? pasAccord : null, metChercher)));
       if (met.lieux) parts.push(h("p", null, metT("Choisissez le lieu (le premier n'est jamais pris d'office) :", "Choose the place (the first one is never taken by default):")),
         h("div", { class: "met-lieux", role: "group" }, met.lieux.map(l => h("button", { type: "button", class: "btn", "aria-pressed": String(met.lieu === l), onclick: () => { met.lieu = l; met.erreur = null; metRemplirZone(); } },
-          h("b", null, metBrut(metNomLieu(l))), h("span", { class: "met-pli" }, metBrut(nf(l.lat, 2) + " ; " + nf(l.lon, 2) + (l.altitude != null ? " ; " + nf(l.altitude, 0) + " m" : "")))))));
+          h("b", null, metBrut(metNomLieu(l))), h("span", { class: "met-pli" }, metBrut(metGeo(l.lat, 2) + " ; " + metGeo(l.lon, 2) + (l.altitude != null ? " ; " + nf(l.altitude, 0) + " m" : "")))))));
     }
     const raison = manque || (ville && !c ? (met.lieux ? metT("Choisissez d'abord le lieu dans la liste.", "First choose the place in the list.") : metT("Cherchez d'abord le lieu, puis choisissez-le dans la liste.", "First find the place, then choose it in the list.")) : !ok ? pasAccord : null);
     parts.push(itgActions(...metBouton(metT("Obtenir les degrés-jours", "Get the degree days"), raison, metObtenir)));
@@ -10393,8 +10396,8 @@ function metRetirer() { for (const x of itg.corr || []) if (itg.table.colonnes[x
 const metRoleDe = sens => { const k = itg.table.colonnes.findIndex(c => c.met === sens), x = itg.corr && itg.corr.find(e => e.index === k); return x ? x.role : null; };
 function metConstat() {
   const I = met.info, r = I.resultat, l = I.lieu, n = r ? r.chaud.n : 0, inc = r ? r.chaud.incompletes : 0;
-  const ou = l.type === "ville" ? [metBrut(metNomLieu(l)), Lg(" (lieu choisi)", " (chosen place)")] : Lg("point saisi " + nf(l.lat, 2) + " ; " + nf(l.lon, 2), "entered point " + l.lat + ", " + l.lon);
-  const cel = I.lat != null ? Lg("cellule de grille rendue par Open-Meteo : " + nf(I.lat, 2) + " ; " + nf(I.lon, 2) + (I.altitude != null ? ", altitude " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", fuseau " : ""), "grid cell returned by Open-Meteo: " + I.lat + ", " + I.lon + (I.altitude != null ? ", elevation " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", time zone " : "")) : "";
+  const ou = l.type === "ville" ? [metBrut(metNomLieu(l)), Lg(" (lieu choisi)", " (chosen place)")] : Lg("point saisi " + metGeo(l.lat, 2) + " ; " + metGeo(l.lon, 2), "entered point " + metGeo(l.lat) + ", " + metGeo(l.lon));
+  const cel = I.lat != null ? Lg("Cellule de grille rendue par Open-Meteo : " + metGeo(I.lat, 2) + " ; " + metGeo(I.lon, 2) + (I.altitude != null ? ", altitude " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", fuseau " : ""), "Grid cell returned by Open-Meteo: " + metGeo(I.lat) + ", " + metGeo(I.lon) + (I.altitude != null ? ", elevation " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", time zone " : "")) : "";
   const froid = metRoleDe("froid");
   return h("div", { class: "met-constat" },
     h("p", null, h("b", null, metT("Degrés-jours ajoutés au tableau des rôles. ", "Degree days added to the roles table. ")), Lg("Températures de ", "Temperatures for "), ou, ". ", cel, I.fuseau ? metBrut(I.fuseau) : null, I.lat != null ? ". " : "",
@@ -10461,12 +10464,12 @@ function metProvenance(J) {
 }
 if (typeof itgGrilles === "function") itgGrilles = (f => function (J) { const g = f.apply(this, arguments), p = metProvenance(J); if (p && g) g.METEO = [null, [null, JSON.stringify(p)]]; return g; })(itgGrilles);
 function metVueProv(P) {
-  const l = P.lieu || {}, c = P.cellule || {}, b = P.bases || {}, ou = l.type === "ville" ? metNomLieu(l) : nf(l.lat, 2) + " ; " + nf(l.lon, 2), jour = iso => typeof iso === "string" ? metFmtJour(iso) : "?";
+  const l = P.lieu || {}, c = P.cellule || {}, b = P.bases || {}, ou = l.type === "ville" ? metNomLieu(l) : metGeo(l.lat, 2) + " ; " + metGeo(l.lon, 2), jour = iso => typeof iso === "string" ? metFmtJour(iso) : "?";
   return h("div", { class: "met-prov" },
     h("p", null, h("b", null, metT("Degrés-jours : ", "Degree days: ")), metT("calculés par la page à partir des températures journalières Open-Meteo (réanalyse, pas une station) pour ", "computed by the page from Open-Meteo daily temperatures (reanalysis, not a weather station) for "), metBrut(ou),
-      Lg(" ; cellule de grille " + (c.lat != null ? nf(c.lat, 2) + " ; " + nf(c.lon, 2) : "?") + (c.altitude != null ? ", altitude " + nf(c.altitude, 0) + " m" : "") + ", du " + jour(P.debut) + " au " + jour(P.fin) + ", obtenues le " + jour(P.obtenu)
+      Lg(" ; cellule de grille " + (c.lat != null ? metGeo(c.lat, 2) + " ; " + metGeo(c.lon, 2) : "?") + (c.altitude != null ? ", altitude " + nf(c.altitude, 0) + " m" : "") + ", du " + jour(P.debut) + " au " + jour(P.fin) + ", obtenues le " + jour(P.obtenu)
         + ". Bases : chauffage " + nf(b.chauffage, 1) + " °C, refroidissement " + nf(b.refroidissement, 1) + " °C ; date de chaque ligne : " + (P.mode === "fin" ? "fin" : "début") + " de période. Colonnes : ",
-        "; grid cell " + (c.lat != null ? c.lat + ", " + c.lon : "?") + (c.altitude != null ? ", elevation " + nf(c.altitude, 0) + " m" : "") + ", from " + P.debut + " to " + P.fin + ", obtained on " + P.obtenu
+        "; grid cell " + (c.lat != null ? metGeo(c.lat) + ", " + metGeo(c.lon) : "?") + (c.altitude != null ? ", elevation " + nf(c.altitude, 0) + " m" : "") + ", from " + P.debut + " to " + P.fin + ", obtained on " + P.obtenu
         + ". Bases: heating " + nf(b.chauffage, 1) + " °C, cooling " + nf(b.refroidissement, 1) + " °C; each row's date: " + (P.mode === "fin" ? "end" : "start") + " of period. Columns: "),
       metBrut((P.colonnes || []).map(x => x.nom).join(", ")), "."),
     metSource());
