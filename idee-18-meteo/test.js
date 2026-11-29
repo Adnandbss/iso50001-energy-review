@@ -190,6 +190,36 @@ async function test() {
     const ancienne = itg.table;
     await itgChoisirFeuille(0);
     verifier(met.table !== ancienne && met.jours === null && met.accord === null && met.ville === "" && !itg.table.colonnes.some(c => c.met), "autre feuille : l'état est remis à zéro, aucune colonne Open-Meteo ne subsiste");
+
+    /* ---- 5. Provenance : chargement, alerte, compte rendu, copie figée ---- */
+    temp = sinus;
+    await itgOuvrir("essai-meteo-confidentiel.csv", utf8(CSV));
+    cliquer(bouton(/^Coordonnées$/, carte()));
+    { const [a, b] = champs().filter(n => n.attrs.class === "met-coord"); saisir(a, "45,75"); saisir(b, "4,85"); }
+    cliquer(bouton(/^J'autorise ces envois/)); cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+    const NOM = "DJU chauffage base 18 °C (Open-Meteo)";
+    itgCalculer(); itgCharger();
+    let m = etat.modele, prov = null;
+    try { prov = JSON.parse(grillesChargees.METEO[1][1]); } catch (e) { prov = null; }
+    verifier(m && m.facteurs.some(f => f.nom === NOM) && prov && prov.lieu.type === "coord" && prov.lieu.lat === 45.75 && prov.bases.chauffage === 18 && /max\(0, base − T\)/.test(prov.methode) && /ERA5/.test(prov.source) && prov.colonnes.length === 1 && prov.colonnes[0].nom === NOM && prov.cellule.altitude === 175 && prov.obtenu === isoJour(Date.now()), "chargé : le facteur est dans le modèle, la grille METEO garde lieu, cellule, base, méthode, source et date d'obtention");
+    verifier(m.alertes.some(a => /Facteur degrés-jours calculé par la page à partir de températures Open-Meteo/.test(a)) && itg.table && met.table === itg.table && met.jours, "alerte de provenance ajoutée ; le parcours d'intégration est gardé");
+    const pages = lang => { for (const o of ONGLETS) { etat.onglet = o[0]; let err = null; try { rendre(); } catch (e) { err = e; } verifier(!err && texteDe(document.getElementById("app")).length > 300, "chargé par idee-18 (" + lang + ") : la page « " + o[0] + " » se rend" + (err ? " : " + err.message : "")); } };
+    pages("fr");
+    etat.onglet = "itg"; rendre(); let txt = texteDe(document.getElementById("app"));
+    verifier(/Degrés-jours : calculés par la page à partir des températures journalières Open-Meteo/.test(txt) && txt.includes("45,75 ; 4,85") && /cellule de grille 45,74 ; 4,86, altitude 175 m/.test(txt) && txt.includes(NOM) && trouver(document.getElementById("app"), n => n.tagName === "A" && n.attrs.href === "https://open-meteo.com/").length >= 1, "compte rendu de la page Intégration : ligne de provenance et lien d'attribution");
+    LANGUE = "en"; CACHE_TR.clear(); pages("en");
+    etat.onglet = "itg"; rendre(); txt = texteDe(document.getElementById("app"));
+    verifier(/Degree days: computed by the page from Open-Meteo daily temperatures/.test(txt) && /Weather data by Open-Meteo\.com, licensed under CC BY 4\.0/.test(txt), "compte rendu en anglais");
+    etat.onglet = "site"; rendre(); verifier(/Degree-day variable computed by the page from Open-Meteo temperatures/.test(texteDe(document.getElementById("app"))), "l'alerte de provenance est traduite");
+    LANGUE = "fr"; CACHE_TR.clear();
+    const copie = JSON.parse(JSON.stringify({ fichier: etat.fichier, d1904: d1904Charge, grilles: grillesChargees }));
+    const m2 = calculer(copie.grilles, copie.d1904), memes = k => JSON.stringify(m2.series.map(x => x[k])) === JSON.stringify(m.series.map(x => x[k]));
+    verifier(JSON.stringify(m2.dates) === JSON.stringify(m.dates) && ["nom", "conso", "ref", "err", "r2"].every(memes) && JSON.stringify(m2.facteurs) === JSON.stringify(m.facteurs), "copie figée : mêmes grilles, même modèle après sérialisation JSON");
+    charger(copie.grilles, copie.d1904, copie.fichier, "28/11/2026");
+    etat.onglet = "itg"; rendre(); txt = texteDe(document.getElementById("app"));
+    verifier(etat.figee === "28/11/2026" && metProv && metProv.lieu.lat === 45.75 && etat.modele.alertes.some(a => /Open-Meteo/.test(a)) && /Degrés-jours : calculés par la page/.test(txt) && met.table === null && met.jours === null, "copie figée rouverte : provenance, alerte et compte rendu retrouvés ; le parcours en mémoire est remis à zéro");
+    const { grilles: gRef, d1904: dRef } = await lireClasseur(__buf); charger(gRef, dRef, __nom, null);
+    verifier(metProv === null && !etat.modele.alertes.some(a => /Open-Meteo/.test(a)), "autre classeur : plus de provenance Open-Meteo");
   } finally { globalThis.fetch = vraiFetch; LANGUE = "fr"; CACHE_TR.clear(); }
   verifier(!localStorage.getItem("revue-energetique.met.ville") && !localStorage.getItem("revue-energetique.met.lieu"), "rien d'écrit dans le stockage du navigateur");
 
