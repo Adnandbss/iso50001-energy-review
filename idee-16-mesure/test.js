@@ -118,7 +118,17 @@ verifier(mvTexte(85512, 12345, fmtEuros) === "85,5 k€ ± 12 k€ (90 %)", "tex
 verifier(mvTexte(85.512e6, 12.345e6, fmtEnergie) === "85,5 MWh ± 12 MWh (90 %)" && mvTexte(4412, 1234, fmtEuros).replace(/\s/g, " ") === "4 410 € ± 1 200 € (90 %)", "texte en énergie (« 85,5 MWh ± 12 MWh (90 %) ») et petits montants");
 verifier(mvTexte(85512, 4812, fmtEuros) === "85,5 k€ ± 4,8 k€ (90 %)" && mvTexte(85.512e6, 951e3, fmtEnergie) === "85,5 MWh ± 0,95 MWh (90 %)" && mvPlusMoins(4812, fmtEuros, 85512) === "± 4,8 k€ (90 %)",
   "demi-largeur dans l'unité de la valeur centrale : « 85,5 k€ ± 4,8 k€ », « 85,5 MWh ± 0,95 MWh »");
+// Une seule unité de part et d'autre du ± : « 9 907 € ± 10 000 € » et non « 9 907 € ± 10 k€ » ; « 1,25 M€ ± 0,12 M€ ».
+const esp = t => t.replace(/\s/g, " ");
+verifier(esp(mvPlusMoins(10049, fmtEuros, 9907)) === "± 10 000 € (90 %)" && esp(mvTexte(9907, 10049, fmtEuros)) === "9 900 € ± 10 000 € (90 %)",
+  "montant central en euros : demi-largeur en euros aussi (obtenu « " + mvPlusMoins(10049, fmtEuros, 9907) + " »)");
+verifier(mvTexte(1.2512e6, 123456, fmtEuros) === "1,25 M€ ± 0,12 M€ (90 %)", "montant central en M€ : demi-largeur en M€ (obtenu « " + mvTexte(1.2512e6, 123456, fmtEuros) + " »)");
+// Pas de « −0 % » ni de « +0 % » ; vrai signe moins pour ρ.
+verifier(mvPctSigne(-0.0004) === "0 %" && mvPctSigne(0.0004) === "0 %" && mvPctSigne(0) === "0 %" && mvPctSigne(-0.0123) === "−1,2 %" && mvPctSigne(0.0005) === "+0,1 %" && mvPctSigne(null) === "–",
+  "NMBE arrondi à zéro : « 0 % » sans signe ; sinon signe conservé");
+verifier(mvNb(-0.32, 2) === "−0,32" && mvNb(0.32, 2) === "0,32" && mvNb(-0.001, 2) === "0", "ρ : signe moins typographique (−0,32), et « 0 » plutôt que « −0 »");
 LANGUE = "en"; CACHE_TR.clear();
+verifier(mvPlusMoins(10049, fmtEuros, 9907) === "± €10,000 (90%)" && mvNb(-0.32, 2) === "−0.32", "en anglais : « ± €10,000 (90%) », « −0.32 »");
 verifier(mvTexte(85512, 4812, fmtEuros) === "€85.5k ± €4.8k (90%)", "en anglais : « €85.5k ± €4.8k (90%) »");
 verifier(mvTexte(85512, 12345, fmtEuros) === "€85.5k ± €12k (90%)", "texte en anglais : « €85.5k ± €12k (90%) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
 LANGUE = "fr"; CACHE_TR.clear();
@@ -132,7 +142,7 @@ function verifierTuiles(langue) {
       etat[groupe === "site" ? "nomSite" : "nomUES"] = sr.nom; etat.onglet = groupe; rendre();
       const t = tuileG14(), R = mvSerie(sr), tt = t ? texteDe(t) : "";
       const attendu = R.verdict.conforme ? tr("conforme") : tr("non conforme");
-      verifier(t && tt.includes(tr("CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true))) && tt.includes("n = " + R.n) && tt.includes("p = " + R.p) && trouver(t, n => n.classList.contains("mv-pastille") && n.textContent === attendu).length === 1,
+      verifier(t && tt.includes(tr("CV " + fmtPct(R.ref.cv) + " · NMBE " + mvPctSigne(R.ref.nmbe))) && tt.includes("n = " + R.n) && tt.includes("p = " + R.p) && trouver(t, n => n.classList.contains("mv-pastille") && n.textContent === attendu).length === 1,
         langue + " · " + groupe + " · " + sr.nom + " : tuile ASHRAE G14 avec CV, NMBE, n, p et la pastille « " + attendu + " »");
     }
   }
