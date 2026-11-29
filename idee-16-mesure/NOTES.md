@@ -17,14 +17,15 @@ Lues pour ce module (pages web de documentation ; le texte de G14 est payant et 
 - **Reddy, T. A. et Claridge, D. E. (2000)**, « Uncertainty of "measured" energy savings from statistical baseline models », *HVAC&R Research* 6(1) : origine de la formule approchée et du facteur 1,26, établi par essais numériques sur des modèles **mensuels** (« à 10 % près » selon la note ECAM citée plus haut). Référence vérifiée par deux sources secondaires ; l'article n'a pas été lu.
 - **Gondian, L. et Thiery, T. (2026)**, *Validation of methods to estimate the uncertainty of buildings energy savings…*, [arXiv:2607.25382](https://arxiv.org/html/2607.25382v1), section 2.1.3 : la formule à 1,26 avec n′ = n(1 − ρ)/(1 + ρ), ρ autocorrélation de rang 1 des résidus, attribuée à Reddy et Claridge (2000) et « recommandée par ASHRAE Guideline 14 ».
 - **Sun, Y. et Baltazar, J.-C. (2013)**, *ASHRAE Transactions* : correction de la formule pour des modèles journaliers et horaires. Citée comme limite seulement (non lue, non appliquée).
+- **Touzani, S., Granderson, J., Jump, D. A. et Rebello, D. (2019)**, « Evaluation of methods to assess the uncertainty in estimated energy savings », *Energy and Buildings* 193, [doi:10.1016/j.enbuild.2019.03.041](https://doi.org/10.1016/j.enbuild.2019.03.041) (LBNL, [page publique](https://eta-publications.lbl.gov/publications/evaluation-methods-assess-uncertainty)) : sur 69 bâtiments tertiaires, la méthode de G14 **sous-estime** l'incertitude des économies totales, d'autant plus que les résidus sont autocorrélés. Seul le résumé a été lu ; il appuie le choix de la forme la plus large ci-dessous.
 - FEMP M&V Guidelines 4.0, BPA *Regression for M&V* et EVO (IPMVP) : non lus (documents PDF que l'outil de lecture n'a pas pu décoder). Ils ne sont pas cités comme vérifiés.
 
 Formules du module (`module.js`, partie 1 et 3) :
 
 - RMSE = √(Σ(yᵢ − ŷᵢ)² / (n − p)) ; **CV(RMSE)** = RMSE / ȳ ; **NMBE** = Σ(yᵢ − ŷᵢ) / ((n − p) · ȳ), signe = mesuré − modélisé (positif : le réel dépasse la référence).
 - ρ = Σ eᵢ·eᵢ₋₁ / Σ eᵢ² ; **n′** = n(1 − ρ)/(1 + ρ) si ρ > 0, sinon n.
-- **Demi-largeur à 90 %** : ΔE = 1,26 · t(0,95 ; n − p) · CV · E_réf · √((n/n′) · (1 + 2/n) / m). C'est « ΔE/E = 1,26 · t · CV · √(…) / F » multiplié par l'économie E = F · E_réf, où E_réf est la référence (consommation attendue sans action) de la période de suivi et m sa durée en mois (au moins 1). t de Student par bêta incomplète (fraction continue de Lentz) et bissection.
-- Variante relevée : Gondian et Thiery écrivent (1 + 2/n′) là où le plan de la piste et la forme sans autocorrélation écrivent (1 + 2/n). Le module suit (1 + 2/n) ; avec ρ = 0,5 sur 12 mois, (1 + 2/n′) donnerait une incertitude 13 % plus large. À trancher sur le texte de G14 et de ses errata.
+- **Demi-largeur à 90 %** : ΔE = 1,26 · t(0,95 ; n − p) · CV · E_réf · √((n/n′) · (1 + 2/n′) / m). C'est « ΔE/E = 1,26 · t · CV · √(…) / F » multiplié par l'économie E = F · E_réf, où E_réf est la référence (consommation attendue sans action) de la période de suivi et m sa durée en mois (au moins 1). t de Student par bêta incomplète (fraction continue de Lentz) et bissection.
+- **(1 + 2/n′), et non (1 + 2/n)** : choix tranché après relecture. Les deux sources lues qui écrivent la forme corrigée de l'autocorrélation mettent n′ dans les deux facteurs : Gondian et Thiery (2026), section 2.1.3, équation 17, « (n_train/n′_train)(1 + 2/n′_train) », et la note ECAM reproduite par simularis, qui renvoie à l'équation 4-7 de G14 et écrit « (m/m′)(1 + 2/m′)(1/n) » (m points de référence, m′ effectifs, n points de suivi). Touzani et al. (2019) montrent en outre que la méthode sous-estime déjà l'incertitude quand les résidus sont autocorrélés : la forme retenue est la plus large des deux. Elle ne change rien quand ρ ≤ 0 (n′ = n). Avec n = 12, p = 2, CV 10 %, ρ = 0,5, m = 12, E_réf = 1 000 000 : 1,26 × 1,81246 × 100 000 × √(3 × 1,5 / 12) = **139 847,5**. La valeur 123 334,0 du plan de la piste (et de la première version du module) supposait la forme sans prime, (1 + 2/n) : elle était 12 % trop étroite.
 
 ## Les choix tranchés
 
@@ -44,7 +45,7 @@ Et, pour l'incertitude :
 
 - **Classeur de test** : 6 séries conformes sur 9. Les séries 3 et 5 échouent (CV 53 % et 56 %) malgré un R² de 0,93 et 0,95 : leur référence est presque nulle une partie de l'année, et le CV se rapporte à une moyenne faible. La série 7 échoue sur les deux critères (CV 21 %, NMBE +9,8 %, 11 mois complets). La série 8 n'a que 8 mois complets (période courte) et pas de R² ; elle est conforme.
 - **Site fictif** : 8 / 8 conformes (CV 0,9 à 3,3 %). Gain si l'on corrige la dérive la plus coûteuse : 85,5 k€ ± 4,8 k€ (90 %) ; coûts mensuels ± 8 à 13 %.
-- **Dérives courtes** : sur le classeur de test, les deux dérives en cours durent 5 semaines (1,15 mois) : l'incertitude de leur coût mensuel est de l'ordre du coût lui-même (« 9 907 € ± 9 900 € »). C'est honnête : cinq semaines d'écart ne se distinguent pas encore de l'erreur du modèle au sens de G14.
+- **Dérives courtes** : sur le classeur de test, les deux dérives en cours durent 5 semaines (1,15 mois) : l'incertitude de leur coût mensuel est de l'ordre du coût lui-même (« 9 900 € ± 10 k€ » pour l'électricité, ρ = 0,07 ; « 2 200 € ± 2 600 € » pour la CVC). C'est honnête : cinq semaines d'écart ne se distinguent pas encore de l'erreur du modèle au sens de G14.
 - **Laboratoire Drammen** (`labo/scripts/mesure-mv.js`, 51 compteurs de 45 bâtiments, modèles calés par l'intégration sur tout le fichier) : 34 compteurs conformes sur 51 (66,7 %) ; 16 échouent sur le CV seul, 1 sur les deux, aucun sur le NMBE seul. Électricité importée 29 / 45 (CV médian 10,6 %), chaleur 5 / 6 (8,6 %). CV mensuel : P10 5,9 %, médiane 10,6 %, P90 27,6 % ; |NMBE| mensuel médian 0,2 %, au plus 6,3 %. **Contrôle** : sur les points du calage (facteurs mesurés, non interpolés), pour les 34 compteurs sans valeur écartée, |NMBE| ≤ 1,2·10⁻¹⁵ : les moindres carrés avec constante annulent la somme des résidus, ce qui valide la formule et le signe. Sur tout le fichier au pas natif, |NMBE| ≤ 0,24 % (semaines aux facteurs interpolés, hors calage). Relancer : `python3 outillage/assembler.py assemble.html $(cat outillage/ordre-modules.txt)` puis `MV_RESULTATS=<dossier des hebdo_*.csv> node labo/scripts/mesure-mv.js` ; détail dans `labo/resultats/mesure-mv.csv` (ignoré par git).
 
 ## Limites
@@ -54,12 +55,13 @@ Et, pour l'incertitude :
 - Le facteur **1,26 est empirique et mensuel** ; pour des modèles journaliers ou horaires, Sun et Baltazar (2013) proposent une correction non appliquée ici (sans objet tant que les séries sont jugées au mois).
 - 12 mois et jusqu'à 5 paramètres : peu de degrés de liberté (t = 1,89 à 7 ddl) et un ρ estimé sur 12 points, instable : les incertitudes sont larges.
 - Gain de la méthode projection : E_réf approché par la référence des 12 derniers mois.
+- **m plancher à 1 mois** : pour un épisode plus court qu'un mois (E_réf couvrant moins d'un mois), ΔE est sous-estimé d'un facteur √(1/m) par rapport à la formule appliquée telle quelle (× 1,47 pour deux semaines, m = 0,46). Choix assumé, car le facteur 1,26 et le CV sont mensuels et la formule n'est pas faite pour des sous-périodes du pas du modèle.
 - L'incertitude ne compte que l'erreur du modèle de référence : ni celle des compteurs, ni celle de la projection dans l'avenir (une dérive qui s'aggrave coûtera davantage).
 
 ## Ce qui est testé (`test.js`, 129 vérifications, aucun appel réseau)
 
 - Cas calculés à la main : mvStats (cas 1 et 2), NMBE nul, ρ = −0,5, n − p < 1 et moyenne ≤ 0 → null, résidus nuls ; quantiles de Student (dix valeurs à 0,95, deux à 0,84) ; bêta incomplète ; bornes du verdict (incluses) en mensuel et horaire ; n′.
-- Incertitude : 71 206,9 ; 123 334,0 (ρ = 0,5) ; 71 206,9 (ρ = −0,3) ; 35 603,4 (épisode de 3 mois) ; m plancher à 1 ; t(0,84) pour le critère à 68 % ; arrondi et textes en français et en anglais, en euros et en énergie.
+- Incertitude : 71 206,9 ; 139 847,5 (ρ = 0,5, forme (1 + 2/n′)) ; 71 206,9 (ρ = −0,3) ; 35 603,4 (épisode de 3 mois) ; m plancher à 1 ; t(0,84) pour le critère à 68 % ; arrondi et textes en français et en anglais, en euros et en énergie.
 - Agrégation mensuelle sur un modèle hebdomadaire synthétique : semaine manquante, mois incomplet en tête et en queue, relevé aberrant.
 - Classeur réel : p par série, CV / NMBE / ρ / verdict figés à 1e-6 et recalculés indépendamment à partir des mois du coeur (`seaux`, `agreger`) ; 6 / 9 conformes ; motif « n = 4 pour p = 5 ».
 - Intégration : `itgMco` avec constante → |NMBE| < 1e-9 ; p lu dans le rapport, période = tout le fichier.
@@ -70,7 +72,7 @@ Et, pour l'incertitude :
 ## Ce qui ne l'est pas
 
 - Aucun rendu dans un vrai navigateur (consigne : banc sans navigateur) : la pastille en thème sombre, à 390 px, et la lisibilité de la ligne « ± » sous le grand chiffre n'ont pas été vues.
-- La formule n'a pas été comparée au texte de G14-2014 ni à ses errata (payants ou non lus).
+- La formule n'a pas été comparée au texte de G14-2014 ni à ses errata (payants ou non lus) ; la forme (1 + 2/n′) repose sur deux sources secondaires concordantes. L'estimateur ρ = Σ eᵢ·eᵢ₋₁ / Σ eᵢ² est l'estimateur usuel de rang 1, cohérent avec le résumé des errata de 2019 (numérateur et dénominateur inversés dans l'original), dont le texte n'a pas été lu.
 
 ## Changements hors du module
 
