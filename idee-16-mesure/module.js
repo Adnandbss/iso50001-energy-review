@@ -260,3 +260,32 @@ function mvIncertitudeEpisode(ep) {
   const whMois = projectionDe(ep).wh3mois / 3, frac = I.demi / Math.abs(ep.ecart), demiMois = frac * Math.abs(whMois);
   return Object.assign(I, { mEp: mvMoisDe(sr.pas, ep.n), frac, whMois, demiMois, euroMois: coutDe(ep.energie, whMois), euroDemiMois: coutDe(ep.energie, demiMois), mesurable: I.demi68 < 0.5 * Math.abs(ep.ecart) });
 }
+
+/* ---- 4. Affichage ---- */
+const MV_PAS_NOM = { fr: { day: "journalier", week: "hebdomadaire", month: "mensuel", year: "annuel" }, en: { day: "daily", week: "weekly", month: "monthly", year: "yearly" } };
+const mvNoteCritere = () => mvT("Critères de calage de l'ASHRAE Guideline 14-2014 : CV(RMSE) ≤ 15 % et |NMBE| ≤ 5 % au pas mensuel (30 % et 10 % au pas horaire). Ils ont été écrits pour caler des modèles de simulation ; la page les applique aux modèles de référence comme critère d'adéquation. Les semaines (ou les jours) sont regroupées en mois calendaires complets, jugés aux seuils mensuels ; le CV au pas d'origine n'est donné qu'à titre d'information. Période de référence : le classeur ne l'enregistre pas ; la page prend les 12 mois qui suivent le premier mois complet (un cycle annuel), ou tout le fichier pour un fichier intégré par la page. CV = √(Σ(réel − référence)² / (n − p)) / moyenne ; NMBE = Σ(réel − référence) / ((n − p) × moyenne) ; p = nombre de paramètres du modèle. Un bon R² et un CV élevé peuvent aller ensemble : le CV se rapporte à la consommation moyenne, faible quand la référence d'été est presque nulle.",
+  "ASHRAE Guideline 14-2014 calibration criteria: CV(RMSE) ≤ 15% and |NMBE| ≤ 5% at monthly resolution (30% and 10% hourly). They were written to calibrate simulation models; the page applies them to the baseline models as a goodness-of-fit test. Weeks (or days) are grouped into complete calendar months, judged against the monthly thresholds; the CV at the original step is shown for information only. Baseline period: the workbook does not record it; the page takes the 12 months following the first complete month (one annual cycle), or the whole file for a file integrated by the page. CV = √(Σ(actual − baseline)² / (n − p)) / mean; NMBE = Σ(actual − baseline) / ((n − p) × mean); p = number of model parameters. A good R² and a high CV can go together: the CV is relative to mean consumption, which is low when the summer baseline is close to zero.");
+const mvNoteIncertitude = () => mvT("Incertitude des économies à 90 % (ASHRAE Guideline 14, formule approchée de Reddy et Claridge, 2000) : 1,26 × t × CV × référence de la période × √((n/n′)(1 + 2/n)/m), où n, p, CV et ρ viennent du modèle mensuel sur sa période de référence, t est le quantile de Student à n − p degrés de liberté, n′ = n(1 − ρ)/(1 + ρ) quand les écarts mensuels sont autocorrélés (ρ > 0), et m est la durée en mois. Le facteur 1,26 a été établi pour des modèles mensuels. Elle ne compte que l'erreur du modèle de référence : ni celle des compteurs, ni celle d'une projection dans l'avenir.",
+  "Savings uncertainty at 90% (ASHRAE Guideline 14, approximate formula of Reddy and Claridge, 2000): 1.26 × t × CV × baseline of the period × √((n/n′)(1 + 2/n)/m), where n, p, CV and ρ come from the monthly model over its baseline period, t is the Student quantile at n − p degrees of freedom, n′ = n(1 − ρ)/(1 + ρ) when monthly gaps are autocorrelated (ρ > 0), and m is the length in months. The 1.26 factor was derived for monthly models. It only counts the baseline model's error: not the meters', nor that of a projection into the future.");
+function mvPastille(R) {
+  if (!R || !R.ok) return h("span", { class: "mv-pastille nc" }, mvT("non calculable", "not computable"));
+  return R.verdict.conforme ? h("span", { class: "mv-pastille ok" }, mvT("conforme", "compliant")) : h("span", { class: "mv-pastille ko" }, mvT("non conforme", "not compliant"));
+}
+/* « mensuel, 12 premiers mois (avr. 2023 – mars 2024), n = 12, p = 3 » */
+function mvDetail(R) {
+  const quoi = R.integre ? Lg("mensuel, tout le fichier", "monthly, whole file") : Lg("mensuel, 12 premiers mois", "monthly, first 12 months");
+  return quoi + " (" + R.libDe + " – " + R.libA + "), n = " + R.n + ", p = " + R.p + (R.court ? Lg(" · période courte : " + R.n + " mois complets", " · short period: " + R.n + " complete months") : "");
+}
+/* Tuile des pages Site et UES (posée par coeur.py, après « R² du modèle »). */
+function mvTuile(sr) {
+  let R;
+  try { R = mvSerie(sr); } catch (e) { console.error(e); return null; }
+  const methode = h("details", { class: "mv-details" }, h("summary", null, mvT("Méthode", "Method")),
+    R.ok && R.natif ? h("p", null, Lg("Au pas " + MV_PAS_NOM.fr[sr.pas] + " d'origine, pour information : CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").",
+      "At the original " + MV_PAS_NOM.en[sr.pas] + " step, for information: CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").")) : null,
+    R.ok && R.tout && !R.integre ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".",
+      "Over the whole history (" + R.tout.n + " months, drifts included), for information: CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".")) : null,
+    h("p", null, mvNoteCritere()));
+  if (!R.ok) return tuile("ASHRAE G14", "–", h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvTexteMotif(R), methode));
+  return tuile("ASHRAE G14", "CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true), h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvDetail(R), methode));
+}
