@@ -4,7 +4,7 @@
 
 Every push runs the bench and a headless-Chrome walkthrough of every page in light and dark at 1280 and 375 px: no console error, no external request, no horizontal overflow, named buttons and fields.
 
-**Live demo: https://adnandbss.github.io/iso50001-energy-review/** — click *Try it with a fictitious site*. Nothing to install; in the default demo mode, no data leaves your browser.
+**Live demo: https://adnandbss.github.io/iso50001-energy-review/** — click *Try it with a fictitious site*. Nothing to install; in the default demo mode, no data leaves your browser unless you ask for degree days (city or coordinates and dates go to Open-Meteo, after consent).
 
 An energy review dashboard for industrial sites, rebuilt from a Power BI report into **one HTML file with no dependencies and no server**. It reads the site's Excel workbook in the browser, recomputes the regression baselines, finds drifts, forecasts the coming months, and lets tool-using AI agents investigate drifts and draft the review — with every figure computed by the page, never by the model.
 
@@ -25,7 +25,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Simulator | "What if production rose 10 % and the winter were cold?" — replays the baseline models, flags extrapolation, accepts a scenario written in one sentence |
 | Review | Agents draft the ISO 50001 review from computed facts; a deterministic check and a second agent before human sign-off and PDF export |
 | Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know" |
-| Integration | Any CSV or Excel export → profiled, columns mapped (rules or AI), baseline regressions fitted, dashboard loaded |
+| Integration | Any CSV or Excel export → profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline regressions fitted, dashboard loaded |
 
 Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
 
