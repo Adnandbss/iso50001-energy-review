@@ -70,5 +70,128 @@ async function test() {
   verifier(/délai dépassé/.test(msg(r)) && /timed out/.test(r.e.met.en), "délai dépassé : message propre");
   met.delai = 20000;
 
+  /* ---- 3 et 4. Carte, avis, accord, facteurs proposés : un fichier hebdomadaire fabriqué, un faux Open-Meteo ---- */
+  const attendre = () => new Promise(r => setTimeout(r, 5));
+  const utf8 = s => new TextEncoder().encode(s).buffer;
+  const T0 = U("2023-01-01"), sinus = t => Math.round((8 + 10 * Math.sin(2 * Math.PI * ((t - T0) / JOUR - 110) / 365)) * 100) / 100;
+  const semaines = Array.from({ length: 60 }, (_, i) => U("2023-01-02") + i * 7 * JOUR);
+  const hdd = t => { let s = 0; for (let d = 0; d < 7; d++) s += Math.max(0, 18 - sinus(t + d * JOUR)); return s; };
+  const consos = semaines.map((t, i) => Math.round((500 + 40 * hdd(t) + ((i * 37) % 3 - 1)) * 100) / 100);
+  const CSV = "Date;Électricité site (kWh)\n" + semaines.map((t, i) => isoJour(t) + ";" + String(consos[i]).replace(".", ",")).join("\n");
+  const archive = (url, temp) => { const q = new URL(url).searchParams, time = [], moy = [], max = [], min = [];
+    for (let t = U(q.get("start_date")); t <= U(q.get("end_date")); t += JOUR) { const T = temp(t); time.push(isoJour(t)); moy.push(T); max.push(T == null ? null : T + 4); min.push(T == null ? null : T - 4); }
+    return { latitude: 45.74, longitude: 4.86, elevation: 175, timezone: "Europe/Paris", daily_units: { time: "iso8601", temperature_2m_mean: "°C", temperature_2m_max: "°C", temperature_2m_min: "°C" }, daily: { time, temperature_2m_mean: moy, temperature_2m_max: max, temperature_2m_min: min } }; };
+  const LIEUX = { results: [{ name: "Lyon", admin1: "Auvergne-Rhône-Alpes", country: "France", latitude: 45.74846, longitude: 4.84671, elevation: 173, timezone: "Europe/Paris" }, { name: "Lyon", admin1: "Mississippi", country: "United States", latitude: 34.21, longitude: -90.54, elevation: 52, timezone: "America/Chicago" }] };
+  let temp = sinus, appels = [], reponse = null;
+  globalThis.fetch = async (url, o) => { appels.push({ url: String(url), o }); if (reponse) return reponse(url, o); return json(/geocoding/.test(url) ? LIEUX : archive(url, temp)); };
+  const carte = () => trouver(itgNoeud, n => n.tagName === "SECTION" && n.classList.contains("met"))[0];
+  const bouton = (re, n) => trouver(n || itgNoeud, x => x.tagName === "BUTTON" && re.test(x.textContent))[0];
+  const saisir = (input, v, type) => { input.value = v; input.dispatchEvent({ type: type || "input", target: input, currentTarget: input }); };
+  const champs = () => trouver(carte(), n => n.tagName === "INPUT");
+  const colsMet = () => itg.table.colonnes.filter(c => c.met);
+  try {
+    await itgOuvrir("essai-meteo-confidentiel.csv", utf8(CSV));
+    verifier(itg.table && !itg.table.bloquants.length && itg.table.pas === "week" && itg.corr.some(x => x.role === "consommation"), "fichier hebdomadaire fabriqué : lu, une consommation proposée");
+    const sections = itgNoeud.children.filter(n => n.tagName === "SECTION"), iCarte = sections.indexOf(carte()), iRole = sections.findIndex(n => /3\. Rôle de chaque colonne/.test(texteDe(n)) && !n.classList.contains("met"));
+    verifier(iCarte >= 0 && iRole === iCarte + 1 && /Degrés-jours \(facultatif\)/.test(texteDe(carte())), "la carte « Degrés-jours » précède « 3. Rôle de chaque colonne »");
+    verifier(/Weather data by Open-Meteo\.com/.test(texteDe(carte())) && trouver(carte(), n => n.tagName === "A" && n.attrs.href === "https://open-meteo.com/").length === 1 && /CC BY 4\.0/.test(texteDe(carte())) && /non commercial/.test(texteDe(carte())), "attribution : lien vers open-meteo.com, licence CC BY 4.0, usage non commercial");
+    verifier(bouton(/^Chercher le lieu$/).disabled && bouton(/^J'autorise ces envois/).disabled && /Saisissez le nom d'une ville/.test(texteDe(carte())), "champ vide : rien à autoriser, boutons désactivés avec la raison");
+    saisir(champs()[0], "Lyon");
+    verifier(bouton(/^Chercher le lieu$/).disabled && /Autorisez d'abord les envois/.test(texteDe(carte())), "sans accord, « Chercher le lieu » est désactivé avec la raison");
+    cliquer(bouton(/^Chercher le lieu$/)); await attendre();
+    verifier(appels.length === 0, "sans accord : aucun appel, même en forçant le clic");
+    const avis = texteDe(trouver(carte(), n => n.classList.contains("met-avis"))[0]);
+    verifier(/geocoding-api\.open-meteo\.com : le nom saisi, « Lyon »/.test(avis) && /archive-api\.open-meteo\.com/.test(avis) && /arrondies à 0,01°/.test(avis) && /du 27\/12\/2022 au \d\d\/\d\d\/2024/.test(avis) && /adresse IP/.test(avis) && /rien du fichier, ni son nom, ni ses colonnes, ni ses valeurs/.test(avis), "l'avis dit exactement ce qui part : le nom, les coordonnées arrondies, les dates, l'adresse IP ; rien du fichier");
+    verifier(/Voir les adresses exactes/.test(avis) && avis.includes(metUrlGeo("Lyon", "fr")), "l'avis montre les adresses exactes");
+    cliquer(bouton(/^J'autorise ces envois/));
+    verifier(metAccordOk() && appels.length === 0 && !bouton(/^Chercher le lieu$/).disabled, "après « J'autorise » : accord donné, toujours aucun appel, recherche possible");
+    cliquer(bouton(/^Chercher le lieu$/)); await attendre();
+    verifier(appels.length === 1 && /^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?/.test(appels[0].url) && met.lieux.length === 2 && met.lieu === null, "un appel de géocodage ; deux homonymes, aucun choisi d'office");
+    verifier(/Auvergne-Rhône-Alpes, France/.test(texteDe(carte())) && /Mississippi, United States/.test(texteDe(carte())) && bouton(/^Obtenir les degrés-jours$/).disabled && /Choisissez d'abord le lieu/.test(texteDe(carte())), "la liste montre région et pays ; « Obtenir » attend le choix du lieu");
+    cliquer(bouton(/Auvergne-Rhône-Alpes/));
+    verifier(!bouton(/^Obtenir les degrés-jours$/).disabled && texteDe(carte()).includes("Adresse demandée : https://archive-api.open-meteo.com/v1/archive?latitude=45.75&longitude=4.85"), "lieu choisi : l'adresse d'archive exacte s'affiche avant le clic");
+    cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+    const ua2 = new URL(appels[1].url);
+    verifier(appels.length === 2 && ua2.host === "archive-api.open-meteo.com" && ua2.searchParams.get("start_date") === "2022-12-27" && ua2.searchParams.get("end_date") === isoJour(semaines[59] + 6 * JOUR), "un appel d'archive, dates des deux conventions (début ou fin de semaine)");
+    const fuite = appels.some(a => { const u = decodeURIComponent(a.url); return u.includes("essai-meteo") || u.includes("Électricité") || consos.some(c => u.includes(String(c)) || u.includes(String(c).replace(".", ","))); });
+    verifier(!fuite, "aucune URL ne contient le nom du fichier, un intitulé de colonne ou une valeur de consommation");
+    const ch = itg.table.colonnes.find(c => c.met === "chaud"), fr = itg.table.colonnes.find(c => c.met === "froid");
+    const xc = itg.corr.find(x => x.index === itg.table.colonnes.indexOf(ch)), xf = itg.corr.find(x => x.index === itg.table.colonnes.indexOf(fr));
+    verifier(ch && ch.intitule === "DJU chauffage base 18 °C (Open-Meteo)" && ch.unite === "DJU" && ch.valeurs.length === 60 && proche(ch.valeurs[0], hdd(semaines[0]), 1e-6) && proche(ch.valeurs[30], hdd(semaines[30]), 1e-6), "colonne de chauffage : intitulé, unité, valeurs = degrés-jours de chaque semaine");
+    verifier(xc && xc.role === "facteur" && xc.raison === "meteo" && xc.origine === "meteo" && xf && xf.role === "ignorer" && fr.valeurs.every(v => v === 0), "chauffage proposé en facteur ; refroidissement nul partout, ignoré");
+    const role = texteDe(trouver(itgNoeud, n => n.tagName === "SECTION" && /3\. Rôle de chaque colonne/.test(texteDe(n)) && !n.classList.contains("met"))[0]);
+    verifier(role.includes("DJU chauffage base 18 °C (Open-Meteo)") && role.includes("degrés-jours calculés par la page à partir des températures Open-Meteo"), "tableau des rôles : la colonne et sa raison");
+    verifier(/Degrés-jours ajoutés au tableau des rôles/.test(texteDe(carte())) && /Lyon, Auvergne-Rhône-Alpes, France/.test(texteDe(carte())) && /cellule de grille rendue par Open-Meteo : 45,74 ; 4,86, altitude 175 m/.test(texteDe(carte())), "constat : lieu, cellule de grille, altitude");
+    verifier(!JSON.stringify(itgCharge()).includes("Lyon"), "ce que l'IA recevrait (itgCharge) ne contient pas le nom de la ville");
+    itgCalculer();
+    const mod = itg.modeles[0], cf = mod.coefs.find(c => c.nom === "DJU chauffage base 18 °C (Open-Meteo)");
+    verifier(cf && Math.abs(cf.b - 40) < 0.5 && Math.abs(mod.c - 500) < 10 && mod.r2 > 0.999, "la régression retrouve 40 kWh/DJU (" + (cf && nf(cf.b, 3)) + "), une constante proche de 500 (" + nf(mod.c, 1) + "), R² > 0,999");
+    const kch = itg.table.colonnes.indexOf(ch), n0 = appels.length, inBase = champs().find(n => n.attrs.class === "met-base");
+    saisir(inBase, "16", "change");
+    const ch16 = itg.table.colonnes.find(c => c.met === "chaud");
+    verifier(appels.length === n0 && ch16.intitule === "DJU chauffage base 16 °C (Open-Meteo)" && itg.table.colonnes.indexOf(ch16) === kch && colsMet().length === 2 && itg.modeles === null && ch16.valeurs[0] < ch.valeurs[0], "changer la base recalcule en place, sans aucun appel");
+    saisir(champs().find(n => n.attrs.class === "met-base"), "18", "change");
+    verifier(metAccordOk() && appels.length === n0, "changer la base ne fait pas tomber l'accord");
+    saisir(champs()[0], "Lyon, France");
+    verifier(!metAccordOk() && bouton(/^Chercher le lieu$/).disabled && /J'autorise ces envois/.test(texteDe(carte())), "changer la ville fait tomber l'accord : l'avis revient, le bouton est désactivé");
+    saisir(champs()[0], "Lyon");
+    verifier(!metAccordOk(), "revenir au même nom ne rétablit pas l'accord d'office… ");
+    cliquer(bouton(/^J'autorise ces envois/));
+    verifier(metAccordOk(), "… il faut le redonner");
+
+    // rendu en anglais
+    LANGUE = "en"; CACHE_TR.clear(); itgPeindre();
+    let en = texteDe(carte());
+    verifier(/Degree days \(optional\)/.test(en) && /Withdraw consent/.test(en) && /Degree days added to the roles table/.test(en) && /Weather data by Open-Meteo\.com/.test(en) && !/Votre fichier|Autorisez/.test(en), "carte rendue en anglais");
+    met.accord = null; metRemplirZone(); en = texteDe(carte());
+    verifier(/Before sending: what will leave this computer/.test(en) && /the name you typed, “Lyon”/.test(en) && /your IP address/.test(en) && /Not sent: nothing from the file/.test(en), "avis rendu en anglais");
+    LANGUE = "fr"; CACHE_TR.clear(); itgPeindre(); cliquer(bouton(/^J'autorise ces envois/));
+
+    // erreurs : aucun ajout, état propre, bouton réactivé
+    const avantErr = itg.table.colonnes.length, LYON = LIEUX.results.map(x => ({ nom: x.name, admin1: x.admin1, pays: x.country, lat: x.latitude, lon: x.longitude }))[0];
+    met.lieu = LYON; metRemplirZone();
+    const cas = [["réseau", () => { throw new TypeError("Failed to fetch"); }, /Open-Meteo injoignable/], ["400", () => json({ error: true, reason: "Parameter 'end_date' is out of allowed range" }, 400), /a refusé la demande : « Parameter 'end_date' is out of allowed range »/],
+      ["429", () => json({}, 429), /Quota d'Open-Meteo/], ["503", () => json("oups", 503), /erreur 503/], ["non JSON", () => json("<html>", 200), /Réponse inattendue/],
+      ["forme", () => json({ daily: { time: ["2024-01-01", "2024-01-02", "2024-01-03"], temperature_2m_mean: [1, 2] } }), /Réponse inattendue/]];
+    for (const [nom, rep, re] of cas) {
+      reponse = rep; met.jours = null; met.info = null;
+      cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+      verifier(re.test(texteDe(carte())) && met.enCours === false && !bouton(/^Obtenir les degrés-jours$/).disabled && itg.table.colonnes.length === avantErr, "erreur " + nom + " : message clair, état propre, bouton réactivé, aucune colonne ajoutée");
+    }
+    reponse = () => json({ results: [] });
+    cliquer(bouton(/^Chercher le lieu$/)); await attendre();
+    verifier(/Aucun lieu trouvé/.test(texteDe(carte())) && met.enCours === false && !bouton(/^Chercher le lieu$/).disabled && met.lieux === null, "géocodage sans résultat : « Aucun lieu trouvé », bouton réactivé");
+    reponse = (url, o) => new Promise((ok, ko) => o.signal.addEventListener("abort", () => ko(new DOMException("", "AbortError"))));
+    met.lieu = LYON; metRemplirZone();
+    cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+    verifier(met.enCours && trouver(carte(), n => n.classList.contains("voyant") && n.classList.contains("actif")).length === 1 && bouton(/^Arrêter$/), "demande en cours : voyant actif et « Arrêter »");
+    cliquer(bouton(/^Arrêter$/)); await attendre();
+    verifier(/Recherche arrêtée/.test(texteDe(carte())) && !met.enCours && itg.table.colonnes.length === avantErr, "arrêt : « Recherche arrêtée », aucune colonne");
+    reponse = null;
+
+    // mode coordonnées et règle du refroidissement
+    cliquer(bouton(/^Coordonnées$/, carte()));
+    verifier(met.mode === "coord" && !metAccordOk() && champs().filter(n => n.attrs.class === "met-coord").length === 2, "mode coordonnées : deux champs, l'accord tombe");
+    const [cLat, cLon] = champs().filter(n => n.attrs.class === "met-coord");
+    saisir(cLat, "91"); saisir(cLon, "4,84");
+    verifier(bouton(/^J'autorise ces envois/).disabled && /Coordonnées invalides/.test(texteDe(carte())), "latitude 91 : refusée, rien à autoriser");
+    saisir(cLat, "45,7578");
+    const avisC = texteDe(trouver(carte(), n => n.classList.contains("met-avis"))[0]);
+    verifier(/les coordonnées saisies, arrondies à 0,01° \(latitude 45,76, longitude 4,84\)/.test(avisC) && !/geocoding/.test(avisC), "avis en mode coordonnées : latitude et longitude arrondies, pas de géocodage");
+    cliquer(bouton(/^J'autorise ces envois/));
+    temp = () => 10; cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+    const roleFroid = () => itg.corr.find(x => x.index === itg.table.colonnes.findIndex(c => c.met === "froid")).role;
+    verifier(new URL(appels[appels.length - 1].url).searchParams.get("latitude") === "45.76" && colsMet().length === 2 && roleFroid() === "ignorer" && itg.table.colonnes.find(c => c.met === "chaud").valeurs[5] === 56, "T constante à 10 °C : 56 DJU par semaine, refroidissement nul, ignoré ; colonnes mises à jour en place");
+    temp = t => 15 + ((t / JOUR) % 14); cliquer(bouton(/^Obtenir les degrés-jours$/)); await attendre();
+    verifier(roleFroid() === "facteur" && colsMet().length === 2, "T de 15 à 28 °C : refroidissement proposé en facteur");
+    cliquer(bouton(/^Ne pas utiliser ces degrés-jours$/));
+    verifier(colsMet().every(c => itg.corr.find(x => x.index === itg.table.colonnes.indexOf(c)).role === "ignorer") && colsMet().length === 2, "« Ne pas utiliser » : rôle « ignorer », colonnes gardées (index stables)");
+    // remise à zéro : autre feuille, autre fichier
+    const ancienne = itg.table;
+    await itgChoisirFeuille(0);
+    verifier(met.table !== ancienne && met.jours === null && met.accord === null && met.ville === "" && !itg.table.colonnes.some(c => c.met), "autre feuille : l'état est remis à zéro, aucune colonne Open-Meteo ne subsiste");
+  } finally { globalThis.fetch = vraiFetch; LANGUE = "fr"; CACHE_TR.clear(); }
+  verifier(!localStorage.getItem("revue-energetique.met.ville") && !localStorage.getItem("revue-energetique.met.lieu"), "rien d'écrit dans le stockage du navigateur");
+
   verifier(__reseau.length === 0, "aucun appel réseau");
 }

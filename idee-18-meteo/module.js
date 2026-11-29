@@ -138,3 +138,191 @@ function metLireArchive(json) {
   return { jours, info: { lat: n(json.latitude), lon: n(json.longitude), altitude: n(json.elevation), fuseau: typeof json.timezone === "string" ? json.timezone.slice(0, 60) : null,
     nJours: t.length, pleins, partMinmax: pleins ? minmax / pleins : 0, premier: t[0], dernier: t[t.length - 1] } };
 }
+
+/* ---- 3. Carte de l'intégration : lieu, avis d'envoi, accord, recherche ---- */
+const metZone = h("div", { class: "met-zone" });                           // redessinée à la frappe : avis, boutons, état (les champs gardent le focus)
+const metBrut = t => document.createTextNode(String(t));                  // donnée (lieu, réponse d'Open-Meteo) : jamais traduite
+const MET_DEJA = /dju|degre|\bdj\d*\b|\bhdd\b|\bcdd\b|temp|meteo|weather/;
+const MET_DEFAUT = () => ({ table: null, mode: "ville", ville: "", lat: "", lon: "", base: MET.base, baseFroid: MET.baseFroid, convention: "debut", accord: null, lieux: null, lieu: null, jours: null, info: null, enCours: false, arret: null, erreur: null });
+/* Autre fichier, autre feuille, autre classeur : tout repart de zéro (une ville saisie est une donnée personnelle, rien n'est gardé ni enregistré). */
+function metVider() { if (met.arret) met.arret.abort(); Object.assign(met, MET_DEFAUT()); }
+/* Dates demandées : l'union des deux conventions (début ou fin de période), pour changer de convention sans nouvel envoi. */
+function metPlage() {
+  const T = itg.table, now = Date.now(), a = metBornes(T.dates, T.pas, "debut", now), b = T.pas === "week" ? metBornes(T.dates, T.pas, "fin", now) : a;
+  return { debut: a.debut < b.debut ? a.debut : b.debut, fin: a.fin > b.fin ? a.fin : b.fin, tronque: a.tronque || b.tronque };
+}
+const metR = (v, g) => { const x = metLireCoord(v, g); return x == null ? null : x.toFixed(MET.decimales); };
+function metCoord() {
+  if (met.mode === "ville") return met.lieu ? { lat: met.lieu.lat, lon: met.lieu.lon } : null;
+  const lat = metLireCoord(met.lat, "lat"), lon = metLireCoord(met.lon, "lon");
+  return lat == null || lon == null ? null : { lat, lon };
+}
+/* Signature de l'accord : ce qui part. Elle change, l'accord tombe. */
+const metSig = () => { const p = metPlage(); return JSON.stringify([met.mode, met.mode === "ville" ? met.ville.trim() : [metR(met.lat, "lat"), metR(met.lon, "lon")], p.debut, p.fin]); };
+const metAccordOk = () => met.accord != null && met.accord === metSig();
+const metMessage = e => e && e.met ? e.met : { fr: "Erreur : " + itgErr(e), en: "Error: " + itgErr(e) };
+const metFmtJour = iso => Lg(fmtDate(Date.parse(iso)), iso);
+const metNomLieu = l => l.nom + (l.admin1 && l.admin1 !== l.nom ? ", " + l.admin1 : "") + (l.pays ? ", " + l.pays : "");
+/* Raison pour laquelle rien ne peut encore être autorisé (null : l'avis peut être accepté). */
+function metManque() {
+  const p = metPlage();
+  if (p.debut > p.fin) return metT("Les dates du fichier sont trop récentes : Open-Meteo n'a pas encore ces jours.", "The file's dates are too recent: Open-Meteo does not have these days yet.");
+  if (met.mode === "ville" && !met.ville.trim()) return metT("Saisissez le nom d'une ville.", "Enter the name of a city.");
+  if (met.mode === "coord" && !metCoord()) return metT("Coordonnées invalides : latitude entre −90 et 90, longitude entre −180 et 180.", "Invalid coordinates: latitude between −90 and 90, longitude between −180 and 180.");
+  return null;
+}
+/* L'avis : exactement ce qui part, vers qui, et ce qui ne part pas. Rien ne part avant le clic sur « J'autorise ». */
+function metAvis() {
+  const p = metPlage(), c = metCoord(), ville = met.mode === "ville", manque = metManque(), dates = Lg(" et les dates du " + metFmtJour(p.debut) + " au " + metFmtJour(p.fin), " and the dates from " + p.debut + " to " + p.fin);
+  const xy = c ? Lg("latitude " + nf(c.lat, 2) + ", longitude " + nf(c.lon, 2), "latitude " + c.lat.toFixed(2) + ", longitude " + c.lon.toFixed(2)) : null;
+  return h("div", { class: "avis met-avis" },
+    h("p", null, h("b", null, metT("Avant l'envoi : ce qui quittera ce poste. ", "Before sending: what will leave this computer. ")), metT("Rien ne part avant votre accord ; ensuite, chaque demande part au clic sur son bouton.", "Nothing is sent before your consent; after it, each request is sent when you click its button.")),
+    h("ul", null,
+      ville ? h("li", null, metT("vers geocoding-api.open-meteo.com : le nom saisi, « ", "to geocoding-api.open-meteo.com: the name you typed, “"), metBrut(met.ville.trim() || "…"), Lg(" », et la langue de la page (" + LANGUE + ") ;", "”, and the page language (" + LANGUE + ");")) : null,
+      h("li", null, metT("vers archive-api.open-meteo.com : ", "to archive-api.open-meteo.com: "),
+        ville ? (c ? Lg("les coordonnées du lieu choisi dans la liste, arrondies à 0,01° (" + xy + ")", "the coordinates of the place chosen in the list, rounded to 0.01° (" + xy + ")") : metT("les coordonnées du lieu que vous choisirez dans la liste, arrondies à 0,01°", "the coordinates of the place you will choose in the list, rounded to 0.01°"))
+          : c ? Lg("les coordonnées saisies, arrondies à 0,01° (" + xy + ")", "the coordinates you entered, rounded to 0.01° (" + xy + ")") : metT("les coordonnées saisies, arrondies à 0,01°", "the coordinates you entered, rounded to 0.01°"),
+        dates, metT(", avec des paramètres fixes (températures moyenne, maximale et minimale du jour, fuseau horaire automatique) ;", ", with fixed parameters (daily mean, maximum and minimum temperatures, automatic time zone);")),
+      h("li", null, metT("votre adresse IP et les en-têtes ordinaires du navigateur, comme pour toute requête web ; ni cookie, ni adresse de cette page.", "your IP address and the browser's ordinary headers, as for any web request; no cookie, no address of this page."))),
+    h("p", null, metT("Ne part pas : rien du fichier, ni son nom, ni ses colonnes, ni ses valeurs.", "Not sent: nothing from the file, neither its name, nor its columns, nor its values.")),
+    h("details", null, h("summary", null, metT("Voir les adresses exactes", "See the exact addresses")),
+      h("ul", { class: "met-url" }, ville && met.ville.trim() ? h("li", null, h("code", null, metBrut(metUrlGeo(met.ville, LANGUE)))) : null,
+        h("li", null, c ? h("code", null, metBrut(metUrlArchive(c.lat, c.lon, p.debut, p.fin))) : metT("Adresse d'archive : connue quand le lieu sera choisi ou les coordonnées valides.", "Archive address: known once the place is chosen or the coordinates are valid.")))),
+    h("p", null, h("button", { class: "btn principal", disabled: !!manque || met.enCours, onclick: () => { if (!metManque()) { met.accord = metSig(); met.erreur = null; metRemplirZone(); } } }, metT("J'autorise ces envois à Open-Meteo", "I authorise these requests to Open-Meteo")),
+      manque ? h("span", { class: "note" }, " ", manque) : null));
+}
+const metBouton = (texte, raison, action) => [h("button", { class: "btn", disabled: !!raison, onclick: action }, texte), raison ? h("span", { class: "note" }, raison) : null];
+/* Partie vivante de la carte : avis ou accord, boutons avec la raison d'un blocage, liste des lieux, recherche en cours, erreur, constat. */
+function metRemplirZone() {
+  if (!itg.table) return metZone.replaceChildren();
+  if (met.accord && met.accord !== metSig()) met.accord = null;              // ce qui part a changé : l'accord tombe, et revenir en arrière ne le rétablit pas
+  const ok = metAccordOk(), c = metCoord(), p = metPlage(), ville = met.mode === "ville", manque = metManque(), pasAccord = metT("Autorisez d'abord les envois (encadré ci-dessus).", "First authorise the requests (box above).");
+  const parts = [ok ? h("p", { class: "note" }, metT("Envois à Open-Meteo autorisés pour ce lieu et ces dates. ", "Requests to Open-Meteo authorised for this place and these dates. "),
+    h("button", { class: "lien", disabled: met.enCours, onclick: () => { met.accord = null; metRemplirZone(); } }, metT("Retirer l'accord", "Withdraw consent"))) : metAvis()];
+  if (met.enCours) parts.push(itgActions(h("span", { class: "voyant actif" }), metT("Demande à Open-Meteo en cours…", "Request to Open-Meteo in progress…"), h("button", { class: "btn", onclick: () => met.arret && met.arret.abort() }, metT("Arrêter", "Stop"))));
+  else {
+    if (ville) {
+      parts.push(itgActions(...metBouton(metT("Chercher le lieu", "Find the place"), !met.ville.trim() ? metManque() : !ok ? pasAccord : null, metChercher)));
+      if (met.lieux) parts.push(h("p", null, metT("Choisissez le lieu (le premier n'est jamais pris d'office) :", "Choose the place (the first one is never taken by default):")),
+        h("div", { class: "met-lieux", role: "group" }, met.lieux.map(l => h("button", { type: "button", class: "btn", "aria-pressed": String(met.lieu === l), onclick: () => { met.lieu = l; met.erreur = null; metRemplirZone(); } },
+          h("b", null, metBrut(metNomLieu(l))), h("span", { class: "met-pli" }, metBrut(nf(l.lat, 2) + " ; " + nf(l.lon, 2) + (l.altitude != null ? " ; " + nf(l.altitude, 0) + " m" : "")))))));
+    }
+    const raison = manque || (ville && !c ? (met.lieux ? metT("Choisissez d'abord le lieu dans la liste.", "First choose the place in the list.") : metT("Cherchez d'abord le lieu, puis choisissez-le dans la liste.", "First find the place, then choose it in the list.")) : !ok ? pasAccord : null);
+    parts.push(itgActions(...metBouton(metT("Obtenir les degrés-jours", "Get the degree days"), raison, metObtenir)));
+    if (c && !manque) parts.push(h("div", { class: "note met-url" }, metT("Adresse demandée : ", "Address requested: "), h("code", null, metBrut(metUrlArchive(c.lat, c.lon, p.debut, p.fin)))));
+  }
+  if (met.erreur) parts.push(h("p", { class: "erreur" }, Lg(met.erreur.fr, met.erreur.en), met.erreur.brut ? [" « ", metBrut(met.erreur.brut), " »"] : null));
+  if (met.info) parts.push(metConstat());
+  metZone.replaceChildren(...parts.flat().filter(Boolean));
+}
+async function metChercher() {
+  if (met.enCours || met.mode !== "ville" || !met.ville.trim() || !metAccordOk()) return;
+  const table = met.table, sig = metSig();
+  Object.assign(met, { enCours: true, erreur: null, lieux: null, lieu: null, arret: new AbortController() }); metRemplirZone();
+  try { const l = metLireGeo(await metAppeler(metUrlGeo(met.ville, LANGUE), met.arret.signal)); if (met.table === table && metSig() === sig) met.lieux = l; }
+  catch (e) { if (met.table === table) met.erreur = metMessage(e); }
+  if (met.table === table) { met.enCours = false; met.arret = null; metRemplirZone(); }
+}
+/* Températures journalières du lieu, gardées en mémoire : changer une base ou la convention recalcule sans nouvel envoi. */
+async function metObtenir() {
+  const c = metCoord(), p = metPlage();
+  if (met.enCours || !c || metManque() || !metAccordOk()) return;
+  const table = met.table, sig = metSig(), lieu = met.mode === "ville" ? Object.assign({ type: "ville" }, met.lieu) : { type: "coord", lat: +c.lat.toFixed(2), lon: +c.lon.toFixed(2) };
+  Object.assign(met, { enCours: true, erreur: null, arret: new AbortController() }); metRemplirZone();
+  let nouveau = false;
+  try {
+    let json;
+    try { json = await metAppeler(metUrlArchive(c.lat, c.lon, p.debut, p.fin), met.arret.signal); }
+    catch (e) { // moyenne journalière refusée par l'API : même demande sans elle, la page prend (max + min) / 2 et le dit
+      if (!(e.met && e.met.statut === 400 && /temperature_2m_mean/.test(e.met.brut || ""))) throw e;
+      json = await metAppeler(metUrlArchive(c.lat, c.lon, p.debut, p.fin, true), met.arret.signal);
+    }
+    const r = metLireArchive(json);
+    if (met.table === table && metSig() === sig) { met.jours = r.jours; met.info = Object.assign(r.info, { lieu, debut: p.debut, fin: p.fin, tronque: p.tronque, quand: isoJour(Date.now()) }); nouveau = true; }
+  } catch (e) { if (met.table === table) met.erreur = metMessage(e); }
+  if (met.table !== table) return;
+  met.enCours = false; met.arret = null;
+  if (nouveau) metAjouter(); else metRemplirZone();
+}
+
+/* ---- 4. Facteurs proposés : deux colonnes ajoutées au fichier lu, jamais retirées (les index de itg.corr ne bougent pas) ---- */
+ITG_TEXTES.r_meteo = ["degrés-jours calculés par la page à partir des températures Open-Meteo", "degree days computed by the page from Open-Meteo temperatures"];
+/* Intitulé sans nom de lieu : itgCharge() l'enverrait à l'IA si la personne demande ensuite une proposition. */
+const metIntitule = (sens, base) => (sens === "froid" ? "DJU refroidissement base " : "DJU chauffage base ") + String(base).replace(".", ",") + " °C (Open-Meteo)";
+function metAjouter() {
+  const T = itg.table;
+  if (!T || !met.jours || !itg.corr) return;
+  const per = metPeriodes(T.dates, T.pas, met.convention), res = {};
+  for (const [sens, base] of [["chaud", met.base], ["froid", met.baseFroid]]) {
+    const a = metAgreger(met.jours, per, base, sens), intitule = metIntitule(sens, base), v = a.valeurs;
+    let k = T.colonnes.findIndex(c => c.met === sens);
+    const col = { intitule, nom: intitule, unite: "DJU", type: "nombre", valeurs: v, manquants: v.filter(x => x == null).length / v.length, stats: itgStats(v), met: sens }, avant = k < 0 ? null : T.colonnes[k].intitule;
+    if (k < 0) { k = T.colonnes.length; T.colonnes.push(col); } else T.colonnes[k] = col;                  // mise à jour en place
+    // refroidissement proposé en facteur seulement si au moins 10 % des périodes renseignées dépassent 0 ; la personne peut changer ce rôle
+    const pleins = v.filter(x => x != null), role = sens === "chaud" || (pleins.length && pleins.filter(x => x > 0).length >= MET.seuilFroid * pleins.length) ? "facteur" : "ignorer";
+    let x = itg.corr.find(e => e.index === k);
+    if (!x) itg.corr.push(x = { index: k, role, nom: intitule, origine: "meteo", raison: "meteo" });
+    else { if (x.origine === "meteo") x.role = role; if (x.nom === avant || !x.nom) x.nom = intitule; }
+    res[sens] = { incompletes: a.incompletes, total: somme(pleins), n: v.length, role: x.role };
+  }
+  met.info.resultat = res;
+  itg.modeles = null;
+  itgPeindre();
+}
+/* Retirer : les deux colonnes passent en « ignorer », par la personne. */
+function metRetirer() { for (const x of itg.corr || []) if (itg.table.colonnes[x.index] && itg.table.colonnes[x.index].met) Object.assign(x, { role: "ignorer", origine: "personne" }); itg.modeles = null; itgPeindre(); }
+const metRoleDe = sens => { const k = itg.table.colonnes.findIndex(c => c.met === sens), x = itg.corr && itg.corr.find(e => e.index === k); return x ? x.role : null; };
+function metConstat() {
+  const I = met.info, r = I.resultat, l = I.lieu, n = r ? r.chaud.n : 0, inc = r ? r.chaud.incompletes : 0;
+  const ou = l.type === "ville" ? [metBrut(metNomLieu(l)), Lg(" (lieu choisi)", " (chosen place)")] : Lg("point saisi " + nf(l.lat, 2) + " ; " + nf(l.lon, 2), "entered point " + l.lat + ", " + l.lon);
+  const cel = I.lat != null ? Lg("cellule de grille rendue par Open-Meteo : " + nf(I.lat, 2) + " ; " + nf(I.lon, 2) + (I.altitude != null ? ", altitude " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", fuseau " : ""), "grid cell returned by Open-Meteo: " + I.lat + ", " + I.lon + (I.altitude != null ? ", elevation " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", time zone " : "")) : "";
+  const froid = metRoleDe("froid");
+  return h("div", { class: "met-constat" },
+    h("p", null, h("b", null, metT("Degrés-jours ajoutés au tableau des rôles. ", "Degree days added to the roles table. ")), Lg("Températures de ", "Temperatures for "), ou, ". ", cel, I.fuseau ? metBrut(I.fuseau) : null, I.lat != null ? ". " : "",
+      Lg("Jours reçus : du " + metFmtJour(I.premier) + " au " + metFmtJour(I.dernier) + " (" + nf(I.nJours, 0) + " jours, obtenus le " + metFmtJour(I.quand) + ").", "Days received: from " + I.premier + " to " + I.dernier + " (" + nf(I.nJours, 0) + " days, obtained on " + I.quand + ").")),
+    r ? h("ul", { class: "itg-points" },
+      h("li", null, Lg("Chauffage, base " + nf(met.base, 1) + " °C : " + nf(r.chaud.total, 0) + " DJU sur " + nf(n - inc, 0) + " période(s) ; proposé comme facteur.", "Heating, base " + nf(met.base, 1) + " °C: " + nf(r.chaud.total, 0) + " DJU over " + nf(n - inc, 0) + " period(s); proposed as a variable.")),
+      h("li", null, Lg("Refroidissement, base " + nf(met.baseFroid, 1) + " °C : " + nf(r.froid.total, 0) + " DJU ; " + (froid === "facteur" ? "proposé comme facteur." : "ignoré (moins de 10 % des périodes au-dessus de zéro, ou votre choix)."),
+        "Cooling, base " + nf(met.baseFroid, 1) + " °C: " + nf(r.froid.total, 0) + " DJU; " + (froid === "facteur" ? "proposed as a variable." : "ignored (fewer than 10% of periods above zero, or your choice)."))),
+      inc ? h("li", null, Lg(inc + " période(s) incomplète(s) ou au-delà des données disponibles" + (I.tronque ? " (Open-Meteo a quelques jours de retard)" : "") + " : laissée(s) vide(s). Si le facteur est retenu, la page les interpole et les compte.", inc + " incomplete period(s) or beyond the available data" + (I.tronque ? " (Open-Meteo lags a few days)" : "") + ": left empty. If the variable is kept, the page interpolates and counts them.")) : null,
+      I.partMinmax > 0 ? h("li", null, Lg(fmtPct(I.partMinmax) + " des jours sans moyenne des 24 heures : reconstruits par (max + min) / 2.", fmtPct(I.partMinmax) + " of days without a 24-hour mean: rebuilt as (max + min) / 2.")) : null) : null,
+    itgActions(h("button", { class: "lien", onclick: metRetirer }, metT("Ne pas utiliser ces degrés-jours", "Do not use these degree days")),
+      h("span", { class: "note" }, metT("Changer une base ou la convention recalcule sans nouvel envoi. La décision de garder chaque facteur revient au calcul des modèles (étape 4).", "Changing a base or the convention recalculates without a new request. Whether each variable is kept is decided when the models are computed (step 4)."))));
+}
+/* La carte, juste avant « 3. Rôle de chaque colonne ». */
+function metVue() {
+  const T = itg.table;
+  if (!T || T.bloquants.length || T.dates.length < ITG.minDates || !itg.corr) return null;
+  if (met.table !== T) { metVider(); met.table = T; }
+  const champ = (cle, attrs) => h("input", Object.assign({ type: "text", value: met[cle], oninput: e => { met[cle] = e.target.value; if (cle === "ville") { met.lieux = null; met.lieu = null; } met.erreur = null; metRemplirZone(); } }, attrs));
+  const recalculer = () => { if (met.jours) metAjouter(); else itgPeindre(); };
+  const base = (cle, lib) => filtre(lib, h("input", { type: "number", step: "0.5", min: "-20", max: "35", value: String(met[cle]), class: "met-base",
+    onchange: e => { const v = parseFloat(String(e.target.value).replace(",", ".")); if (isFinite(v) && v >= -20 && v <= 35) met[cle] = v; recalculer(); } }));
+  const deja = T.colonnes.filter(c => !c.met && MET_DEJA.test(itgNorme(c.intitule)));
+  metRemplirZone();
+  return h("section", { class: "carte met" }, h("div", { class: "carte-tete" }, h("h2", null, metT("Degrés-jours (facultatif)", "Degree days (optional)"))),
+    h("p", null, metT("Votre fichier n'a pas de degrés-jours ? La page peut les calculer à partir des températures journalières d'Open-Meteo, un service météo en ligne, et les proposer comme facteur influent. C'est le seul envoi de cette page hors IA, et il attend votre accord.",
+      "Your file has no degree days? The page can compute them from Open-Meteo daily temperatures, an online weather service, and propose them as a relevant variable. This is the only request this page makes outside AI, and it waits for your consent.")),
+    deja.length ? h("p", { class: "note attention" }, metT("Une colonne du fichier ressemble déjà à des degrés-jours ou à une température : ", "A column of the file already looks like degree days or a temperature: "), metBrut(deja.map(c => c.intitule).join(", ")),
+      metT(". Ne mélangez pas deux conventions dans un même modèle : gardez l'une ou l'autre comme facteur.", ". Do not mix two conventions in one model: keep one or the other as a variable.")) : null,
+    h("div", { class: "filtres met-champs" },
+      filtre(metT("Lieu", "Place"), segments([{ v: "ville", t: metT("Ville", "City") }, { v: "coord", t: metT("Coordonnées", "Coordinates") }], met.mode, v => { if (!met.enCours && v !== met.mode) { Object.assign(met, { mode: v, erreur: null, lieux: null, lieu: null }); itgPeindre(); } })),
+      met.mode === "ville" ? filtre(metT("Ville (et pays)", "City (and country)"), champ("ville", { placeholder: "Lyon, France", autocomplete: "off", maxlength: "100" }))
+        : [filtre(metT("Latitude (°)", "Latitude (°)"), champ("lat", { inputmode: "decimal", placeholder: "45,76", class: "met-coord" })), filtre(metT("Longitude (°)", "Longitude (°)"), champ("lon", { inputmode: "decimal", placeholder: "4,84", class: "met-coord" }))],
+      base("base", metT("Base de chauffage (°C)", "Heating base (°C)"))),
+    repli("met-reglages", metT("Autres réglages", "Other settings"),
+      h("div", { class: "filtres" }, base("baseFroid", metT("Base de refroidissement (°C)", "Cooling base (°C)")),
+        T.pas === "week" ? filtre(metT("La date de chaque ligne marque", "Each row's date marks"), segments([{ v: "debut", t: metT("le début de la semaine", "the start of the week") }, { v: "fin", t: metT("la fin de la semaine", "the end of the week") }], met.convention, v => { met.convention = v; recalculer(); })) : null),
+      h("div", { class: "note" }, metT("Méthode : pour chaque jour, température moyenne des 24 heures au point de grille (heure locale) ; chauffage = max(0, base − T), refroidissement = max(0, T − base) ; somme sur la période de chaque ligne (jour, semaine de 7 jours, mois civil). Base 18 °C : convention des DJU français (COSTIC), pour le chauffage comme pour le refroidissement. Une période dont un jour manque reste vide.",
+        "Method: for each day, 24-hour mean temperature at the grid point (local time); heating = max(0, base − T), cooling = max(0, T − base); summed over each row's period (day, 7-day week, calendar month). Base 18 °C: the French DJU convention (COSTIC), for heating and cooling alike. A period missing a day is left empty.")),
+      h("div", { class: "note attention" }, metT("Limites : une réanalyse (maille de 9 à 25 km) n'est pas une station : relief, ville et littoral peuvent l'écarter de la mesure du site. La méthode par moyenne journalière compte moins de degrés-jours en mi-saison que l'intégration heure par heure. Ne mélangez pas ces degrés-jours avec ceux d'une autre source.",
+        "Limits: a reanalysis (9 to 25 km grid) is not a weather station: terrain, city and coast can set it apart from the site's measurement. The daily-mean method counts fewer degree days in mid-season than hour-by-hour integration. Do not mix these degree days with those from another source."))),
+    metZone, metSource());
+}
+const metSource = () => h("div", { class: "note met-source" }, h("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener noreferrer" }, "Weather data by Open-Meteo.com"), metT(", sous licence ", ", licensed under "),
+  h("a", { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"),
+  metT(" ; réanalyses du service Copernicus (C3S, ERA5) et prévisions ECMWF. L'offre gratuite d'Open-Meteo est réservée à un usage non commercial.", "; reanalyses from the Copernicus service (C3S, ERA5) and ECMWF forecasts. Open-Meteo's free tier is for non-commercial use only."));
+/* Accroches dans l'intégration (idee-6), sans modifier ses fichiers : la carte précède l'étape 3 ; un autre fichier remet tout à zéro. */
+if (typeof itgVueCorr === "function") itgVueCorr = (f => function () { return [metVue(), f.apply(this, arguments)]; })(itgVueCorr);
+if (typeof itgVider === "function") itgVider = (f => function () { metVider(); return f.apply(this, arguments); })(itgVider);
+
