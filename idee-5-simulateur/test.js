@@ -296,7 +296,7 @@ async function test() {
     const lignes = trouver(app, n => n.classList.contains("sim-facteur") && trouver(n, x => x.tagName === "OPTION" && x.getAttribute("value") === "abs").length > 0);
     const noms = lignes.map(n => texteDe(trouver(n, x => x.tagName === "B")[0]));
     const unites = lignes.map(n => trouver(n, x => x.tagName === "SELECT" && trouver(x, o => o.tagName === "OPTION" && o.getAttribute("value") === "abs").length)[0]);
-    verifier(lignes.length === etat.modele.facteurs.length && noms.every(x => etat.modele.facteurs.some(f => f.nom === x)), "simulateur (" + l + ") : une ligne par facteur du modèle (" + lignes.length + " / " + etat.modele.facteurs.length + ")");
+    verifier(lignes.length > 0 && lignes.length === etat.modele.facteurs.length && noms.every(x => etat.modele.facteurs.some(f => f.nom === x)), "simulateur (" + l + ") : une ligne par facteur du modèle (" + lignes.length + " / " + etat.modele.facteurs.length + ")");
     verifier(unites.every((s, k) => s && s.getAttribute("aria-label") === prefixe + noms[k]), "simulateur (" + l + ") : chaque liste d'unité est nommée « " + prefixe + "<facteur> » (vu : " + unites.map(s => s && s.getAttribute("aria-label")).join(" | ") + ")");
     const dansLabel = n => { for (let p = n.parentNode; p; p = p.parentNode) if (p.tagName === "LABEL") return true; return false; };
     verifier(lignes.every(n => trouver(n, x => x.tagName === "SELECT").every(s => s.getAttribute("aria-label") || dansLabel(s))), "simulateur (" + l + ") : chaque liste des lignes de facteur a un nom (aria-label ou <label>)");
