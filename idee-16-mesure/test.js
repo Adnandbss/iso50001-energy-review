@@ -99,7 +99,8 @@ if (typeof itgMco === "function") {
 // Cas 3 : 1,26 × t(0,95 ; 10) × 0,10 × 1 000 000 × √((12/12)(1 + 2/12)/12) = 1,26 × 1,81246 × 100 000 × 0,311805 = 71 206,9
 const d3 = mvDemi(0.10, 12, 2, 0, 12, 1e6);
 verifier(proche(d3.demi, 71206.9, 0.5) && proche(d3.t, 1.81246, 1e-4) && d3.nEff === 12, "cas 3 : CV 10 %, n = 12, p = 2, ρ = 0, m = 12, E_réf = 1 000 000 → ± 71 206,9 (t = 1,81246)");
-verifier(proche(mvDemi(0.10, 12, 2, 0.5, 12, 1e6).demi, 123334.0, 0.5) && mvDemi(0.10, 12, 2, 0.5, 12, 1e6).nEff === 4, "cas 3, ρ = 0,5 : n' = 4, ± 123 334,0");
+// ρ = 0,5 : n′ = 12 × 0,5 / 1,5 = 4 ; 1,26 × 1,81246 × 100 000 × √((12/4)(1 + 2/4)/12) = 228 370,0 × √0,375 = 139 847,5
+verifier(proche(mvDemi(0.10, 12, 2, 0.5, 12, 1e6).demi, 139847.5, 0.5) && mvDemi(0.10, 12, 2, 0.5, 12, 1e6).nEff === 4, "cas 3, ρ = 0,5 : n' = 4, (1 + 2/n′) → ± 139 847,5");
 verifier(proche(mvDemi(0.10, 12, 2, -0.3, 12, 1e6).demi, 71206.9, 0.5), "cas 3, ρ = −0,3 : pas de correction, ± 71 206,9");
 verifier(proche(mvDemi(0.10, 12, 2, 0, 3, 250000).demi, 35603.4, 0.5), "cas 3, épisode de 3 mois (m = 3, E_réf = 250 000) : ± 35 603,4");
 verifier(mvDemi(0.10, 3, 3, 0, 12, 1e6) === null && mvDemi(0.10, 12, 2, 0.95, 12, 1e6) === null, "ddl nul ou n' < 1 : pas de chiffre");
@@ -177,7 +178,7 @@ function verifierIncertitudes(jeu) {
     if (!I.ok) { verifier(cout.includes(tr("incertitude non calculable")) && !/±/.test(cout), jeu + " · " + ep.serie + " : coût par mois, « incertitude non calculable » (" + I.motif + ")"); continue; }
     // recalcul indépendant de la demi-largeur de l'épisode
     const mEp = Math.max(1, (sr.pas === "week" ? ep.n * 7 : sr.pas === "day" ? ep.n : ep.n * 30.4375) / 30.4375), st = R.ref, nE = st.rho > 0 ? st.n * (1 - st.rho) / (1 + st.rho) : st.n;
-    const attendu = 1.26 * mvStudent(0.95, st.n - st.p) * st.cv * ep.ref * Math.sqrt((st.n / nE) * (1 + 2 / st.n) / mEp);
+    const attendu = 1.26 * mvStudent(0.95, st.n - st.p) * st.cv * ep.ref * Math.sqrt((st.n / nE) * (1 + 2 / nE) / mEp);
     verifier(proche(I.demi, attendu, 1e-9 * attendu) && proche(I.demiMois / Math.abs(x.whMois), I.demi / Math.abs(ep.ecart), 1e-12) && proche(I.whMois, x.whMois, 1e-9 * Math.abs(x.whMois)),
       jeu + " · " + ep.serie + " : demi-largeur de l'épisode recalculée (" + fmtEnergie(I.demi) + "), appliquée en proportion au coût par mois affiché");
     const euro = x.euroMois != null, txt = tr(mvPlusMoins(euro ? coutDe(ep.energie, I.demiMois) : I.demiMois, euro ? fmtEuros : fmtEnergie, euro ? x.euroMois : x.whMois));
