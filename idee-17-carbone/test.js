@@ -16,6 +16,76 @@ verifier(CB_FACTEURS.find(f => f.id === 43273 && f.poste === "combustion").valeu
 verifier(CB_FACTEURS.every(f => f.scope === (f.poste === "combustion" ? (f.energie === "electricite" ? 2 : 1) : f.poste === "total" ? null : 3)), "table : combustion en Scope 1 ou 2, amont et pertes en Scope 3");
 verifier(CB_GO_DEFAUT.valeur === 0 && /GHG Protocol/.test(CB_GO_DEFAUT.source) && /^https:/.test(CB_GO_DEFAUT.url), "garanties d'origine : 0 par défaut, source GHG Protocol");
 
+/* ---- 2. Classement ---- */
+verifier(cbClasser("Electricité").scope === 2 && cbClasser("Électricité").scope === 2 && cbClasser("Electricity").scope === 2, "classement : électricité en Scope 2");
+verifier(["Gaz", "Gas", "Natural gas", "Gaz naturel", "Fioul domestique", "Propane", "GPL"].every(e => cbClasser(e) && cbClasser(e).scope === 1), "classement : gaz, fioul, propane en Scope 1");
+verifier(cbClasser("Gaz").cle === "gaz" && cbClasser("Fioul domestique").cle === "fioul" && cbClasser("Propane").cle === "propane" && cbClasser("GPL").cle === "propane", "classement : clés de la table");
+verifier(["Vapeur", "Chaleur", "Heat", "Steam"].every(e => cbClasser(e).scope === 2 && cbClasser(e).cle === "chaleur" && cbFacteur("chaleur", 2023) === null), "classement : chaleur et vapeur en Scope 2, sans facteur par défaut");
+verifier(cbClasser("Eau") === null && cbClasser("") === null, "classement : eau non classée");
+
+/* ---- 3. Facteur daté ---- */
+const f23 = CB_FACTEURS.find(f => f.id === 43273 && f.poste === "combustion").valeur, f24 = CB_FACTEURS.find(f => f.id === 43642 && f.poste === "combustion").valeur;
+{ const a = cbFacteur("electricite", 2023, { pays: "FR" }), b = cbFacteur("electricite", 2026, { pays: "FR" }), c = cbFacteur("electricite", 2010, { pays: "FR" });
+  verifier(a.valeur === 0.0394 && a.anneeSource === 2023 && a.repli === false && /43273/.test(a.source), "facteur 2023 : 0,0394 (43273, combustion), sans repli");
+  verifier(b.anneeSource === 2024 && b.repli === true && b.valeur === f24, "facteur 2026 : dernière année de la table (2024), repli");
+  verifier(c.anneeSource === 2019 && c.repli === true, "facteur 2010 : première année de la table (2019), repli");
+  verifier(cbFacteur("electricite", 2023, { pays: "autre" }) === null, "facteur : aucun facteur par défaut pour un autre pays");
+  verifier(cbFacteur("gaz", 2023, { base: "PCS" }).valeur === 0.181 && cbFacteur("gaz", 2023, { base: "PCI" }).valeur === 0.201 && cbFacteur("gaz", 2023, { base: "PCS", poste: "amont" }).valeur === 0.0344, "facteur gaz : 0,181 PCS, 0,201 PCI, amont 0,0344"); }
+
+/* ---- 4. Calculs sur des séries fabriquées ---- */
+const m0 = etat.modele, garde = JSON.stringify(cbSaisie);
+const jour = (a, mo, j) => Date.UTC(a, mo - 1, j);
+/* Modèle fabriqué : deux dates en 2023, une en 2024 ; énergie et consommations en Wh au choix. */
+function fabrique(energie, wh) {
+  const dates = [jour(2023, 3, 1), jour(2023, 9, 1), jour(2024, 5, 1)];
+  const sr = { nom: "Compteur test", energie, niveau: "Site", groupe: "site", conso: wh, ref: wh.map(() => null), nbPoints: 3, pas: "week" };
+  return { dates, series: [sr], energies: [energie], facteurs: [], debut: dates[0], fin: dates[2], sr };
+}
+function avec(m, f) { const ancien = etat.modele; etat.modele = m; try { return f(); } finally { etat.modele = ancien; } }
+cbSaisie = cbDefaut();
+{ const M = fabrique("Electricité", [400e3, 600e3, 2000e3]);
+  const r = avec(M, () => cbEmissionsSerie(M.sr, M.debut, M.fin));
+  verifier(proche(r.lb, 1000 * f23 + 2000 * f24, 1e-12) && r.kWh === 3000, "émissions : 1 000 kWh en 2023 et 2 000 kWh en 2024 → 1 000 × f2023 + 2 000 × f2024 (" + nf(r.lb, 3) + " kg)");
+  verifier(r.motifs.has("reseau") && proche(r.mb, r.lb, 1e-12), "émissions : marché = localisation sans garantie ni mix résiduel, motif « réseau »");
+  const B = avec(M, () => cbBilan(M, M.debut, M.fin));
+  verifier(proche(B.scope2lb, r.lb, 1e-12) && B.scope1 === null && B.avertissements.some(t => /mix résiduel non renseigné/.test(t)), "bilan : Scope 2 localisation, pas de Scope 1, avertissement du mix résiduel"); }
+{ const M = fabrique("Electricité", [1e9, 0, 0]), mb = () => avec(M, () => cbBilan(M, M.debut, M.fin)), E = "Electricité";
+  cbPoser(E, "partGo", "100"); verifier(mb().scope2mb === 0, "marché : 100 % de garanties d'origine à 0 → 0 kg");
+  cbPoser(E, "partGo", "40"); cbPoser(E, "residuel", "0,5", 2023); verifier(proche(mb().scope2mb, 300000), "marché : 40 % de garanties, mix résiduel 0,5 → 300 000 kg");
+  cbPoser(E, "feFournisseur", "0.03"); verifier(proche(mb().scope2mb, 18000), "marché : 40 %, fournisseur 0,03 et résiduel 0,5 → 18 000 kg (le fournisseur prime)");
+  cbPoser(E, "feFournisseur", ""); cbPoser(E, "residuel", "", 2023);
+  const B = mb(); verifier(proche(B.scope2mb, 600000 * f23) && /facteur moyen du réseau/.test(B.parEnergie[0].motifMb), "marché : 40 %, ni fournisseur ni résiduel → 600 000 × f2023, motif « facteur moyen du réseau »");
+  cbPoser(E, "partGo", "-5"); verifier(cbSaisie.energies[E].partGo === 0, "part −5 → 0");
+  cbPoser(E, "partGo", "120"); verifier(cbSaisie.energies[E].partGo === 100, "part 120 → 100");
+  verifier(cbPoser(E, "partGo", "beaucoup") === false && cbSaisie.energies[E].partGo === 100, "texte non numérique ignoré");
+  verifier(cbPoser(E, "feGo", "-1") === false && cbSaisie.energies[E].feGo === undefined, "facteur négatif ignoré"); }
+cbSaisie = cbDefaut();
+{ const M = fabrique("Gaz", [1e9, 0, 0]), B = () => avec(M, () => cbBilan(M, M.debut, M.fin));
+  verifier(proche(B().scope1, 181000) && proche(B().amont, 34400) && B().scope2lb === null, "Scope 1 gaz : 1 000 000 kWh PCS → 181 000 kg ; amont à part : 34 400 kg");
+  cbSaisie.gazBase = "PCI"; cbEcrire(); verifier(proche(B().scope1, 201000), "Scope 1 gaz : déclaré en PCI → 201 000 kg");
+  verifier(B().avertissements.some(t => /facteur 2022 \(dernière valeur publiée\) appliqué à 2023/.test(t)), "Scope 1 gaz : repli sur la fiche 2022 signalé");
+  cbSaisie = cbDefaut(); cbPoser("Gaz", "fe1", "0.2"); verifier(proche(B().scope1, 200000) && !B().avertissements.some(t => /dernière valeur/.test(t)), "Scope 1 gaz : facteur saisi 0,2 → 200 000 kg, sans repli"); }
+cbSaisie = cbDefaut();
+{ const M = fabrique("Eau", [1e6, 1e6, 1e6]), B = avec(M, () => cbBilan(M, M.debut, M.fin));
+  verifier(B.scope1 === null && B.scope2lb === null && B.avertissements.some(t => /non classée/.test(t)), "énergie non classée : hors des totaux, avertissement"); }
+
+/* ---- 5. Classeur réel : période entière, recalcul indépendant par année ---- */
+cbSaisie = cbDefaut(); cbEcrire();
+{ const m = etat.modele, parAn = (energie) => { const o = {}; for (const sr of m.series.filter(x => x.groupe === "site" && x.energie === energie)) { const ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set();
+      m.dates.forEach((t, j) => { if (t >= m.debut && t <= m.fin && sr.conso[j] != null && !ab.has(j)) { const y = new Date(t).getUTCFullYear(); o[y] = (o[y] || 0) + sr.conso[j]; } }); } return o; };
+  const G = parAn("Gaz"), El = parAn("Electricité"), B = cbBilan(m, m.debut, m.fin);
+  verifier(proche(G[2023], 4577685000, 1e-9) && proche(G[2024], 5155485237.085, 1e-9) && proche(El[2023], 5629683850.833, 1e-9) && proche(El[2024], 5626547360.5, 1e-9), "classeur : consommations Site par année conformes au relevé du plan");
+  verifier(proche(B.scope1, (G[2023] + G[2024]) / 1000 * 0.181, 1e-9) && proche(B.scope1, 1761703.8, 1e-6), "classeur : Scope 1 = (gaz 2023 + 2024) × 0,181 = " + fmtCO2(B.scope1));
+  verifier(proche(B.scope2lb, El[2023] / 1000 * f23 + El[2024] / 1000 * f24, 1e-9), "classeur : Scope 2 localisation = kWh 2023 × f2023 + kWh 2024 × f2024 = " + fmtCO2(B.scope2lb));
+  verifier(proche(B.scope2mb, B.scope2lb, 1e-12) && B.complet.scope2lb && B.complet.scope1, "classeur : marché = localisation par défaut ; totaux complets"); }
+
+/* ---- 6. Dérives en CO2e ---- */
+{ const D = derives(), ep = D.episodes.find(e => e.energie === "Electricité" && e.n > 1) || D.episodes[0], A = ep.analyse;
+  let attendu = 0; for (let k = ep.iFin - ep.n + 1; k <= ep.iFin; k++) if (A.ecart[k] != null) attendu += A.ecart[k] / 1000 * cbFacteur(cbClasser(ep.energie).cle, new Date(A.S.debuts[k]).getUTCFullYear(), { base: "PCS" }).valeur;
+  verifier(proche(cbEcartCo2(ep), attendu, 1e-12) && Math.sign(cbEcartCo2(ep)) === Math.sign(ep.ecart), "dérive : CO2e = somme des écarts datés × facteur de leur année (" + fmtCO2(cbEcartCo2(ep), true) + ")");
+  verifier(proche(cbCo2Wh("Electricité", 1e6), 1000 * cbFacteur("electricite", new Date(etat.modele.fin).getUTCFullYear()).valeur, 1e-12), "projection : facteur de l'année de fin des données"); }
+cbSaisie = JSON.parse(garde); cbEcrire();
+
 /* ---- Compatibilité : les calculs d'origine ne bougent pas ---- */
 verifier(co2De("Gaz", 1e6) === 215 && Math.abs(co2De("Electricité", 1e6) - 46.1) < 1e-9 && valoDe("Gaz").fe === 0.215, "co2De et valoDe inchangés (0,215 et 0,0461)");
 verifier(__reseau.length === 0, "aucun appel réseau");
