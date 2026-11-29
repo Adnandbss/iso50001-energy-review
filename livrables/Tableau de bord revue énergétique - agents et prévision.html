@@ -797,6 +797,8 @@ body.ia-modal { overflow: hidden; }
 .mv-table h3 { margin: 0 0 6px; font-size: 1em; }
 .mv-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 640px) { .mv-pastille { white-space: normal; } }
+/* « ρ » reste en minuscule : en capitale (thead en majuscules du module Design), il se lirait « P », comme la colonne voisine. */
+.mv-table th .mv-sans-capitales { text-transform: none; letter-spacing: 0; font-family: inherit; }
 
 
 /* ==== module : idee-17-carbone ==== */
@@ -9536,10 +9538,16 @@ function mvArrondi(v, demi) {
   return { v: r(v, q / 10), demi: r(demi, q) };
 }
 const mvConf = () => " (" + nf(MV.confiance * 100, 0) + Lg(" %)", "%)");
+/* Pourcentage signé sans « −0 % » ni « +0 % » : une valeur qui s'arrondit à zéro s'écrit « 0 % ». */
+const mvPctSigne = v => v != null && isFinite(v) && Math.abs(v) * 100 < 0.05 ? fmtPct(0) : fmtPct(v, true);
+/* Nombre avec le vrai signe moins (−), comme le reste de la page ; « −0,00 » s'écrit « 0 ». */
+const mvNb = (x, d) => { const t = nf(Math.abs(x), d); return (x < 0 && /[1-9]/.test(t) ? "−" : "") + t; };
 /* La demi-largeur (déjà arrondie) dans l'unité de la valeur centrale : « 85,5 k€ ± 4,8 k€ » plutôt que « 85,5 k€ ± 4 800 € ». */
 function mvFmtDemi(demi, v, fmt) {
   const dec = x => Math.max(0, Math.min(3, 1 - Math.floor(Math.log10(x))));
   if (v == null || !isFinite(v) || !(demi > 0)) return fmt(demi);
+  if (fmt === fmtEuros && Math.abs(v) < 1e4) return LANGUE === "en" ? "€" + nf(demi, 0) : nf(demi, 0) + " €";
+  if (fmt === fmtEuros && Math.abs(v) >= 1e6 && demi < 1e6) { const x = demi / 1e6; return LANGUE === "en" ? "€" + nf(x, dec(x)) + "M" : nf(x, dec(x)) + " M€"; }
   if (fmt === fmtEuros && Math.abs(v) >= 1e4 && Math.abs(v) < 1e6 && demi < 1e4) { const x = demi / 1e3; return LANGUE === "en" ? "€" + nf(x, dec(x)) + "k" : nf(x, dec(x)) + " k€"; }
   if (fmt === fmtEnergie) { const u = uniteEnergie(Math.abs(v)); if (demi < u.div) { const x = demi / u.div; return nf(x, dec(x)) + " " + u.nom; } }
   return fmt(demi);
@@ -9592,13 +9600,13 @@ function mvTuile(sr) {
   let R;
   try { R = mvSerie(sr); } catch (e) { console.error(e); return null; }
   const methode = h("details", { class: "mv-details" }, h("summary", null, mvT("Méthode", "Method")),
-    R.ok && R.natif ? h("p", null, Lg("Au pas " + MV_PAS_NOM.fr[sr.pas] + " d'origine, pour information : CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").",
-      "At the original " + MV_PAS_NOM.en[sr.pas] + " step, for information: CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").")) : null,
-    R.ok && R.tout && !R.integre ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".",
-      "Over the whole history (" + R.tout.n + " months, drifts included), for information: CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".")) : null,
+    R.ok && R.natif ? h("p", null, Lg("Au pas " + MV_PAS_NOM.fr[sr.pas] + " d'origine, pour information : CV " + fmtPct(R.natif.cv) + ", NMBE " + mvPctSigne(R.natif.nmbe) + " (n = " + R.natif.n + ").",
+      "At the original " + MV_PAS_NOM.en[sr.pas] + " step, for information: CV " + fmtPct(R.natif.cv) + ", NMBE " + mvPctSigne(R.natif.nmbe) + " (n = " + R.natif.n + ").")) : null,
+    R.ok && R.tout && !R.integre ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + mvPctSigne(R.tout.nmbe) + ".",
+      "Over the whole history (" + R.tout.n + " months, drifts included), for information: CV " + fmtPct(R.tout.cv) + ", NMBE " + mvPctSigne(R.tout.nmbe) + ".")) : null,
     h("p", null, mvNoteCritere()));
   if (!R.ok) return tuile("ASHRAE G14", "–", h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvTexteMotif(R), methode));
-  return tuile("ASHRAE G14", "CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true), h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvDetail(R), methode));
+  return tuile("ASHRAE G14", "CV " + fmtPct(R.ref.cv) + " · NMBE " + mvPctSigne(R.ref.nmbe), h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvDetail(R), methode));
 }
 /* Vue d'ensemble, carte « Modèles de référence fiables » (module 10) : « ASHRAE G14 : 6 / 9 conformes ». Le compte au R² ne change pas. */
 function mvVueEnsemble() {
@@ -9616,8 +9624,8 @@ function mvVueEnsemble() {
 function mvNoeudIncertitude(I, v, demi, f, dans, compact) {
   const balise = compact ? "span" : "div";
   if (!I.ok) return h(balise, { class: "mv-incertitude mv-nc", title: Lg("Incertitude non calculable : ", "Uncertainty not computable: ") + I.motif }, mvT("incertitude non calculable", "uncertainty not computable"));
-  const detail = Lg("Incertitude à " + nf(MV.confiance * 100, 0) + " % due au modèle de référence (ASHRAE Guideline 14, Reddy et Claridge 2000) : n = " + I.n + " mois, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Économie mesurable au sens de G14 (incertitude à 68 % sous la moitié de l'économie) : " + (I.mesurable ? "oui" : "non") + ".",
-    "Uncertainty at " + nf(MV.confiance * 100, 0) + "% due to the baseline model (ASHRAE Guideline 14, Reddy and Claridge 2000): n = " + I.n + " months, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Savings measurable in the G14 sense (68% uncertainty below half the savings): " + (I.mesurable ? "yes" : "no") + ".");
+  const detail = Lg("Incertitude à " + nf(MV.confiance * 100, 0) + " % due au modèle de référence (ASHRAE Guideline 14, Reddy et Claridge 2000) : n = " + I.n + " mois, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + mvNb(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Économie mesurable au sens de G14 (incertitude à 68 % sous la moitié de l'économie) : " + (I.mesurable ? "oui" : "non") + ".",
+    "Uncertainty at " + nf(MV.confiance * 100, 0) + "% due to the baseline model (ASHRAE Guideline 14, Reddy and Claridge 2000): n = " + I.n + " months, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + mvNb(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Savings measurable in the G14 sense (68% uncertainty below half the savings): " + (I.mesurable ? "yes" : "no") + ".");
   return h(balise, { class: "mv-incertitude", title: mvTexte(v, demi, f) + " — " + detail }, mvPlusMoins(demi, f, v));
 }
 /* Carte « Si on corrige » et colonne « Gain si corrigée » (module Design). */
@@ -9645,10 +9653,10 @@ function mvTableau() {
   const lignes = B.series.map(R => {
     const st = R.ref;
     return [R.sr.nom, Lg(MV_PAS_NOM.fr[R.sr.pas] || R.sr.pas, MV_PAS_NOM.en[R.sr.pas] || R.sr.pas) + (R.seuils.agrege ? Lg(" → mois", " → months") : ""), R.libDe ? R.libDe + " – " + R.libA : "–", R.n ? String(R.n) : "–", R.p != null ? String(R.p) : "–",
-      st ? fmtPct(st.cv) : "–", st ? fmtPct(st.nmbe, true) : "–", st ? nf(st.rho, 2) : "–", h("span", { title: R.ok ? null : mvTexteMotif(R) }, mvPastille(R), R.court && R.ok ? Lg(" période courte", " short period") : "")];
+      st ? fmtPct(st.cv) : "–", st ? mvPctSigne(st.nmbe) : "–", st ? mvNb(st.rho, 2) : "–", h("span", { title: R.ok ? null : mvTexteMotif(R) }, mvPastille(R), R.court && R.ok ? Lg(" période courte", " short period") : "")];
   });
   return h("div", { class: "mv-table" }, h("h3", null, mvT("Critères ASHRAE G14 par modèle de référence : CV(RMSE) et NMBE", "ASHRAE G14 criteria per baseline model: CV(RMSE) and NMBE")),
-    tableau([mvT("Série", "Series"), mvT("Pas", "Step"), mvT("Période de référence", "Baseline period"), "n", "p", "CV(RMSE)", "NMBE", "ρ", mvT("Verdict", "Verdict")], lignes),
+    tableau([mvT("Série", "Series"), mvT("Pas", "Step"), mvT("Période de référence", "Baseline period"), "n", "p", "CV(RMSE)", "NMBE", h("span", { class: "mv-sans-capitales" }, "ρ"), mvT("Verdict", "Verdict")], lignes),
     h("p", { class: "mv-note" }, mvNoteCritere()), h("p", { class: "mv-note" }, mvNoteIncertitude()));
 }
 
