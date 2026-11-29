@@ -48,6 +48,7 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 - **Two overview bugs found on real data and fixed:** one mis-scaled heat reading turned a −1.6 % gap into "+440 %", and a drift on a sub-meter was reported as "costing 0 Wh per month".
 - What did not help: per-meter degree-day base, 3P/4P change-point models, raw error quantiles. A school-holiday calendar helped a little (−0.4 pt) but is country-specific and is not in the tool.
 - **Drift detection, measured the same way:** synthetic increases injected into the same real series, detected by the page's own code. A sustained **+20 %** is flagged in **3 weeks** (median; 67 % of cases within 4 weeks), +10 % in 5 weeks, while +3–5 % is barely distinguishable from noise. Untouched series raise about **1.5 false alarms per year**, so the criteria set in advance are not met and the Drifts page shows no reliability claim — see [section 10](labo/RAPPORT.md#10-fiabilité-de-la-détection-des-dérives).
+- **A second check on a steel plant** (UCI dataset 851, one year of 15-minute data, CC BY 4.0) shows the limits of a calendar alone: with weekdays, Korean public holidays and Sundays as drivers, the daily forecast is off by 33.5 % at 7 days and 43.2 % at 6 months, no better than "same weekday last week", because the plant stops on days no calendar announces and its consumption fell through the year. One year of history leaves the page's own backtest only six late-December origins, and columns derived from consumption (CO2, reactive energy) would fake a 2 % error. One integration bug was fixed: a full year was flagged as "12 months, under a year". See [section 11](labo/RAPPORT.md#11-seconde-validation--une-aciérie-uci-2018) of the report.
 
 ## Try it
 
@@ -64,7 +65,7 @@ moteur-original.js    the core script of the agent prototype, extracted for read
 idee-*/               one folder per module: module.js, module.css, test.js, NOTES.md
 outillage/            assembler (prototype + modules + core patches → one HTML), headless test bench
 recherche/            open datasets, weather and degree-day sources, energy prices and emission factors
-labo/                 the forecast tested on 45 real buildings: scripts, summary, report
+labo/                 the forecast tested on 45 real buildings and one steel plant: scripts, summaries, report
 CONTRAT.md            the contract every module follows (hooks, rules, tests)
 ```
 
