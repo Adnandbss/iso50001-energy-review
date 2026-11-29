@@ -234,9 +234,18 @@ function mvArrondi(v, demi) {
   return { v: r(v, q / 10), demi: r(demi, q) };
 }
 const mvConf = () => " (" + nf(MV.confiance * 100, 0) + Lg(" %)", "%)");
+/* La demi-largeur (déjà arrondie) dans l'unité de la valeur centrale : « 85,5 k€ ± 4,8 k€ » plutôt que « 85,5 k€ ± 4 800 € ». */
+function mvFmtDemi(demi, v, fmt) {
+  const dec = x => Math.max(0, Math.min(3, 1 - Math.floor(Math.log10(x))));
+  if (v == null || !isFinite(v) || !(demi > 0)) return fmt(demi);
+  if (fmt === fmtEuros && Math.abs(v) >= 1e4 && Math.abs(v) < 1e6 && demi < 1e4) { const x = demi / 1e3; return LANGUE === "en" ? "€" + nf(x, dec(x)) + "k" : nf(x, dec(x)) + " k€"; }
+  if (fmt === fmtEnergie) { const u = uniteEnergie(Math.abs(v)); if (demi < u.div) { const x = demi / u.div; return nf(x, dec(x)) + " " + u.nom; } }
+  return fmt(demi);
+}
 /* « 85,5 k€ ± 12 k€ (90 %) » ; fmt = fmtEuros ou fmtEnergie. */
-function mvTexte(v, demi, fmt) { const A = mvArrondi(v, demi); return fmt(A.v) + " ± " + fmt(A.demi) + mvConf(); }
-const mvPlusMoins = (demi, fmt) => "± " + fmt(mvArrondi(1, demi).demi) + mvConf();
+function mvTexte(v, demi, fmt) { const A = mvArrondi(v, demi); return fmt(A.v) + " ± " + mvFmtDemi(A.demi, A.v, fmt) + mvConf(); }
+/* « ± 12 k€ (90 %) », sous un montant v déjà affiché. */
+const mvPlusMoins = (demi, fmt, v) => "± " + mvFmtDemi(mvArrondi(1, demi).demi, v, fmt) + mvConf();
 /* Gain « si on corrige » (module Design) : E_réf = consommation « si la dérive cesse » prévue sur 12 mois (méthode Prévision), sinon
    référence mensuelle moyenne des 12 derniers mois complets × 12 (méthode projection : approximation, faute de référence future) ; m = 12. */
 function mvIncertitudeGain(G) {
@@ -300,6 +309,31 @@ function mvVueEnsemble() {
       "ASHRAE Guideline 14 calibration criteria applied to the baseline models, monthly: CV(RMSE) ≤ 15% and |NMBE| ≤ 5%. R² tells how much of the variation the model explains; CV tells the error relative to mean consumption: a model can pass one and fail the other.") },
       Lg("ASHRAE G14 : " + B.conformes + " / " + B.total + " conformes", "ASHRAE G14: " + B.conformes + " / " + B.total + " compliant")),
     B.aRevoir.length ? h("span", null, Lg("à revoir : ", "to review: "), noms) : null);
+}
+/* Ligne « ± 12 k€ (90 %) » sous un montant ; title : le montant et son incertitude, la méthode et les nombres utilisés. Jamais de chiffre sans calcul. */
+function mvNoeudIncertitude(I, v, demi, f, dans, compact) {
+  const balise = compact ? "span" : "div";
+  if (!I.ok) return h(balise, { class: "mv-incertitude mv-nc", title: Lg("Incertitude non calculable : ", "Uncertainty not computable: ") + I.motif }, mvT("incertitude non calculable", "uncertainty not computable"));
+  const detail = Lg("Incertitude à " + nf(MV.confiance * 100, 0) + " % due au modèle de référence (ASHRAE Guideline 14, Reddy et Claridge 2000) : n = " + I.n + " mois, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Économie mesurable au sens de G14 (incertitude à 68 % sous la moitié de l'économie) : " + (I.mesurable ? "oui" : "non") + ".",
+    "Uncertainty at " + nf(MV.confiance * 100, 0) + "% due to the baseline model (ASHRAE Guideline 14, Reddy and Claridge 2000): n = " + I.n + " months, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Savings measurable in the G14 sense (68% uncertainty below half the savings): " + (I.mesurable ? "yes" : "no") + ".");
+  return h(balise, { class: "mv-incertitude", title: mvTexte(v, demi, f) + " — " + detail }, mvPlusMoins(demi, f, v));
+}
+/* Carte « Si on corrige » et colonne « Gain si corrigée » (module Design). */
+function mvGainNoeud(G, compact) {
+  let I;
+  try { I = mvIncertitudeGain(G); } catch (e) { console.error(e); return null; }
+  const euro = G.euro != null && I.ok && I.euro != null;
+  const dans = I.ok ? (I.base === "prevision" ? Lg("sur 12 mois ; référence de la période : la Prévision « si la dérive cesse » (" + fmtEnergie(I.eRef) + ")", "over 12 months; baseline of the period: the Forecast “if the drift stops” (" + fmtEnergie(I.eRef) + ")")
+    : Lg("sur 12 mois ; référence de la période approchée par la référence moyenne des 12 derniers mois complets × 12 (" + fmtEnergie(I.eRef) + ")", "over 12 months; baseline of the period approximated by the average baseline of the last 12 complete months × 12 (" + fmtEnergie(I.eRef) + ")")) : "";
+  return mvNoeudIncertitude(I, euro ? G.euro : G.wh, euro ? I.euro : I.demi, euro ? fmtEuros : fmtEnergie, dans, compact);
+}
+/* Colonne « Coût / mois » des dérives en cours (module Accueil) : x = { ep, whMois, euroMois }. */
+function mvCoutNoeud(x) {
+  let I;
+  try { I = mvIncertitudeEpisode(x.ep); } catch (e) { console.error(e); return null; }
+  const euro = x.euroMois != null && I.ok && I.euroDemiMois != null;
+  const dans = I.ok ? Lg("mesurée sur l'épisode (" + nf(I.mEp, 1) + " mois, référence " + fmtEnergie(I.eRef) + ") et ramenée au mois", "measured over the episode (" + nf(I.mEp, 1) + " months, baseline " + fmtEnergie(I.eRef) + ") and scaled to one month") : "";
+  return mvNoeudIncertitude(I, euro ? x.euroMois : x.whMois, euro ? I.euroDemiMois : I.demiMois, euro ? fmtEuros : fmtEnergie, dans, true);
 }
 /* Tableau par modèle, dans le repli de méthode de la Vue d'ensemble. */
 function mvTableau() {

@@ -115,7 +115,10 @@ const A1 = mvArrondi(85512, 12345);
 verifier(A1.v === 85500 && A1.demi === 12000, "arrondi : 85 512 ± 12 345 → 85 500 ± 12 000");
 verifier(mvTexte(85512, 12345, fmtEuros) === "85,5 k€ ± 12 k€ (90 %)", "texte en français : « 85,5 k€ ± 12 k€ (90 %) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
 verifier(mvTexte(85.512e6, 12.345e6, fmtEnergie) === "85,5 MWh ± 12 MWh (90 %)" && mvTexte(4412, 1234, fmtEuros).replace(/\s/g, " ") === "4 410 € ± 1 200 € (90 %)", "texte en énergie (« 85,5 MWh ± 12 MWh (90 %) ») et petits montants");
+verifier(mvTexte(85512, 4812, fmtEuros) === "85,5 k€ ± 4,8 k€ (90 %)" && mvTexte(85.512e6, 951e3, fmtEnergie) === "85,5 MWh ± 0,95 MWh (90 %)" && mvPlusMoins(4812, fmtEuros, 85512) === "± 4,8 k€ (90 %)",
+  "demi-largeur dans l'unité de la valeur centrale : « 85,5 k€ ± 4,8 k€ », « 85,5 MWh ± 0,95 MWh »");
 LANGUE = "en"; CACHE_TR.clear();
+verifier(mvTexte(85512, 4812, fmtEuros) === "€85.5k ± €4.8k (90%)", "en anglais : « €85.5k ± €4.8k (90%) »");
 verifier(mvTexte(85512, 12345, fmtEuros) === "€85.5k ± €12k (90%)", "texte en anglais : « €85.5k ± €12k (90%) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
 LANGUE = "fr"; CACHE_TR.clear();
 
@@ -160,6 +163,70 @@ function verifierVue(jeu) {
 {
   const B = verifierVue("classeur");
   verifier(B.conformes === 6 && B.total === 9, "classeur : 6 / 9 conformes sur la Vue d'ensemble");
+}
+
+/* ---- 7. Incertitude sur le gain « Si on corrige » et sur le coût par mois des dérives en cours ---- */
+function verifierIncertitudes(jeu) {
+  aller("ensemble");
+  const K = accCalcul(), table = trouver(app, n => n.classList.contains("acc-table"))[0], carte = trouver(app, n => n.classList.contains("dsn-corrige"))[0];
+  verifier(K.der.liste.length > 0 && table && carte, jeu + " : des dérives en cours, leur tableau et la carte « Si on corrige »");
+  const conf = tr(Lg("(90 %)", "(90%)"));
+  for (const x of K.der.liste) {
+    const ep = x.ep, sr = ep.analyse.serie, I = mvIncertitudeEpisode(ep), R = mvSerie(sr), ligne = trouver(table, n => n.tagName === "TR" && trouver(n, b => b.tagName === "BUTTON" && b.textContent === ep.serie).length)[0];
+    const cellules = ligne ? trouver(ligne, n => n.tagName === "TD") : [], cout = cellules[2] ? texteDe(cellules[2]) : "", gain = trouver(ligne, n => n.classList.contains("acc-gain"))[0];
+    if (!I.ok) { verifier(cout.includes(tr("incertitude non calculable")) && !/±/.test(cout), jeu + " · " + ep.serie + " : coût par mois, « incertitude non calculable » (" + I.motif + ")"); continue; }
+    // recalcul indépendant de la demi-largeur de l'épisode
+    const mEp = Math.max(1, (sr.pas === "week" ? ep.n * 7 : sr.pas === "day" ? ep.n : ep.n * 30.4375) / 30.4375), st = R.ref, nE = st.rho > 0 ? st.n * (1 - st.rho) / (1 + st.rho) : st.n;
+    const attendu = 1.26 * mvStudent(0.95, st.n - st.p) * st.cv * ep.ref * Math.sqrt((st.n / nE) * (1 + 2 / st.n) / mEp);
+    verifier(proche(I.demi, attendu, 1e-9 * attendu) && proche(I.demiMois / Math.abs(x.whMois), I.demi / Math.abs(ep.ecart), 1e-12) && proche(I.whMois, x.whMois, 1e-9 * Math.abs(x.whMois)),
+      jeu + " · " + ep.serie + " : demi-largeur de l'épisode recalculée (" + fmtEnergie(I.demi) + "), appliquée en proportion au coût par mois affiché");
+    const euro = x.euroMois != null, txt = tr(mvPlusMoins(euro ? coutDe(ep.energie, I.demiMois) : I.demiMois, euro ? fmtEuros : fmtEnergie, euro ? x.euroMois : x.whMois));
+    verifier(cout.includes(tr(accMontant(x))) && cout.includes(txt) && cout.includes(conf), jeu + " · " + ep.serie + " : colonne « Coût / mois » avec « " + txt + " »");
+    const G = dsnGain(ep), Ig = mvIncertitudeGain(G);
+    if (Ig.ok) {
+      const eg = G.euro != null, tg = tr(mvPlusMoins(eg ? coutDe(ep.energie, Ig.demi) : Ig.demi, eg ? fmtEuros : fmtEnergie, eg ? G.euro : G.wh));
+      verifier(gain && texteDe(gain).includes(tg) && Ig.eRef > 0 && (G.methode !== "prevision" || proche(Ig.eRef, somme(G.cesse), 1e-6)), jeu + " · " + ep.serie + " : colonne « Gain si corrigée » avec « " + tg + " » (" + G.methode + ")");
+    } else verifier(gain && texteDe(gain).includes(tr("incertitude non calculable")), jeu + " · " + ep.serie + " : gain, incertitude non calculable (" + Ig.motif + ")");
+  }
+  const sujet = K.der.liste[0].ep, Gs = dsnGain(sujet), Is = mvIncertitudeGain(Gs), tcarte = texteDe(carte);
+  verifier(Is.ok ? tcarte.includes(tr(mvPlusMoins(Gs.euro != null ? Is.euro : Is.demi, Gs.euro != null ? fmtEuros : fmtEnergie, Gs.euro != null ? Gs.euro : Gs.wh))) && tcarte.includes("±") && tcarte.includes(conf) : tcarte.includes(tr("incertitude non calculable")),
+    jeu + " : carte « Si on corrige » avec l'incertitude du gain (" + (Is.ok ? mvTexte(Gs.euro != null ? Gs.euro : Gs.wh, Gs.euro != null ? Is.euro : Is.demi, Gs.euro != null ? fmtEuros : fmtEnergie) : Is.motif) + ")");
+  const n = trouver(carte, n => n.classList.contains("mv-incertitude"))[0];
+  verifier(n && (n.getAttribute("title") || "").includes("Guideline 14"), jeu + " : l'infobulle nomme la méthode (ASHRAE Guideline 14) et les nombres utilisés");
+}
+verifierIncertitudes("classeur");
+// sans prix : l'incertitude passe en énergie
+{
+  const garde = JSON.stringify(valoSaisie), ep = accCalcul().der.liste[0].ep;
+  const x = { ep, whMois: projectionDe(ep).wh3mois / 3, euroMois: null }, t = texteDe(mvCoutNoeud(x));
+  verifier(/Wh/.test(t) && !/€/.test(t), "prix manquant : l'incertitude du coût s'affiche en énergie (" + t + ")");
+  valoSaisie = JSON.parse(garde);
+}
+// série dont l'incertitude n'est pas calculable : un texte, pas de chiffre
+{
+  const vrai = MV.moisRef; MV.moisRef = 4; mvMemo = { modele: null, series: new Map() };
+  const ep = accCalcul().der.liste[0].ep, nd = mvCoutNoeud({ ep, whMois: 1, euroMois: null }), ng = mvGainNoeud(dsnGain(ep));
+  verifier(texteDe(nd) === "incertitude non calculable" && /n − p/.test(nd.getAttribute("title")) && texteDe(ng) === "incertitude non calculable" && !/\d/.test(texteDe(ng)), "n − p < 1 : « incertitude non calculable », le motif dans l'infobulle, aucun chiffre");
+  MV.moisRef = vrai; mvMemo = { modele: null, series: new Map() };
+}
+
+/* ---- 8. Site fictif (bouton « Essayer avec un site fictif ») ---- */
+if (typeof accCharger === "function") {
+  const erreurs = [], ce = console.error;
+  console.error = (...a) => { erreurs.push(a.map(String).join(" ")); };
+  try { localStorage.setItem("revue-energetique.acc.visite", "1"); } catch (e) {}
+  accCharger(); try { accVisiteFermer(); } catch (e) {}
+  const F = etat.modele;
+  verifier(F !== m && mvMemo.modele !== m && F.series.every(sr => mvSerie(sr).ok && !mvSerie(sr).integre && mvSerie(sr).n === 12 && !mvSerie(sr).court), "site fictif : chaque série jugée sur 12 mois complets (référence = première année, non intégrée)");
+  verifier(F.series.every(sr => mvParametres(sr).p >= 1 && mvParametres(sr).p <= F.facteurs.length + 1), "site fictif : p entre 1 et facteurs + 1");
+  const Bf = verifierVue("site fictif");
+  verifier(Bf.total === F.series.length && Bf.nonCalculables === 0, "site fictif : " + Bf.conformes + " / " + Bf.total + " conformes");
+  verifierIncertitudes("site fictif");
+  LANGUE = "en"; CACHE_TR.clear();
+  verifierIncertitudes("site fictif (en)");
+  LANGUE = "fr"; CACHE_TR.clear();
+  console.error = ce;
+  verifier(!erreurs.length, "site fictif : aucune erreur de console" + (erreurs.length ? " — " + erreurs[0] : ""));
 }
 
 verifier(__reseau.length === 0, "aucun appel réseau");
