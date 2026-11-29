@@ -3,7 +3,7 @@
 Deux barrières tournent à chaque push et à chaque pull request (`.github/workflows/tests.yml`, runner `ubuntu-latest`, Node 24) :
 
 1. **`banc`** : `bash outillage/tout-tester.sh .` assemble la page et lance toutes les séries du banc sans navigateur. Le script sort avec 1 si l'assemblage échoue ou si une série n'écrit pas « 0 échec(s) ; appels réseau tentés : 0 » : le job devient rouge.
-2. **`e2e`** : `bash outillage/e2e/lancer.sh .` ouvre la page assemblée dans un vrai Chrome sans fenêtre (celui préinstallé sur le runner) et la parcourt écran par écran. En cas d'échec, les captures des écrans fautifs sont téléversées en artefact (`e2e-sorties`, gardé 7 jours) ; elles ne montrent que le site fictif.
+2. **`e2e`** : `bash outillage/e2e/lancer.sh .` ouvre la page assemblée dans un vrai Chrome sans fenêtre (celui préinstallé sur le runner) et la parcourt écran par écran. En cas d'échec, les captures des écrans fautifs sont téléversées en artefact (`e2e-sorties`, gardé 7 jours) ; elles montrent le site fictif et, si un écran du classeur échoue, le classeur d'exemple générique du dépôt (`donnees/SER PBI générique - valeurs figées.xlsm`), déjà public.
 
 Aucune dépendance : pas de `package.json`, pas de npm, pas de pip, pas de navigateur téléchargé. Le workflow n'utilise que les actions officielles `checkout`, `setup-node` et `upload-artifact`.
 
@@ -77,7 +77,7 @@ Chrome est cherché dans `CHROME_PATH`, puis `/Applications/Google Chrome.app`, 
 
 ## Valeurs observées
 
-Mesurées le 29/11/2026 sur la page assemblée de cette branche, en local (Chrome de `/Applications`, macOS) et en CI (Google Chrome 158 du runner, Linux), identiques :
+Mesurées le 28/11/2026 (29/11 en UTC pour les exécutions CI) sur la page assemblée de cette branche, en local (Chrome de `/Applications`, macOS) et en CI (Google Chrome 158 du runner, Linux), identiques :
 
 - 13 entrées de menu : Vue d'ensemble, Site, UES, Dérives, Facteurs influents, Graphiques, Arborescence, Prévision, Simulateur, Revue, Évaluation, Intégration, Mode d'emploi ;
 - site fictif : 56 écrans (4 accueils + 4 × 13 pages) ; classeur d'exemple : 13 écrans ; en tout 69 écrans, 640 vérifications, 0 échec, 0 appel réseau ;
