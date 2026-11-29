@@ -18,7 +18,7 @@ table, .tuile .val, .acc-montant, .dsn-chiffre, input, select { font-variant-num
 .constat { border-left: 0; padding-left: 0; }
 .constat .titre { font: 500 30px/1.15 var(--f-texte); letter-spacing: -.03em; }
 /* Surtitre numéroté (« ● 02 · DÉRIVES ») et petites étiquettes à chasse fixe */
-.dsn-surtitre { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 500 11.5px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dsn-accent-texte); }
+.dsn-surtitre { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; font: 500 11.5px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dsn-accent-texte); }
 .dsn-surtitre::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .constat .suite { color: var(--encre2); }
 .progres b, .acc-montant, .rev-grille-faits dt, .rev-renvoi, .ia-fixe { font-family: var(--f-texte); font-weight: 600; }
@@ -114,7 +114,7 @@ thead th { background: var(--dsn-tete); color: var(--muet); font: 500 11px/1.35 
 th:first-child, td:first-child { padding-left: 10px; }
 th:last-child, td:last-child { padding-right: 10px; }
 td { border-bottom-color: var(--grille); }
-.drv-entetes { background: var(--dsn-tete); border-radius: 8px 8px 0 0; border-bottom-color: var(--bord); }
+.drv-entetes { background: var(--dsn-tete); border-radius: 8px 8px 0 0; border-bottom-color: var(--bord); font: 500 11px/1.35 var(--f-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muet); }
 .drv-item.ouverte > .drv-ligne { background: var(--dsn-accent-pale); }
 .drv-nom.lien, .acc-liste .acc-nom { color: var(--encre); }
 
@@ -220,8 +220,12 @@ p.dsn-mode { margin: 0; }
 .acc-lib::before, .tuile .lib::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--dsn-accent); margin-right: 7px; vertical-align: 2px; }
 .acc-val { font-weight: 500; letter-spacing: -.035em; }
 .acc-essai .btn.principal { font-weight: 500; }
-.accueil h1 { font-size: 40px; }
+/* Écran d'accueil : trame de points derrière, carte plus ample, grand titre */
+body:has(.accueil) { background: linear-gradient(to bottom, transparent 0, var(--plan) 600px) no-repeat, var(--dsn-halo), var(--plan); }
+.accueil { border-radius: 20px; padding: 32px 36px; }
+.accueil .dsn-surtitre { margin: 0 0 12px; color: var(--dsn-accent-texte); }
+.accueil h1 { font-size: 44px; line-height: 1.05; margin-top: 0; }
 .dsn-logo rect { rx: 8px; }
 code, pre, kbd { font-family: var(--f-mono); }
 @media (max-width: 700px) { .acc-titre { font-size: 28px; } .accueil h1 { font-size: 30px; } }
-@media print { .contenu::before { display: none; } .dsn-surtitre { color: #444; } }
+@media print { .contenu::before { display: none; } body:has(.accueil) { background: #fff !important; } .dsn-surtitre { color: #444; } }
