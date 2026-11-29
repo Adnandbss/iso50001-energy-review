@@ -1,5 +1,6 @@
 // Parcours de bout en bout dans Chrome sans fenêtre : accueil, visite guidée, site fictif, puis chaque page du menu,
-// en clair et en sombre, à 1280 et 375 px. Usage : node outillage/e2e/parcours.mjs [page.html] [--captures]
+// en clair et en sombre, à 1280 et 375 px ; puis le classeur d'exemple ouvert par l'input fichier, à 1280 px en clair.
+// Usage : node outillage/e2e/parcours.mjs [page.html] [--captures] [--sans-classeur]
 // Dernière ligne au format du banc ; sortie 0 seulement sans échec ni appel réseau.
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +15,9 @@ const toutCapturer = args.includes("--captures");
 const page = path.resolve(args.find(a => !a.startsWith("--")) || "assemble.html");
 if (!fs.existsSync(page)) { console.error("e2e : page introuvable : " + page + " (assemblez-la d'abord : bash outillage/e2e/lancer.sh .)"); process.exit(2); }
 const URL_PAGE = pathToFileURL(page).href;
+// Classeur d'exemple du dépôt (suivi par git) : parcouru en plus du site fictif, sauf avec --sans-classeur.
+const CLASSEUR = args.includes("--sans-classeur") ? null : path.resolve(ICI, "../../donnees/SER PBI générique - valeurs figées.xlsm".normalize("NFC"));
+if (CLASSEUR && !fs.existsSync(CLASSEUR)) { console.error("e2e : classeur d'exemple introuvable : " + CLASSEUR + " (ou lancez avec --sans-classeur)"); process.exit(2); }
 const COMBINAISONS = [[1280, "clair"], [1280, "sombre"], [375, "clair"], [375, "sombre"]];
 const HAUTEUR = 900, MIN_ENTREES = 13;
 const CLE = "revue-energetique.";
@@ -56,6 +60,22 @@ async function controler(ecran, largeur, theme, avant) {
   return bon;
 }
 
+// Chaque entrée du menu : vrai clic, attente du rendu, contrôles ; une erreur (délai, élément recouvert) est un échec de l'écran, pas du parcours.
+async function parcourirMenu(noms, largeur, theme, etiquette) {
+  for (let i = 0; i < noms.length; i++) {
+    const avant = compte(), ecran = etiquette + noms[i];
+    try {
+      await s.cliquer(`${ENTREES}[${i}]`);
+      await s.attendre(`(() => { const b = ${ENTREES}[${i}], m = document.querySelector("main.feuille"); return !!b && b.getAttribute("aria-current") === "page" && !!m && m.textContent.length > 200; })()`, 15000);
+      await controler(ecran, largeur, theme, avant);
+    } catch (e) {
+      echec(ecran + " " + largeur + " px " + theme + " : " + e.message);
+      try { await s.capture(path.join(SORTIES, slug(ecran) + "-" + largeur + "-" + theme + ".png")); } catch (e2) {}
+      lignes.push([ecran, largeur, theme, "-", "-", "-", "-", "ÉCHEC"]);
+    }
+  }
+}
+
 const debut = Date.now();
 let entreesVues = [];
 try {
@@ -90,18 +110,28 @@ try {
     if (premier) entreesVues = noms;
     else verifier(JSON.stringify(noms) === JSON.stringify(entreesVues), largeur + " px " + theme + " : mêmes entrées de menu qu'à 1280 px clair");
 
-    for (let i = 0; i < noms.length; i++) {
-      avant = compte();
-      try {
-        await s.cliquer(`${ENTREES}[${i}]`);
-        await s.attendre(`(() => { const b = ${ENTREES}[${i}], m = document.querySelector("main.feuille"); return !!b && b.getAttribute("aria-current") === "page" && !!m && m.textContent.length > 200; })()`, 15000);
-        await controler(noms[i], largeur, theme, avant);
-      } catch (e) {
-        echec(noms[i] + " " + largeur + " px " + theme + " : " + e.message);
-        try { await s.capture(path.join(SORTIES, slug(noms[i]) + "-" + largeur + "-" + theme + ".png")); } catch (e2) {}
-        lignes.push([noms[i], largeur, theme, "-", "-", "-", "-", "ÉCHEC"]);
-      }
-    }
+    await parcourirMenu(noms, largeur, theme, "");
+  }
+
+  // Le vrai classeur d'exemple, ouvert par l'input fichier de l'accueil (1280 px clair seulement).
+  if (CLASSEUR) {
+    await s.taille(1280, HAUTEUR);
+    await s.cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+    await s.naviguer(URL_PAGE);
+    await s.evaluer(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem("${CLE}langue", "fr"); localStorage.setItem("${CLE}acc.visite", "1"); 1`);
+    await s.recharger();
+    await s.attendre(`!!(${BOUTON_FICTIF})`);
+    const avant = compte();
+    const champ = await s.cmd("Runtime.evaluate", { expression: `document.querySelector('input[type=file][accept=".xlsx,.xlsm"]') || selecteur` });
+    if (!champ.result || !champ.result.objectId) throw new Error("input fichier du classeur introuvable sur l'accueil");
+    await s.cmd("DOM.enable");
+    await s.cmd("DOM.setFileInputFiles", { files: [CLASSEUR], objectId: champ.result.objectId });
+    const n = await s.attendre(`typeof etat !== "undefined" && !!etat.modele && ${ENTREES}.length >= ${MIN_ENTREES} && ${ENTREES}.length`, 30000).catch(() => 0);
+    const noms = n ? await s.evaluer(`${ENTREES}.map(b => b.textContent.replace(/\\s+/g, " ").trim())`) : [];
+    const fichier = await s.evaluer(`typeof etat !== "undefined" ? String(etat.fichier || "") : ""`);
+    verifier(noms.length >= MIN_ENTREES && fichier === path.basename(CLASSEUR), "classeur réel : chargé par l'input fichier (« " + fichier + " »), " + noms.length + " entrées de menu");
+    verifier(!nouveaux(avant).length, "classeur réel : chargement sans erreur ni requête (" + nouveaux(avant).join(" ; ") + ")");
+    await parcourirMenu(noms, 1280, "clair", "Classeur · ");
   }
   // Bilan de toute la session.
   verifier(!s.ev.exceptions.length, "exceptions : " + s.ev.exceptions.join(" | "));
