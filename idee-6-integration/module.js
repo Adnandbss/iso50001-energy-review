@@ -227,7 +227,7 @@ function itgCharge() {
       { exemples: (c.valeurs || []).slice(0, ITG.exemples).map(v => v == null ? null : c.type === "date" ? isoJour(v) : c.type === "nombre" ? r(v) : v) })) };
 }
 const ITG_ENERGIES = [[/elec|enedis|\bedf\b|tgbt|\bprm\b|\bpdl\b|power/, "Électricité"], [/gaz|\bgas\b|grdf|\bpce\b/, "Gaz"], [/vapeur|steam/, "Vapeur"]];
-const ITG_FACTEUR = /dju|degre|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|quantit|piece|volume|occup|heure|ouvr|effectif|surface|humid|ensoleil|debit|nuitee|repas|weather|output/;
+const ITG_FACTEUR = /dju|degre|\bdj\d*\b|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|quantit|piece|volume|occup|heure|ouvr|effectif|surface|humid|ensoleil|debit|nuitee|repas|weather|output/;
 const ITG_SITE = /site|total|general|\bpdl\b|\bpce\b|\bprm\b|tgbt|\bmain\b/;
 /* Règles du module, sans IA. Chaque proposition porte un code de raison, traduit à l'affichage. */
 function itgRegles(ch) {

@@ -246,5 +246,37 @@ async function test() {
   verifier(etat.onglet === "ensemble", "chargements suivants : la vue d'ensemble");
   location.hash = "";
 
+  /* ---- 11. Défauts trouvés sur données réelles (labo/resultats/DEFAUTS.md) ---- */
+  { // un relevé aberrant d'un compteur général ne fait pas le titre de la page
+    const G = accGrilles("fr"), C = G.grilles.CONSO, col = 2, l = C.length - 5, avant = accGrilles("fr");
+    charger(avant.grilles, false, "avant.xlsx", null);
+    const pctAvant = accCalcul().bilan.pct, derAvant = accCalcul().der;
+    C[l][col] *= 400;
+    charger(G.grilles, false, "aberrant.xlsx", null);
+    const K = accCalcul(), sr = etat.modele.series[col - 2];
+    verifier(sr.groupe === "site" && K.bilan.aberrants.length === 1 && Math.abs(K.bilan.pct - pctAvant) < 0.01 && Math.abs(K.bilan.pct) < 0.5,
+      "relevé 400 fois trop haut sur « " + sr.nom + " » : écarté du total, l'écart reste " + fmtPct(K.bilan.pct, true) + " (" + fmtPct(pctAvant, true) + " sans lui)");
+    verifier(K.der.nb === derAvant.nb && K.der.liste.every(x => Math.abs(x.ep.pct) < 1), "le relevé aberrant n'est pas pris pour une surconsommation en cours par la détection (" + K.der.nb + " en cours, comme sans lui ; plus grand écart " + fmtPct(Math.max(...K.der.liste.map(x => x.ep.pct)), true) + ")");
+    etat.onglet = "ensemble"; rendre();
+    const t = texteDe(app.querySelector(".acc-ecart"));
+    verifier(/1 relevé aberrant écarté : .* S\d\d \d{4}/.test(t) && /hors du total/.test(t), "la carte de l'écart nomme le relevé écarté : " + t);
+    verifier(K.bilan.lignes.length > 1 && K.bilan.lignes.every(e => t.includes(tr(e.energie) + " " + fmtPct(e.ecart / e.ref, true))), "plusieurs énergies : l'écart de chacune est donné à part");
+  }
+  { // la phrase des dérives : le nombre et le montant portent sur le même ensemble, jamais un montant nul
+    const base = { nb: 1, nbComptes: 0, cout3: null, wh3: 0, sansPrix: [], isolees: [] };
+    const isolee = { ep: { serie: "Chaudière électrique" }, euroMois: 4077, whMois: 27.4e6 };
+    const p1 = accPhraseDerives(Object.assign({}, base, { isolees: [isolee] }));
+    verifier(p1 === "aucune surconsommation en cours sur les compteurs généraux, mais une dans l'usage suivi « Chaudière électrique » dont le compteur général ne dérive pas (" + fmtEuros(4077) + " par mois)", "dérive d'un seul usage suivi, compteur général stable : " + p1);
+    const p2 = accPhraseDerives(Object.assign({}, base, { nbComptes: 1, wh3: 82.2e6, sansPrix: ["Chaleur"] }));
+    verifier(p2 === "une surconsommation en cours représente " + fmtEnergie(27.4e6) + " par mois si rien ne change (prix non renseigné : Chaleur)", "sans prix : un montant en énergie, avec un verbe qui convient : " + p2);
+    const p3 = accPhraseDerives(Object.assign({}, base, { nb: 2, nbComptes: 2 }));
+    verifier(p3 === "2 surconsommations en cours", "montant nul : aucun montant écrit (" + p3 + ")");
+    const p4 = accPhraseDerives(Object.assign({}, base, { nb: 3, nbComptes: 2, cout3: 9000, wh3: 1e6, isolees: [Object.assign({}, isolee, { euroMois: null })] }));
+    verifier(p4 === "2 surconsommations en cours coûtent " + fmtEuros(3000) + " par mois si rien ne change, et une dans l'usage suivi « Chaudière électrique » dont le compteur général ne dérive pas (" + fmtEnergie(27.4e6) + " par mois)", "deux comptées, une à part sans prix : " + p4);
+    accCharger();
+    const d = accCalcul().der, ouvertsSite = new Set(d.liste.filter(x => x.ep.groupe === "site").map(x => x.ep.energie));
+    verifier(d.isolees.every(x => x.ep.groupe === "ues" && !ouvertsSite.has(x.ep.energie)) && d.nbComptes + d.isolees.length <= d.nb, "site fictif : un usage suivi n'est mis à part que si le compteur général de son énergie ne dérive pas");
+  }
+
   verifier(__reseau.length === 0, "aucun appel réseau");
 }

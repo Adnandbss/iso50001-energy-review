@@ -15,7 +15,8 @@ const PREV = {
   minOrigines: 6,   // prévisions passées qu'il faut pour un test rétrospectif
   minEcheance: { day: 7, week: 4, month: 1 },   // échéance la plus courte qui mérite un test
   ecartNet: 0.1,   // en dessous de 10 % d'écart d'erreur, les deux méthodes sont dites équivalentes
-  cible: [0.25, 4]   // un objectif n'est comparé que s'il vaut entre 0,25 et 4 fois la consommation habituelle
+  cible: [0.25, 4],   // un objectif n'est comparé que s'il vaut entre 0,25 et 4 fois la consommation habituelle
+  recal: { min: 20, origines: 5 }   // fourchette recalibrée : au moins 20 prévisions passées comparées, venant d'au moins 5 dates de départ
 };
 const prevEtat = { serie: null, horizon: 3, derive: false, cumul: "annee" };
 let prevMemo = null;   // { modele, lecture, retros } : refait à chaque nouveau classeur
@@ -113,10 +114,32 @@ function prevLigne(lignes, t, tolJours) {   // parmi ces lignes, la plus proche 
   for (const j of lignes) { const x = Math.abs(d[j] - t); if (x <= e) { e = x; mieux = j; } }
   return mieux;
 }
-function prevObs(sr) {   // lignes où la série a une consommation, dans l'ordre du temps
-  const d = etat.modele.dates, out = [];
-  sr.conso.forEach((v, j) => { if (v != null) out.push(j); });
+function prevObs(sr) {   // lignes où la série a une consommation, dans l'ordre du temps, relevés aberrants exclus
+  const d = etat.modele.dates, ab = periodesAberrantes(sr), out = [];
+  sr.conso.forEach((v, j) => { if (v != null && !ab.has(j)) out.push(j); });
   return out.sort((a, b) => d[a] - d[b]);
+}
+/* ---- Relevés aberrants ----
+   Un relevé dont l'écart à la référence dépasse 10 fois à la fois la référence et la consommation habituelle de la série (médiane) n'est pas
+   une dérive : c'est une erreur de relevé (unité, compteur remis à zéro, double saisie). Il reste dans les données et sur la page Dérives,
+   mais il n'entre ni dans les totaux de la Vue d'ensemble, ni dans la prévision (erreur du modèle, test, atterrissage) ; les pages le disent.
+   La règle ne regarde pas l'écart au modèle seul : une vraie dérive, même forte, reste comptée. */
+const ABERRANT = 10;
+const prevAberrMemo = new WeakMap();
+function periodesAberrantes(sr) {
+  const memo = prevAberrMemo.get(sr);
+  if (memo && memo.conso === sr.conso && memo.ref === sr.ref) return memo.lignes;
+  const v = sr.conso.filter(x => x != null && x > 0).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 0, lignes = new Set();
+  if (med > 0) sr.conso.forEach((c, j) => { const r = sr.ref[j]; if (c != null && r != null && Math.abs(c - r) > ABERRANT * Math.max(Math.abs(r), med)) lignes.add(j); });
+  prevAberrMemo.set(sr, { conso: sr.conso, ref: sr.ref, lignes });
+  return lignes;
+}
+/* « 1 relevé aberrant écarté : S50 2021 (5,57 GWh pour une référence de 14,2 MWh) » ; null s'il n'y en a pas. */
+function aberrantsTexte(sr, lignes, avecNom) {
+  const m = etat.modele, l = [...lignes].sort((a, b) => m.dates[a] - m.dates[b]), n = l.length, s = n > 1 ? "s" : "";
+  if (!n) return null;
+  const quoi = l.slice(0, 3).map(j => (avecNom ? sr.nom + " " : "") + prevLibelle(sr.pas, m.dates[j]) + " (" + fmtEnergie(sr.conso[j]) + Lg(" pour une référence de ", " against a baseline of ") + fmtEnergie(sr.ref[j]) + ")").join(", ") + (n > 3 ? "…" : "");
+  return Lg(n + " relevé" + s + " aberrant" + s + " écarté" + s + " : " + quoi, n + " outlier reading" + s + " left out: " + quoi);
 }
 /* Un total prévu n'est pas affiché plus finement qu'il n'est connu : deux chiffres significatifs, davantage seulement si sa fourchette est plus étroite que cela. */
 function prevRond(v, demi) {
@@ -133,31 +156,33 @@ const prevDeA = (a, b) => fmtEnergie(a) + Lg(" à ", " to ") + fmtEnergie(b);
 const prevEntre = (f, a, b) => Lg("entre " + f(a) + " et " + f(b), "between " + f(a) + " and " + f(b));
 
 /* ---- Dérive en cours vue depuis la ligne o : la règle de la page Détection, sur les seules données connues à cette date ---- */
-function prevDerive(sr, o) {
+function prevDerive(sr, o, refs) {
   const d = etat.modele.dates, coupe = t => t.map((v, j) => d[j] <= d[o] ? v : null);
-  const A = analyserSerie(Object.assign({}, sr, { conso: coupe(sr.conso), ref: coupe(sr.ref) }));
+  const A = analyserSerie(Object.assign({}, sr, { conso: coupe(sr.conso), ref: coupe(refs || sr.ref) }));
   if (!A.ok) return { connue: false, motif: A.motif, pct: null };
   const ep = A.episodes.find(e => e.iFin === A.dernier);
   return ep ? { connue: true, pct: ep.pct, n: ep.n, depuis: ep.libDebut, sens: ep.sens } : { connue: true, pct: null };
 }
 
-/* ---- Prévision des n périodes qui suivent la ligne o, avec les seules lignes datées de o ou d'avant ---- */
-function prevPrevoir(sr, o, n, avecDerive) {
-  const m = etat.modele, L = prevLecture(), e = L.eq[m.series.indexOf(sr)], pas = sr.pas, tO = m.dates[o];
-  const out = { o, pas, periodes: [], sigma: null, sigmaClasseur: null, sigmaMesure: null, derive: null, facteur: 1, complet: true };
+/* ---- Prévision des n périodes qui suivent la ligne o, avec les seules lignes datées de o ou d'avant ----
+   mod (facultatif) : modèle recalé à cette date par prevRecaler ({ e, ref, err }), à la place des équations et de l'erreur du classeur. */
+function prevPrevoir(sr, o, n, avecDerive, mod) {
+  const m = etat.modele, L = prevLecture(), e = mod ? mod.e : L.eq[m.series.indexOf(sr)], refs = mod ? mod.ref : sr.ref, pas = sr.pas, tO = m.dates[o], ab = periodesAberrantes(sr);
+  const out = { o, pas, periodes: [], sigma: null, sigmaClasseur: null, sigmaMesure: null, derive: null, facteur: 1, complet: true, recale: !!mod };
   // lignes dont les facteurs servent de scénario : celles de l'historique connu à l'origine
   const memePas = L.pasGrille === pas, analogues = [];
   for (let j = 0; j < m.dates.length; j++) if (m.dates[j] <= tO && m.dates[j] <= m.fin && (memePas || sr.conso[j] != null)) analogues.push(j);
   // erreur du modèle : la plus grande entre celle du classeur et celle mesurée jusqu'à l'origine (écart relatif non dépassé 8 fois sur 10, ramené à un écart-type)
   const connues = [];
-  for (let j = 0; j < m.dates.length; j++) if (m.dates[j] <= tO && sr.conso[j] != null && sr.ref[j] > 0) connues.push(j);
-  const tri = connues.map(j => sr.ref[j]).sort((a, b) => a - b), plancher = tri.length ? DERIVE.plancher * tri[Math.floor(tri.length / 2)] : 0;
-  const rel = connues.filter(j => sr.ref[j] >= plancher).map(j => [Math.abs(sr.conso[j] - sr.ref[j]) / sr.ref[j], 1]);
+  for (let j = 0; j < m.dates.length; j++) if (m.dates[j] <= tO && sr.conso[j] != null && refs[j] > 0 && !ab.has(j)) connues.push(j);
+  const tri = connues.map(j => refs[j]).sort((a, b) => a - b), plancher = tri.length ? DERIVE.plancher * tri[Math.floor(tri.length / 2)] : 0;
+  const rel = connues.filter(j => refs[j] >= plancher).map(j => [Math.abs(sr.conso[j] - refs[j]) / refs[j], 1]);
   out.nCompares = rel.length;
-  if (sr.err[RANG[pas]] > 0) out.sigmaClasseur = sr.err[RANG[pas]];
+  const errC = mod ? mod.err : sr.err[RANG[pas]];
+  if (errC > 0) out.sigmaClasseur = errC;
   if (rel.length >= PREV.minPoints) out.sigmaMesure = prevQuantile(rel, PREV.niveau) / PREV.z;
   if (out.sigmaClasseur != null || out.sigmaMesure != null) out.sigma = Math.max(out.sigmaClasseur || 0, out.sigmaMesure || 0);
-  if (avecDerive) { out.derive = prevDerive(sr, o); if (out.derive.pct != null) out.facteur = Math.max(0, 1 + out.derive.pct); }
+  if (avecDerive) { out.derive = prevDerive(sr, o, mod ? refs : null); if (out.derive.pct != null) out.facteur = Math.max(0, 1 + out.derive.pct); }
   for (let k = 1; k <= n; k++) {
     const t = prevDate(pas, tO, k), paires = [], x = e.c1.map(() => 0);
     let poids = 0, moyenne = 0;
@@ -191,6 +216,88 @@ function prevNaive(sr, o, t, obs) {
   return j >= 0 && m.dates[j] <= m.dates[o] ? { v: sr.conso[j], an1: true } : { v: sr.conso[o], an1: false };
 }
 
+/* ---- Modèle recalé à une date ----
+   Un classeur produit par l'intégration a des modèles calés sur tout le fichier : tester la prévision avec eux, c'est laisser les coefficients
+   voir les périodes à prévoir. Pour ces séries, le test refait le calage de l'intégration (même fonction, mêmes règles de choix des facteurs)
+   sur les seules périodes connues à chaque date de départ. Pour un autre classeur, la période de calage des équations n'est pas connue :
+   elles sont gardées telles quelles, et la note du test le dit. */
+function prevIntegre(sr) {
+  prevLecture();
+  if (!prevMemo.integre) {
+    let noms = new Set();
+    try { const g = grillesChargees && grillesChargees.INTEGRATION, r = g && typeof itgModele === "function" ? JSON.parse(g[1][1]) : null; if (r && r.modeles) noms = new Set(r.modeles.map(x => x.nom)); } catch (e) {}
+    prevMemo.integre = noms;
+  }
+  return prevMemo.integre.has(sr.nom);
+}
+function prevRecaler(sr, o) {
+  const m = etat.modele, L = prevLecture(), cle = m.series.indexOf(sr) + "|" + o;
+  if (!prevMemo.recalages) prevMemo.recalages = new Map();
+  if (prevMemo.recalages.has(cle)) return prevMemo.recalages.get(cle);
+  const tO = m.dates[o], ab = periodesAberrantes(sr), lignes = m.dates.map((t, j) => j).filter(j => m.dates[j] <= tO).sort((a, b) => m.dates[a] - m.dates[b]);
+  const J = { dates: lignes.map(j => m.dates[j]), consos: [], facteurs: m.facteurs.map(f => ({ nom: f.nom, v: lignes.map(j => f.valeurs[j]) })) };
+  let M = null, r = null;
+  try { M = itgModele({ nom: sr.nom, energie: sr.energie, niveau: sr.groupe === "site" ? "Site" : "UES", y: lignes.map(j => sr.conso[j] == null || ab.has(j) ? null : sr.conso[j] / 1000) }, J); } catch (e) { M = null; }
+  if (M && M.n >= PREV.minPoints) {
+    const e = { b1: M.c, c1: m.facteurs.map(f => { const c = M.coefs.find(x => x.nom === f.nom); return c ? c.b : 0; }), b2: 0, c2: m.facteurs.map(() => 0), saisonnier: false, saisons: [] };
+    r = { e, err: M.err[RANG[sr.pas]], ref: m.dates.map((t, j) => t <= tO && sr.conso[j] != null ? prevModele(e, L.X[j], t, false) : null) };
+  }
+  prevMemo.recalages.set(cle, r);
+  return r;
+}
+
+/* ---- Fourchette recalibrée sur les erreurs passées (prédiction conforme) ----
+   La forme de la fourchette du modèle est gardée (elle suit les saisons) ; ses deux demi-largeurs sont multipliées par λ, le quantile 80 % de
+   |réel − prévu| ÷ demi-largeur du côté du réel, sur les prévisions passées d'échéance voisine dont le réel est connu. Il faut au moins
+   PREV.recal.min comparaisons venant de PREV.recal.origines dates de départ ; sinon la fourchette du modèle reste. */
+const prevFenetre = k => Math.max(2, Math.round(k / 4));   // échéances voisines : k ± max(2, k/4)
+function prevQuantileTrie(v, q) {   // même règle que prevQuantile, à poids égaux, sur des valeurs déjà triées
+  const n = v.length, i = Math.max(0, Math.ceil(q * n - 0.5));
+  if (i === 0) return v[0];
+  if (i >= n) return v[n - 1];
+  const pa = (i - 0.5) / n, pb = (i + 0.5) / n;
+  return v[i - 1] + (v[i] - v[i - 1]) * (q - pa) / (pb - pa);
+}
+/* λ pour une échéance k, avec les comparaisons dont le réel est connu à chaque instant de `instants` (triés) : tableau aligné sur instants.
+   Arbre de Fenwick sur les rangs des écarts : chaque instant coûte un logarithme, pas un tri. */
+function prevLambdas(scores, k, instants) {
+  const f = prevFenetre(k), pool = scores.filter(x => Math.abs(x.k - k) <= f), N = pool.length, out = instants.map(() => null);
+  if (N < PREV.recal.min) return out;
+  const parT = pool.map((x, i) => i).sort((a, b) => pool[a].t - pool[b].t), parS = pool.map((x, i) => i).sort((a, b) => pool[a].s - pool[b].s);
+  const rang = new Int32Array(N), vals = parS.map(i => pool[i].s), bit = new Int32Array(N + 1), parOrigine = new Map();
+  parS.forEach((i, r) => { rang[i] = r; });
+  const ajouter = r => { for (let x = r + 1; x <= N; x += x & -x) bit[x]++; };
+  const kieme = c => { let pos = 0, pas = 1; while (pas * 2 <= N) pas *= 2; for (; pas; pas >>= 1) if (pos + pas <= N && bit[pos + pas] < c) { pos += pas; c -= bit[pos]; } return vals[pos]; };   // c-ième plus petit (1 = le plus petit)
+  let p = 0, n = 0;
+  instants.forEach((t, i) => {
+    while (p < N && pool[parT[p]].t <= t) { const x = pool[parT[p]]; ajouter(rang[parT[p]]); n++; parOrigine.set(x.o, 1); p++; }
+    if (n < PREV.recal.min || parOrigine.size < PREV.recal.origines) return;
+    const q = PREV.niveau, r = Math.max(0, Math.ceil(q * n - 0.5));
+    if (r === 0) { out[i] = { l: kieme(1), n }; return; }
+    if (r >= n) { out[i] = { l: kieme(n), n }; return; }
+    const a = kieme(r), b = kieme(r + 1), pa = (r - 0.5) / n, pb = (r + 0.5) / n;
+    out[i] = { l: a + (b - a) * (q - pa) / (pb - pa), n };
+  });
+  return out;
+}
+/* Période recalibrée : bornes du modèle gardées à part, bornes affichées élargies (ou resserrées) par λ. */
+function prevBorner(p, l) {
+  if (p.central == null || l == null) return Object.assign({}, p, { basModele: p.bas, hautModele: p.haut, lambda: null });
+  return Object.assign({}, p, { basModele: p.bas, hautModele: p.haut, lambda: l, bas: Math.max(0, p.central - l * (p.central - p.bas)), haut: p.central + l * (p.haut - p.central) });
+}
+/* La prévision du jour, recalibrée avec toutes les comparaisons du test R ; au-delà de la plus longue échéance testée, λ de celle-ci. */
+function prevRecalibrer(P, R) {
+  if (!R || !R.scores || !R.scores.length) return Object.assign({}, P, { lambdas: null });
+  const kMax = Math.max(...R.scores.map(x => x.k)), memo = new Map(), lambdas = [];
+  const periodes = P.periodes.map((p, i) => {
+    const k = Math.min(i + 1, kMax);
+    if (!memo.has(k)) { const x = prevLambdas(R.scores, k, [Infinity])[0]; memo.set(k, x ? x.l : null); }
+    lambdas.push(memo.get(k));
+    return prevBorner(p, memo.get(k));
+  });
+  return Object.assign({}, P, { periodes, lambdas: lambdas.some(l => l != null) ? lambdas : null });
+}
+
 /* ---- Test rétrospectif à origine glissante ----
    Pour chaque origine possible, on prévoit les périodes suivantes avec les seules données connues à cette date, puis on compare au réel.
    L'échéance testée est la plus longue, jusqu'à nVoulu, pour laquelle il reste au moins PREV.minOrigines origines. */
@@ -198,22 +305,43 @@ function prevRetro(sr, nVoulu, avecDerive) {
   prevLecture();
   const cle = etat.modele.series.indexOf(sr) + "|" + nVoulu + "|" + avecDerive;
   if (prevMemo.retros.has(cle)) return prevMemo.retros.get(cle);
-  const m = etat.modele, pas = sr.pas, tol = PREV.jours[pas] / 2, obs = prevObs(sr), R = { possible: false, n: 0, origines: 0, min: PREV.minEcheance[pas] };
+  const m = etat.modele, pas = sr.pas, tol = PREV.jours[pas] / 2, obs = prevObs(sr), recale = prevIntegre(sr);
+  const R = { possible: false, n: 0, origines: 0, min: PREV.minEcheance[pas], recale, aberrants: periodesAberrantes(sr).size };
   prevMemo.retros.set(cle, R);
   if (obs.length < 2) return R;
   const tFin = m.dates[obs[obs.length - 1]], cand = [];
   for (const o of obs.slice(0, -1)) {
     let reste = 0;
     while (reste < nVoulu && prevDate(pas, m.dates[o], reste + 1) <= tFin + tol * JOUR) reste++;
-    const P = prevPrevoir(sr, o, reste, avecDerive);
+    const mod = recale ? prevRecaler(sr, o) : null;
+    if (recale && !mod) continue;   // trop peu de périodes connues pour caler un modèle à cette date
+    const P = prevPrevoir(sr, o, reste, avecDerive, mod);
     let ok = 0;
     while (ok < P.periodes.length && P.periodes[ok].central != null) ok++;
     if (P.nCompares >= PREV.minPoints && ok) cand.push({ o, P, ok });
   }
+  // comparaisons qui servent à recalibrer la fourchette : toutes les prévisions candidates, à toutes leurs échéances
+  const scores = [];
+  for (const { o, P, ok } of cand) for (let k = 1; k <= ok; k++) {
+    const p = P.periodes[k - 1], j = prevLigne(obs, p.t, tol), a = j >= 0 ? sr.conso[j] : null, d = a == null ? 0 : a >= p.central ? p.haut - p.central : p.central - p.bas;
+    if (d > 0) scores.push({ o, k, t: m.dates[j], s: Math.abs(a - p.central) / d });
+  }
+  R.scores = scores;
   let H = 0, retenues = [];
   for (let n = Math.min(nVoulu, Math.max(0, ...cand.map(c => c.ok))); n >= R.min && !H; n--) { const l = cand.filter(c => c.ok >= n); if (l.length >= PREV.minOrigines) { H = n; retenues = l; } }
   R.origines = cand.filter(c => c.ok >= R.min).length;   // origines disponibles à l'échéance la plus courte
   if (!H) return R;
+  // à chaque origine, la fourchette est recalibrée avec les seules comparaisons dont le réel était connu à cette date
+  retenues.sort((a, b) => m.dates[a.o] - m.dates[b.o]);
+  const instants = retenues.map(c => m.dates[c.o]), lam = [];
+  for (let k = 1; k <= H; k++) lam.push(prevLambdas(scores, k, instants));
+  let nRecal = 0;
+  retenues = retenues.map((c, i) => Object.assign({}, c, { P: Object.assign({}, c.P, { periodes: c.P.periodes.map((p, k) => {
+    if (k >= H) return p;
+    const x = lam[k][i]; if (x) nRecal++;
+    return Object.assign(prevBorner(p, x ? x.l : null), { nCal: x ? x.n : 0 });
+  }) }) }));
+  R.partRecal = nRecal / (retenues.length * H);
   const nT = Math.min(3, H), vide = () => ({ n: 0, reel: 0, abs: 0, signe: 0, dans: 0, absN: 0, signeN: 0 });
   const tout = vide(), tranches = Array.from({ length: nT }, (x, i) => Object.assign(vide(), { de: Math.floor(i * H / nT) + 1, a: Math.floor((i + 1) * H / nT) }));
   const totaux = { n: 0, reel: 0, abs: 0, absN: 0, dans: 0 }, cibles = new Set(), paires = [];
@@ -228,7 +356,7 @@ function prevRetro(sr, nVoulu, avecDerive) {
       const dans = a >= p.bas && a <= p.haut;
       for (const g of [tout, tranches[Math.min(nT - 1, Math.floor(k * nT / H))]]) { g.n++; g.reel += a; g.abs += Math.abs(p.central - a); g.signe += p.central - a; g.dans += dans ? 1 : 0; g.absN += Math.abs(nv.v - a); g.signeN += nv.v - a; }
       if (nv.an1) nAn1++;
-      cibles.add(p.t); paires.push({ o, k: k + 1, t: p.t, reel: a, central: p.central, bas: p.bas, haut: p.haut, naive: nv.v });
+      cibles.add(p.t); paires.push({ o, k: k + 1, t: p.t, reel: a, central: p.central, bas: p.bas, haut: p.haut, naive: nv.v, basModele: p.basModele, hautModele: p.hautModele, lambda: p.lambda, nCal: p.nCal });
       A += a; C += p.central; B += p.bas; Hh += p.haut; N += nv.v;
     }
     if (entier) { totaux.n++; totaux.reel += A; totaux.abs += Math.abs(C - A); totaux.absN += Math.abs(N - A); totaux.dans += A >= B && A <= Hh ? 1 : 0; }
@@ -280,10 +408,11 @@ function prevAtterrissage(sr, mode, P, nHorizon) {
     lib = Lg("sur 12 mois jusqu'à " + P.periodes[n - 1].lib, "12 months to " + P.periodes[n - 1].lib);
   }
   const lignes = prevObs(sr).filter(j => m.dates[j] >= de && m.dates[j] <= tO), reel = somme(lignes.map(j => sr.conso[j]));
+  const aberrantes = [...periodesAberrantes(sr)].filter(j => m.dates[j] >= de && m.dates[j] <= tO);   // erreurs de relevé : ni réel, ni période manquante
   const pr = P.periodes.slice(0, n), c = somme(pr.map(p => p.central)), b = somme(pr.map(p => p.bas)), hh = somme(pr.map(p => p.haut));
   const premier = lignes.length ? m.dates[lignes[0]] : null, attendues = premier == null ? 0 : Math.round((tO - premier) / JOUR / PREV.jours[pas]) + 1;
   return { ok: true, mode, lib, n, nReel: lignes.length, reel, prevu: { central: c, bas: b, haut: hh }, central: reel + c, bas: reel + b, haut: reel + hh,   // bornes du total = somme des bornes : prudent
-    depuis: premier != null && premier > de + 1.5 * PREV.jours[pas] * JOUR ? premier : null, manquantes: Math.max(0, attendues - lignes.length) };
+    depuis: premier != null && premier > de + 1.5 * PREV.jours[pas] * JOUR ? premier : null, manquantes: Math.max(0, attendues - lignes.length - aberrantes.length), aberrantes };
 }
 /* Objectif : la ligne 5 du WIKI (« Weekly target ») n'a pas d'unité. Elle n'est comparée que si, lue en kWh par semaine (unité de CONSO),
    elle est du même ordre que la consommation de la série. Sinon la page le dit et ne compare rien. */
@@ -304,11 +433,11 @@ function prevCalcul(sr) {
   let nAn = 1;
   while (nAn <= nMax && prevAn(prevDate(sr.pas, m.dates[o], nAn + 1)) === prevAn(prevDate(sr.pas, m.dates[o], 1))) nAn++;
   const n = Math.max(K.horizon.n, nAn <= nMax ? nAn : 0);
-  K.P = prevPrevoir(sr, o, n, K.avec);
-  K.att = prevAtterrissage(sr, prevEtat.cumul, K.P, K.horizon.n);
-  if (K.aDerive) K.attAutre = prevAtterrissage(sr, prevEtat.cumul, prevPrevoir(sr, o, n, !K.avec), K.horizon.n);
-  K.cible = prevCible(sr, K.att);
   K.retro = prevRetro(sr, K.horizon.n, K.avec); K.retroAutre = prevRetro(sr, K.horizon.n, !K.avec);
+  K.P = prevRecalibrer(prevPrevoir(sr, o, n, K.avec), K.retro);   // fourchette recalée sur les erreurs du test, quand il en a assez
+  K.att = prevAtterrissage(sr, prevEtat.cumul, K.P, K.horizon.n);
+  if (K.aDerive) K.attAutre = prevAtterrissage(sr, prevEtat.cumul, prevRecalibrer(prevPrevoir(sr, o, n, !K.avec), K.retroAutre), K.horizon.n);
+  K.cible = prevCible(sr, K.att);
   return K;
 }
 
@@ -417,11 +546,12 @@ function prevPage() {
     tuile("Dont prévu", wh(att.prevu.central), Lg(np(att.n) + " à venir", np(att.n) + " ahead"))) : null;
 
   // ce que l'historique permet : dit avant les graphiques
-  const ans = (tO - m.dates[K.obs[0]]) / JOUR / 365.25, court = ans < 2, effet = K.attAutre && K.attAutre.ok && att.ok ? (K.avec ? 1 : -1) * (att.central - K.attAutre.central) : null;
+  const abH = periodesAberrantes(sr), ans = (tO - m.dates[K.obs[0]]) / JOUR / 365.25, court = ans < 2, effet = K.attAutre && K.attAutre.ok && att.ok ? (K.avec ? 1 : -1) * (att.central - K.attAutre.central) : null;
   const ligneHisto = h("p", { class: "note prev-ligne" + (court ? " attention" : "") }, h("b", null, court ? "Historique court" : "Historique"),
     Lg(" : " + nf(ans, 1) + " an" + (ans >= 2 ? "s" : "") + " de données (" + np(K.obs.length) + ")" + (court ? ", chaque période de l'année vue une ou deux fois ; la fourchette ne couvre pas une année très différente." : "."),
       ": " + nf(ans, 1) + " years of data (" + np(K.obs.length) + ")" + (court ? ", each time of year seen once or twice; the range does not cover a very different year." : ".")),
-    K.aDerive ? Lg(" Dérive en cours (" + fmtPct(K.derive.pct, true) + ") : ", " Ongoing drift (" + fmtPct(K.derive.pct, true) + "): ") + tr(K.avec ? "prolongée dans cette prévision." : "non prolongée dans cette prévision.") : null);
+    K.aDerive ? Lg(" Dérive en cours (" + fmtPct(K.derive.pct, true) + ") : ", " Ongoing drift (" + fmtPct(K.derive.pct, true) + "): ") + tr(K.avec ? "prolongée dans cette prévision." : "non prolongée dans cette prévision.") : null,
+    abH.size ? " " + aberrantsTexte(sr, abH) + Lg(" ; erreur de relevé probable, laissée hors du calcul et du graphique.", "; probable reading error, left out of the computation and the chart.") : null);
   const noteHisto = h("div", { class: "avis prev-avis" },
     h("p", null, h("b", null, court ? "Historique court. " : "Historique. "), Lg("Cette série compte " + np(K.obs.length) + " de données, du " + fmtDate(m.dates[K.obs[0]]) + " au " + fmtDate(tO) + ", soit " + nf(ans, 1) + " an" + (ans >= 2 ? "s" : "") + ".",
       "This series has " + np(K.obs.length) + " of data, from " + fmtDate(m.dates[K.obs[0]]) + " to " + fmtDate(tO) + ", i.e. " + nf(ans, 1) + " years."),
@@ -434,10 +564,17 @@ function prevPage() {
   // 1. le graphique : historique, prévision centrale et fourchette
   const memePas = L.pasGrille === pas, lignesH = memePas ? m.dates.map((t, j) => j).filter(j => m.dates[j] >= m.dates[K.obs[0]] && m.dates[j] <= tO).sort((a, b) => m.dates[a] - m.dates[b]) : K.obs;
   const nHist = lignesH.length, vides = prevus.map(() => null), histo = lignesH.map(() => null);
-  const G = { etiquettes: lignesH.map(j => prevLibelle(pas, m.dates[j])).concat(prevus.map(p => p.lib)), reel: lignesH.map(j => sr.conso[j]).concat(vides), ref: lignesH.map(j => sr.ref[j]).concat(vides),
+  const G = { etiquettes: lignesH.map(j => prevLibelle(pas, m.dates[j])).concat(prevus.map(p => p.lib)), reel: lignesH.map(j => abH.has(j) ? null : sr.conso[j]).concat(vides), ref: lignesH.map(j => sr.ref[j]).concat(vides),
     central: histo.concat(prevus.map(p => p.central)), bas: histo.concat(prevus.map(p => p.bas)), haut: histo.concat(prevus.map(p => p.haut)), coupure: nHist, avant: "Réel", apres: "Prévision", titre: Lg("Prévision de ", "Forecast of ") + sr.nom,
     complement: i => i < nHist ? [] : [{ valeur: prevDeA(prevus[i - nHist].basFacteurs, prevus[i - nHist].hautFacteurs), nom: "scénarios des facteurs seuls" }] };
   const u = unitePour([G.reel, G.haut]), nb = v => v == null ? "" : nf(v / u.div, 2), queue = Math.max(0, nHist - 4);   // tableau : les 4 dernières périodes réelles, puis toute la prévision
+  // fourchette recalibrée : le facteur appliqué aux demi-largeurs, dit tel quel
+  const lams = (P.lambdas || []).filter(l => l != null), lMin = lams.length ? Math.min(...lams) : null, lMax = lams.length ? Math.max(...lams) : null;
+  const lTxt = lams.length ? (nf(lMin, 2) === nf(lMax, 2) ? nf(lMin, 2) : Lg(nf(lMin, 2) + " à " + nf(lMax, 2), nf(lMin, 2) + " to " + nf(lMax, 2))) : null;
+  const recalFr = lTxt ? "Elle est ensuite recalibrée sur les erreurs du test sur le passé (prédiction conforme) : ses deux demi-largeurs sont multipliées par " + lTxt + ", pour que 80 % des réels passés y soient tombés. "
+    : "Le test sur le passé n'a pas assez de comparaisons (" + PREV.recal.min + " prévisions venant de " + PREV.recal.origines + " dates) pour recalibrer la fourchette : elle reste celle du modèle. ";
+  const recalEn = lTxt ? "It is then recalibrated on the errors of the test on past data (conformal prediction): both half-widths are multiplied by " + lTxt + ", so that 80% of past actuals fell within it. "
+    : "The test on past data has too few comparisons (" + PREV.recal.min + " forecasts from " + PREV.recal.origines + " dates) to recalibrate the range: it stays the model's. ";
   const sigmaTxt = P.sigmaMesure != null && P.sigmaMesure > (P.sigmaClasseur || 0)
     ? Lg("mesurée sur l'historique (± " + fmtPct(P.sigma) + (P.sigmaClasseur ? ", plus que les ± " + fmtPct(P.sigmaClasseur) + " du classeur" : ", le classeur n'en donne pas") + ")", "measured on the history (± " + fmtPct(P.sigma) + (P.sigmaClasseur ? ", more than the workbook's ± " + fmtPct(P.sigmaClasseur) : ", the workbook gives none") + ")")
     : Lg("donnée par le classeur (± " + fmtPct(P.sigma) + ")", "given by the workbook (± " + fmtPct(P.sigma) + ")");
@@ -448,10 +585,10 @@ function prevPage() {
     table: () => ({ entetes: ["Période", "Nature"].concat(prevColonnes(["Réel", "Référence", "Prévision basse", "Prévision centrale", "Prévision haute"], u)),
       lignes: G.etiquettes.map((lib, i) => [lib, i < nHist ? "réel" : "prévision", nb(G.reel[i]), nb(G.ref[i]), nb(G.bas[i]), nb(G.central[i]), nb(G.haut[i])]).slice(queue) }),
     note: repli("prev-methode", null, noteHisto, h("p", null, Lg("Méthode : pour chaque " + NOM_PAS[pas] + " à venir, le modèle de référence de la série est calculé avec les facteurs influents relevés à la même place du calendrier dans l'historique (" + PREV.voisins[pas] + " " + NOM_PAS[pas] + (PREV.voisins[pas] > 1 && pas !== "month" ? "s" : "") + " de part et d'autre, les plus proches pesant le plus). "
-        + "Prévision centrale = moyenne de ces calculs ; scénarios bas et haut = leurs quantiles 10 % et 90 %. La fourchette y ajoute l'erreur du modèle, " + sigmaTxt + ". Elle vise 80 % des cas : une période sur cinq peut en sortir. "
+        + "Prévision centrale = moyenne de ces calculs ; scénarios bas et haut = leurs quantiles 10 % et 90 %. La fourchette y ajoute l'erreur du modèle, " + sigmaTxt + ". Elle vise 80 % des cas : une période sur cinq peut en sortir. " + recalFr
         + (eqn.saisonnier ? "Modèle saisonnier : les dates de saison du classeur sont reportées d'une année sur l'autre." : ""),
       "Method: for each coming " + M(NOM_PAS[pas]) + ", the series' baseline model is computed with the relevant variables recorded at the same place in the calendar in the history (" + PREV.voisins[pas] + " " + M(NOM_PAS[pas]) + (PREV.voisins[pas] > 1 ? "s" : "") + " either side, the closest weighing most). "
-        + "Central forecast = mean of these computations; low and high scenarios = their 10% and 90% quantiles. The range adds the model error, " + sigmaTxt + ". It aims at 80% of cases: one period in five may fall outside. "
+        + "Central forecast = mean of these computations; low and high scenarios = their 10% and 90% quantiles. The range adds the model error, " + sigmaTxt + ". It aims at 80% of cases: one period in five may fall outside. " + recalEn
         + (eqn.saisonnier ? "Seasonal model: the workbook's season dates are carried over from one year to the next." : "")))) })];
 
   // 2. l'atterrissage, ligne par ligne
@@ -469,6 +606,8 @@ function prevPage() {
       "Range of the total = sum of each period's bounds: this is cautious, it assumes all errors go the same way. Forecast totals are rounded to two significant figures, or to the precision of their range when it is finer. Cost and emissions: estimates, with the price and emission-factor assumptions of the Detection page.")];
     if (att.depuis != null) notes.push(Lg(" La série ne commence que le " + fmtDate(att.depuis) + " : le total ne couvre pas toute la durée annoncée.", " The series only starts on " + fmtDate(att.depuis) + ": the total does not cover the whole stated span."));
     if (att.manquantes) notes.push(Lg(" " + np(att.manquantes) + " sans relevé dans le réel : elles ne sont pas comptées.", " " + np(att.manquantes) + " with no reading in the actuals: they are not counted."));
+    if (att.aberrantes.length) notes.push(" " + aberrantsTexte(sr, att.aberrantes) + (att.aberrantes.length > 1 ? Lg(" : erreurs de relevé probables (unité, compteur remis à zéro), non comptées dans le réel.", ": probable reading errors (unit, meter reset), not counted in the actuals.")
+      : Lg(" : erreur de relevé probable (unité, compteur remis à zéro), non comptée dans le réel.", ": probable reading error (unit, meter reset), not counted in the actuals.")));
     if (K.cible && !K.cible.plausible) notes.push(Lg(" Objectif : le classeur donne un « Weekly target » de " + nf(K.cible.valeur, 3) + " pour cette série, sans unité. Lu comme une consommation par semaine en kWh (l'unité de la feuille CONSO), il est sans commune mesure avec la consommation habituelle de la série (environ "
       + fmtEnergie(K.cible.hebdo) + " par semaine). La page ne sait pas ce qu'il mesure : elle ne le compare à rien.",
       " Target: the workbook gives a “Weekly target” of " + nf(K.cible.valeur, 3) + " for this series, with no unit. Read as a weekly consumption in kWh (the unit of the CONSO sheet), it is out of all proportion to the usual consumption of the series (about "
@@ -506,10 +645,18 @@ function prevPage() {
       contenu: h("div", null, phrases, tableau([""].concat(cols.map(c => c.t)), mesures.map(([lib, f]) => [lib].concat(cols.map(f))))),
       note: Lg("Erreur moyenne = somme des écarts absolus ÷ somme des réels. Biais = (somme des prévisions − somme des réels) ÷ somme des réels ; positif = prévu trop haut. Méthode naïve = même période un an plus tôt quand elle est connue (" + R.nAn1 + " fois), sinon dernière valeur connue (" + R.nDerniere + " fois). "
         + "Limites : les " + R.origines + " prévisions se chevauchent et ne couvrent en tout que " + np(R.nCibles) + " ; le reste de l'année n'a pas pu être testé" + (R.n < nH ? ", ni rien au-delà de " + np(R.n) + " d'avance, alors que l'horizon affiché en compte " + nH : "")
-        + ". Chaque prévision testée demande un an de facteurs déjà connus : c'est ce qui limite le test.",
+        + ". Chaque prévision testée demande un an de facteurs déjà connus : c'est ce qui limite le test. "
+        + (R.recale ? "Le modèle de référence est recalé à chaque date de départ sur les seules périodes connues à cette date, avec le calage de l'intégration (choix des facteurs compris). "
+          : "Les équations viennent du classeur et ne sont pas recalées : si elles ont été calées sur une période qui recouvre les dates testées, le test est un peu optimiste. ")
+        + "La fourchette de chaque prévision testée est recalibrée avec les seules prévisions plus anciennes dont le réel était connu (" + fmtPct(R.partRecal) + " des périodes testées ; les autres gardent la fourchette du modèle)."
+        + (R.aberrants ? " " + aberrantsTexte(sr, periodesAberrantes(sr)) + " : ni prévu, ni compté comme une erreur." : ""),
         "Average error = sum of absolute gaps ÷ sum of actuals. Bias = (sum of forecasts − sum of actuals) ÷ sum of actuals; positive = forecast too high. Naive method = same period a year earlier when it is known (" + R.nAn1 + " times), otherwise last known value (" + R.nDerniere + " times). "
         + "Limits: the " + R.origines + " forecasts overlap and cover only " + np(R.nCibles) + " in all; the rest of the year could not be tested" + (R.n < nH ? ", nor anything beyond " + np(R.n) + " ahead, although the displayed horizon has " + nH : "")
-        + ". Each tested forecast needs a year of variables already known: this is what limits the test.") }));
+        + ". Each tested forecast needs a year of variables already known: this is what limits the test. "
+        + (R.recale ? "The baseline model is refitted at each start date on the periods known at that date only, with the integration's fitting (variable choice included). "
+          : "The equations come from the workbook and are not refitted: if they were fitted on a period that overlaps the tested dates, the test is somewhat optimistic. ")
+        + "The range of each tested forecast is recalibrated with older forecasts whose actuals were known only (" + fmtPct(R.partRecal) + " of tested periods; the others keep the model's range)."
+        + (R.aberrants ? " " + aberrantsTexte(sr, periodesAberrantes(sr)) + ": neither forecast nor counted as an error." : "")) }));
     // un exemple : la prévision la plus récente dont on connaît tout le réel
     const X = R.exemple, tX = m.dates[X.o], avant = (memePas ? lignesH : K.obs).filter(j => m.dates[j] <= tX).slice(-Math.max(8, R.n)), pX = X.P.periodes.slice(0, R.n), nA = avant.length, nul = avant.map(() => null);
     const GX = { etiquettes: avant.map(j => prevLibelle(pas, m.dates[j])).concat(pX.map(p => p.lib)), reel: avant.map(j => sr.conso[j]).concat(X.reels), ref: null,
