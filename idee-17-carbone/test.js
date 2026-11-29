@@ -146,3 +146,30 @@ rendu("ensemble", "fr");
 /* ---- Compatibilité : les calculs d'origine ne bougent pas ---- */
 verifier(co2De("Gaz", 1e6) === 215 && Math.abs(co2De("Electricité", 1e6) - 46.1) < 1e-9 && valoDe("Gaz").fe === 0.215, "co2De et valoDe inchangés (0,215 et 0,0461)");
 verifier(__reseau.length === 0, "aucun appel réseau");
+
+/* ---- 9. Revue : faits d'émissions, carte sous la réponse, rédaction de démonstration contrôlée ---- */
+async function test() {
+  cbSaisie = cbDefaut(); cbEcrire();
+  const m = etat.modele;
+  for (const l of ["fr", "en"]) {
+    rendu("revue", l);
+    const D = revDossier(), G = D.faits.filter(f => f.type === "emissions"), B = cbBilan(m, etat.de, etat.a);
+    verifier(G.length >= 2 && G.every(f => /^G\d+$/.test(f.id) && D.parId.get(f.id) === f), "revue (" + l + ") : " + G.length + " faits d'émissions G1… indexés dans le dossier");
+    const tg = G.map(f => f.fait).join(" ");
+    verifier(tg.includes(fmtCO2(B.scope1)) && tg.includes(fmtCO2(B.scope2lb)) && tg.includes(fmtCO2(B.scope2mb)) && (l === "fr" ? /approche localisation/.test(tg) && /approche marché/.test(tg) : /location-based/.test(tg) && /market-based/.test(tg)), "revue (" + l + ") : Scope 1, Scope 2 localisation et marché dans les faits");
+    verifier(G.some(f => f.sujet === "Electricité" && f.fait.includes(nf(0.0394, 4))) && G.some(f => f.sujet === "Gaz" && f.fait.includes(nf(0.181, 4))), "revue (" + l + ") : une phrase par énergie avec ses facteurs et leurs années");
+    verifier(G.every(f => revControler(f.fait + " [" + f.id + "].", D).nombres.every(x => x.etat !== "absent")), "revue (" + l + ") : chaque nombre des faits d'émissions est retrouvé par le contrôle");
+    const carte_ = trouver(revNoeud, n => n.classList.contains("cb-bilan"))[0], rep = trouver(revNoeud, n => n.classList.contains("rev-reponse"))[0];
+    verifier(carte_ && rep && rep.parentNode.children[rep.parentNode.children.indexOf(rep) + 1] === carte_ && texteDe(carte_).includes(fmtCO2(B.scope2mb)), "revue (" + l + ") : carte carbone juste après la réponse de tête");
+    revPeindre();
+    verifier(trouver(revNoeud, n => n.classList.contains("cb-bilan")).length === 1, "revue (" + l + ") : la carte survit à revPeindre(), sans doublon");
+  }
+  rendu("revue", "fr");
+  agent.demo = true;
+  await revLancer();
+  const v = rev.revue, E = v ? revEtat(v) : null;
+  verifier(v && E.absents === 0 && E.total > 0, "revue : rédaction de démonstration de bout en bout, " + (E ? E.total : 0) + " nombres contrôlés, 0 absent");
+  verifier(v && /\[G1\]/.test(v.sections.find(s => s.id === "consommations").texte), "revue : le rédacteur de démonstration recopie les faits d'émissions");
+  verifier(trouver(revNoeud, n => n.classList.contains("cb-bilan")).length === 1, "revue : carte présente après la rédaction");
+  if (typeof suite === "function") await suite();
+}
