@@ -13,7 +13,9 @@
    (Scope 3, catégorie 3), total de la fiche. Aucun mix résiduel : aucune source lisible en page web (voir NOTES.md). */
 const CB_LU = "2026-11-28";
 const CB_API = "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines?qs=Identifiant_de_l%27%C3%A9l%C3%A9ment:";
-const CB_POSTES = { combustion: ["Combustion à la centrale", "power-plant combustion"], amont: ["Amont", "upstream"], pertes: ["Transport et distribution (pertes)", "transmission and distribution (losses)"], total: ["total de la fiche", "sheet total"] };
+/* Libellé du poste (champ Type_poste de la Base Carbone) : « Combustion à la centrale » pour l'électricité, « Combustion » pour un combustible brûlé sur site. */
+const CB_POSTES = { combustion: ["Combustion", "combustion"], combustionCentrale: ["Combustion à la centrale", "power-plant combustion"], amont: ["Amont", "upstream"], pertes: ["Transport et distribution", "transmission and distribution"], total: ["total de la fiche", "sheet total"] };
+const cbPoste = (energie, poste) => CB_POSTES[poste === "combustion" && energie === "electricite" ? "combustionCentrale" : poste];
 /* [énergie, année des données, identifiant ADEME, base (PCS, PCI ou null), combustion, amont, pertes, total, millésime affiché (fr, en)] */
 const CB_FICHES = [
   ["electricite", 2019, 28332, null, 0.0418, 0.0135, 0.0054, 0.0607, ["Année 2019", "Year 2019"]],
@@ -30,10 +32,10 @@ const CB_FACTEURS = CB_FICHES.flatMap(([energie, annee, id, base, combustion, am
   [["combustion", combustion], ["amont", amont], ["pertes", pertes], ["total", total]].filter(p => p[1] != null).map(([poste, valeur]) => ({
     pays: "FR", energie, annee, id, base, poste, valeur, unite: "kgCO2e/kWh", millesime: millesime[0], millesimeEn: millesime[1],
     scope: poste === "combustion" ? (energie === "electricite" ? 2 : 1) : poste === "total" ? null : 3,
-    source: "ADEME Base Carbone V23.6, identifiant " + id + ", poste « " + CB_POSTES[poste][0] + " »" + (base ? ", kWh " + base : ""),
+    source: "ADEME Base Carbone V23.6, identifiant " + id + ", poste « " + cbPoste(energie, poste)[0] + " »" + (base ? ", kWh " + base : ""),
     url: CB_API + id, lu: CB_LU, secondaire: false })));
 /* Source d'un facteur, dans la langue de la page. */
-const cbSourceTexte = d => Lg(d.source + ", " + d.millesime, "ADEME Base Carbone V23.6, identifier " + d.id + ", post “" + CB_POSTES[d.poste][1] + "”" + (d.base ? ", kWh " + (d.base === "PCS" ? "GCV" : "NCV") : "") + ", " + d.millesimeEn);
+const cbSourceTexte = d => Lg(d.source + ", " + d.millesime, "ADEME Base Carbone V23.6, identifier " + d.id + ", post “" + cbPoste(d.energie, d.poste)[1] + "”" + (d.base ? ", kWh " + (d.base === "PCS" ? "GCV" : "NCV") : "") + ", " + d.millesimeEn);
 /* Garantie d'origine renouvelable : le facteur de la production qu'elle certifie (0 pour l'éolien, le solaire, l'hydraulique). */
 const CB_GO_DEFAUT = { valeur: 0, unite: "kgCO2e/kWh", source: "GHG Protocol, Scope 2 Guidance (2015), chapitres 6 et 7 : approche marché, certificats d'origine renouvelable",
   url: "https://ghgprotocol.org/scope-2-guidance", lu: CB_LU };
@@ -61,7 +63,7 @@ function cbFacteur(cle, annee, o) {
   const l = CB_FACTEURS.filter(f => f.energie === cle && f.poste === poste && f.base === base && (cle !== "electricite" || f.pays === pays));
   if (!l.length) return null;
   const avant = l.filter(f => f.annee <= annee).sort((x, y) => y.annee - x.annee)[0], f = avant || l.slice().sort((x, y) => x.annee - y.annee)[0];
-  return { valeur: f.valeur, anneeSource: f.annee, repli: f.annee !== annee, source: f.source, url: f.url, id: f.id, base, poste, millesime: f.millesime, millesimeEn: f.millesimeEn };
+  return { energie: cle, valeur: f.valeur, anneeSource: f.annee, repli: f.annee !== annee, source: f.source, url: f.url, id: f.id, base, poste, millesime: f.millesime, millesimeEn: f.millesimeEn };
 }
 
 /* ---- 3. Hypothèses carbone de l'utilisateur ----
