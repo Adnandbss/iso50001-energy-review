@@ -24,3 +24,6 @@ node_modules/
 # données téléchargées du laboratoire : jamais publiées (seule la source est citée)
 labo/donnees-brutes/
 labo/resultats/*.csv
+
+# sorties du banc de bout en bout (captures des écrans en échec)
+outillage/e2e/sorties/
