@@ -28,3 +28,25 @@ jobs:
         run: python3 --version && node --version
       - name: Assemble and run every suite
         run: bash outillage/tout-tester.sh .
+
+  e2e:
+    name: browser e2e (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Versions
+        run: node --version && (google-chrome --version || true)
+      - name: Self-test, then walkthrough of every page
+        run: bash outillage/e2e/lancer.sh .
+      - name: Screenshots of failing screens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-sorties
+          path: outillage/e2e/sorties/
+          retention-days: 7
+          if-no-files-found: ignore
