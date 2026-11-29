@@ -122,7 +122,8 @@ try {
     await s.recharger();
     await s.attendre(`!!(${BOUTON_FICTIF})`);
     const avant = compte();
-    const champ = await s.cmd("Runtime.evaluate", { expression: `document.querySelector('input[type=file][accept=".xlsx,.xlsm"]') || selecteur` });
+    // Le champ du classeur est la constante globale « selecteur » du prototype : un input caché jamais inséré dans le document, que querySelector ne trouve donc pas.
+    const champ = await s.cmd("Runtime.evaluate", { expression: `(typeof selecteur !== "undefined" && selecteur) || document.querySelector('input[type=file][accept=".xlsx,.xlsm"]') || null` });
     if (!champ.result || !champ.result.objectId) throw new Error("input fichier du classeur introuvable sur l'accueil");
     await s.cmd("DOM.enable");
     await s.cmd("DOM.setFileInputFiles", { files: [CLASSEUR], objectId: champ.result.objectId });
