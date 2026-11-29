@@ -345,7 +345,23 @@ function mvTableau() {
     return [R.sr.nom, Lg(MV_PAS_NOM.fr[R.sr.pas] || R.sr.pas, MV_PAS_NOM.en[R.sr.pas] || R.sr.pas) + (R.seuils.agrege ? Lg(" → mois", " → months") : ""), R.libDe ? R.libDe + " – " + R.libA : "–", R.n ? String(R.n) : "–", R.p != null ? String(R.p) : "–",
       st ? fmtPct(st.cv) : "–", st ? fmtPct(st.nmbe, true) : "–", st ? nf(st.rho, 2) : "–", h("span", { title: R.ok ? null : mvTexteMotif(R) }, mvPastille(R), R.court && R.ok ? Lg(" période courte", " short period") : "")];
   });
-  return h("div", { class: "mv-table" }, h("h3", null, mvT("Critères ASHRAE G14 par modèle de référence", "ASHRAE G14 criteria per baseline model")),
+  return h("div", { class: "mv-table" }, h("h3", null, mvT("Critères ASHRAE G14 par modèle de référence : CV(RMSE) et NMBE", "ASHRAE G14 criteria per baseline model: CV(RMSE) and NMBE")),
     tableau([mvT("Série", "Series"), mvT("Pas", "Step"), mvT("Période de référence", "Baseline period"), "n", "p", "CV(RMSE)", "NMBE", "ρ", mvT("Verdict", "Verdict")], lignes),
     h("p", { class: "mv-note" }, mvNoteCritere()), h("p", { class: "mv-note" }, mvNoteIncertitude()));
 }
+
+/* ---- 5. Lexique (module 12, s'il est là) : trois termes de plus, aussi dans la liste du mode d'emploi, recopiée au chargement du module 12 ---- */
+const MV_LEXIQUE = [
+  ["mv-cv", "CV(RMSE)", "CV(RMSE)", "erreur type du modèle (écarts entre le réel et la référence) rapportée à la consommation moyenne. L'ASHRAE Guideline 14 demande au plus 15 % au pas mensuel pour un modèle calé.",
+    "standard error of the model (gaps between actual use and the baseline) relative to mean consumption. ASHRAE Guideline 14 asks for at most 15% at monthly resolution for a calibrated model.", "CV\\(RMSE\\)", "CV\\(RMSE\\)"],
+  ["mv-nmbe", "NMBE", "NMBE", "biais moyen normalisé : la somme des écarts entre le réel et la référence, rapportée à la consommation moyenne. Près de 0, le modèle ne surestime ni ne sous-estime ; l'ASHRAE Guideline 14 demande au plus ±5 % au pas mensuel.",
+    "normalised mean bias error: the sum of the gaps between actual use and the baseline, relative to mean consumption. Close to 0, the model neither over- nor underestimates; ASHRAE Guideline 14 asks for at most ±5% at monthly resolution.", "NMBE", "NMBE"],
+  ["mv-incertitude", "Incertitude des économies", "Savings uncertainty", "fourchette due à l'erreur du modèle de référence autour d'une économie ou d'un surcoût mesuré : « 85,5 k€ ± 12 k€ (90 %) » est un intervalle de confiance à 90 %, calculé selon l'ASHRAE Guideline 14.",
+    "range caused by the baseline model's error around a measured saving or extra cost: “€85.5k ± €12k (90%)” is a 90% confidence interval, computed per ASHRAE Guideline 14.", "[Ii]ncertitudes? des économies", "[Ss]avings uncertainty"]];
+(function mvLexique() {
+  if (typeof CNT_LEXIQUE === "undefined") return;
+  for (const x of MV_LEXIQUE) if (!CNT_LEXIQUE.some(y => y[0] === x[0])) CNT_LEXIQUE.push(x);
+  if (typeof cntMotifs !== "undefined") for (const k of Object.keys(cntMotifs)) delete cntMotifs[k];     // motifs reconstruits avec les nouveaux termes
+  const s = typeof GUIDE !== "undefined" ? GUIDE.find(g => g.id === "lexique") : null, dl = s && Array.isArray(s.b) ? s.b.find(b => b[0] === "dl") : null;
+  if (dl) for (const x of MV_LEXIQUE) if (!dl[1].some(l => l[0] === x[1])) dl[1].push([x[1], x[2], x[3], x[4]]);
+})();

@@ -210,7 +210,39 @@ verifierIncertitudes("classeur");
   MV.moisRef = vrai; mvMemo = { modele: null, series: new Map() };
 }
 
-/* ---- 8. Site fictif (bouton « Essayer avec un site fictif ») ---- */
+/* ---- 8. Lexique, mode d'emploi, rendu anglais sans texte français du module ---- */
+if (typeof CNT_LEXIQUE !== "undefined") {
+  verifier(["mv-cv", "mv-nmbe", "mv-incertitude"].every(k => CNT_LEXIQUE.filter(x => x[0] === k).length === 1) && cntDefinition("mv-nmbe").terme === "NMBE", "lexique : CV(RMSE), NMBE et « Incertitude des économies » ajoutés une fois");
+  etat.onglet = "guide"; rendre();
+  const tg = texteDe(app);
+  verifier(tg.includes("CV(RMSE)") && tg.includes("NMBE") && tg.includes("Incertitude des économies"), "mode d'emploi : les trois termes dans le lexique");
+  verifier("CV(RMSE) et NMBE".match(cntMotif("fr")).length === 2 && "Savings uncertainty".match(cntMotif("en")).length === 1, "motifs du lexique reconstruits avec les nouveaux termes");
+}
+{
+  // textes du module, en anglais : rien de français ne doit rester (noeuds du module et leurs infobulles ; les noms de séries sont des données)
+  const FR = /\b(conforme|calculable|mensuel|premiers mois|période|Méthode|incertitude|Critères|à revoir|pour information|Série|référence|écart|mois complets|oui|non)\b/i;
+  LANGUE = "en"; CACHE_TR.clear();
+  const restes = [];
+  const noms = new Set(m.series.map(sr => sr.nom));
+  const fouiller = racine => {
+    const nds = trouver(racine, n => /\bmv-/.test(n.className) || (n.classList.contains("tuile") && n.textContent.startsWith("ASHRAE G14")));
+    for (const n of nds) {
+      let t = texteDe(n) + " " + (n.getAttribute("title") || "");
+      for (const x of noms) t = t.split(x).join(" ");
+      t = t.replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/g, " ");
+      const r = FR.exec(t); if (r) restes.push(r[0] + " ← " + t.slice(Math.max(0, r.index - 30), r.index + 30));
+    }
+    return nds.length;
+  };
+  let vus = 0;
+  for (const o of ["site", "ues", "ensemble"]) { etat.onglet = o; rendre(); vus += fouiller(app); }
+  etat.onglet = "ensemble"; rendre();
+  for (const d of trouver(app, n => n.tagName === "DETAILS")) d.open = true;
+  verifier(vus > 10 && !restes.length, "anglais : aucun texte français dans les " + vus + " noeuds du module" + (restes.length ? " — " + restes.slice(0, 3).join(" | ") : ""));
+  LANGUE = "fr"; CACHE_TR.clear();
+}
+
+/* ---- 9. Site fictif (bouton « Essayer avec un site fictif ») ---- */
 if (typeof accCharger === "function") {
   const erreurs = [], ce = console.error;
   console.error = (...a) => { erreurs.push(a.map(String).join(" ")); };
