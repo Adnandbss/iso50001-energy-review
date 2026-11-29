@@ -213,7 +213,7 @@ function itgAnalyser(lignes, sep) {
     if (trous) T.avert.push(["trous", trous]);
     if (med < 0.9) T.bloquants.push(["infra", Math.round(med * 1440)]);
     const duree = (d[n - 1] - d[0]) / JOUR + med; // durée couverte, dernière période comprise : 365 jours du 1er janvier au 31 décembre
-    if (duree < 365.25 - med / 2) T.avert.push(["court", Math.max(1, Math.floor(duree / 30.4375))]);
+    if (duree < 365 - med / 2) T.avert.push(["court", Math.max(1, Math.floor(duree / 30.4375))]);
   }
   return T;
 }

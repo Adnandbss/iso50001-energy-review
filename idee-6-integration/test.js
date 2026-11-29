@@ -74,6 +74,9 @@ async function test() {
   verifier(court(365, "jour") == null && court(364, "jour") === 11, "historique : 365 jours (01/01 → 31/12) = un an ; 364 jours = 11 mois, signalé (" + court(364, "jour") + ")");
   verifier(court(52, "semaine") == null && court(51, "semaine") === 11, "historique : 52 lundis consécutifs = un an ; 51 = court");
   verifier(court(12, "mois") == null && court(11, "mois") === 11, "historique : 12 mois au 1er du mois = un an ; 11 = court");
+  const horaire = n => [["Date", "Conso (kWh)"]].concat(Array.from({ length: n }, (x, i) => { const t = Date.UTC(2018, 0, 1, 1) + i * 3600000; return [new Date(t).toISOString().slice(0, 16).replace("T", " "), String(10 + (i % 24))]; }));
+  const ah = n => Object.fromEntries(itgAnalyser(horaire(n), ";").avert).court;
+  verifier(ah(8760) == null && ah(8736) === 11, "historique : 8 760 relevés horaires = un an (pas d'avertissement contradictoire) ; 8 736 = court");
   // cas inutilisables : message clair, pas d'exception
   const TI = itgAnalyser(itgLireCsv(E.inutilisable).lignes, ";");
   verifier(codes(TI.bloquants) === "date" && /Aucune colonne de dates/.test(itgMessage(TI.bloquants[0])), "inutilisable : fichier sans date refusé avec un message clair");
