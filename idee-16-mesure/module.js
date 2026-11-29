@@ -86,3 +86,124 @@ function mvVerdict(st, seuils) {
   const cvOk = st.cv <= seuils.cv + 1e-12, nmbeOk = Math.abs(st.nmbe) <= seuils.nmbe + 1e-12;
   return { conforme: cvOk && nmbeOk, cvOk, nmbeOk };
 }
+
+/* ---- 2. Données d'une série ---- */
+/* Lecture des grilles brutes, comme calculer() du coeur (indices à partir de 1, vide = 0 pour un nombre). */
+const mvVal = (g, l, c) => { const r = g && g[l]; const x = r ? r[c] : null; return x == null || x === "" ? null : x; };
+const mvNum = v => typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" && isFinite(+v.replace(",", ".")) ? +v.replace(",", ".") : 0);
+function mvDate(v) {
+  if (typeof v === "number") return v >= 1 ? Date.UTC(1899, 11, 30) + (Math.floor(v) + (d1904Charge ? 1462 : 0)) * JOUR : null;
+  if (typeof v === "string") {
+    let r = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+    if (r) return Date.UTC(+r[1], +r[2] - 1, +r[3]);
+    r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(v.trim());
+    if (r) return Date.UTC(+r[3], +r[2] - 1, +r[1]);
+  }
+  return null;
+}
+/* Rapport de la page Intégration (feuille INTEGRATION), ou null pour un classeur ordinaire. */
+function mvRapport() {
+  try { const g = grillesChargees && grillesChargees.INTEGRATION; return g && g[1] ? JSON.parse(g[1][1]) : null; } catch (e) { return null; }
+}
+/* p, nombre de paramètres du modèle : coefficients non nuls de EQUATION, plus la constante ; modèle saisonnier : les deux équations et deux constantes ;
+   classeur produit par l'intégration : coefficients retenus + 1 (lus dans son rapport). */
+function mvParametres(sr) {
+  const m = etat.modele, i = m ? m.series.indexOf(sr) : -1;
+  if (i < 0) return null;
+  const R = mvRapport(), mo = R && Array.isArray(R.modeles) ? R.modeles.find(x => x && x.nom === sr.nom) : null;
+  if (mo) { const k = (mo.coefs || []).length; return { p: k + 1, coefs: k, constantes: 1, integre: true, saisonnier: false }; }
+  const G = grillesChargees || {}, E1 = G.EQUATION || [], E2 = G["EQUATION 2"] || [], W = G.WIKI || [], c = i + 2, nbF = m.facteurs.length;
+  const nonNuls = g => { let k = 0; for (let f = 1; f <= nbF; f++) if (mvNum(mvVal(g, f + 2, c)) !== 0) k++; return k; };
+  // l'équation d'été ne sert que si le WIKI dit « saisonnier » et donne au moins une saison (lignes 11 à 14), comme dans calculer()
+  const saisons = [[11, 12], [13, 14]].filter(([a, b]) => mvDate(mvVal(W, a, c)) != null && mvDate(mvVal(W, b, c)) != null).length;
+  const saisonnier = String(mvVal(W, 10, c) == null ? "" : mvVal(W, 10, c)).trim().toLowerCase() === "saisonnier" && saisons > 0;
+  const coefs = nonNuls(E1) + (saisonnier ? nonNuls(E2) : 0), constantes = saisonnier ? 2 : 1;
+  return { p: coefs + constantes, coefs, constantes, integre: false, saisonnier };
+}
+const MV_PAS_JOURS = { day: 1, week: 7 };
+const mvCleMois = t => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const mvDebutMois = k => Date.UTC(Math.floor(k / 12), k % 12, 1);
+/* Mois calendaires complets d'une série, en Wh. Une période (jour, semaine) appartient au mois de sa date, comme dans l'agrégation du coeur.
+   Un mois est gardé si chacune de ses périodes attendues (dates t₀ + k × pas, t₀ = premier relevé de la série) porte un réel et une référence,
+   et si aucun de ses relevés n'est aberrant (periodesAberrantes de la page Prévision, si elle est là). Pas mensuel : chaque mois renseigné. */
+function mvMensuel(sr) {
+  const m = etat.modele, d = m.dates, ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set();
+  const valide = j => sr.conso[j] != null && sr.ref[j] != null && !ab.has(j);
+  const mois = new Map();                                                 // clé du mois -> { y, yh, valides, aberrant }
+  let t0 = null;
+  d.forEach((t, j) => {
+    if (sr.conso[j] != null && (t0 == null || t < t0)) t0 = t;
+    const k = mvCleMois(t);
+    if (!mois.has(k)) mois.set(k, { y: 0, yh: 0, valides: 0, aberrant: false, jours: new Set() });
+    const M = mois.get(k);
+    if (ab.has(j)) M.aberrant = true;
+    if (valide(j)) { M.y += sr.conso[j]; M.yh += sr.ref[j]; M.valides++; M.jours.add(Math.round(t / JOUR)); }
+  });
+  const pas = MV_PAS_JOURS[sr.pas], out = { libs: [], debuts: [], cles: [], y: [], yh: [] };
+  if (t0 == null) return out;
+  const j0 = Math.round(t0 / JOUR);
+  for (const k of [...mois.keys()].sort((a, b) => a - b)) {
+    const M = mois.get(k);
+    if (M.aberrant || !M.valides) continue;
+    if (pas) {                                                            // chaque période attendue du mois doit être là
+      const a = Math.round(mvDebutMois(k) / JOUR), b = Math.round(mvDebutMois(k + 1) / JOUR);
+      let complet = true;
+      for (let x = j0 + Math.ceil((a - j0) / pas) * pas; x < b; x += pas) if (!M.jours.has(x)) { complet = false; break; }
+      if (!complet) continue;
+    }
+    out.cles.push(k); out.debuts.push(mvDebutMois(k)); out.libs.push(MOIS[k % 12] + " " + Math.floor(k / 12)); out.y.push(M.y); out.yh.push(M.yh);
+  }
+  return out;
+}
+/* Période de référence : les 12 mois calendaires qui suivent le premier mois complet (un cycle annuel, IPMVP et ISO 50006), dont on garde
+   les mois complets ; tout le fichier pour un classeur de l'intégration (ses modèles sont calés sur tout le fichier). court : moins de 12 mois. */
+function mvPeriodeRef(M, integre) {
+  if (!M.cles.length) return { idx: [], court: true };
+  const k0 = M.cles[0], idx = M.cles.map((k, i) => i).filter(i => integre || M.cles[i] < k0 + MV.moisRef);
+  return { idx, court: idx.length < MV.moisRef, de: M.cles[idx[0]], a: M.cles[idx[idx.length - 1]] };
+}
+/* Tout ce que le module sait d'une série, mémorisé par classeur chargé. */
+function mvSerie(sr) {
+  if (mvMemo.modele !== etat.modele) mvMemo = { modele: etat.modele, series: new Map() };
+  if (!mvMemo.series.has(sr)) mvMemo.series.set(sr, mvCalculSerie(sr));
+  return mvMemo.series.get(sr);
+}
+function mvCalculSerie(sr) {
+  const P = mvParametres(sr), seuils = mvSeuils(sr.pas);
+  const R = { sr, ok: false, motif: null, p: P ? P.p : null, integre: !!(P && P.integre), saisonnier: !!(P && P.saisonnier), court: true, seuils, ref: null, verdict: null, natif: null, tout: null, n: 0, libDe: null, libA: null };
+  if (!P) return Object.assign(R, { motif: { code: "absente" } });
+  if (!sr.ref.some(v => v != null)) return Object.assign(R, { motif: { code: "sans-ref" } });
+  const M = mvMensuel(sr), W = mvPeriodeRef(M, R.integre);
+  if (!W.idx.length) return Object.assign(R, { motif: { code: "sans-mois" } });
+  const pick = t => W.idx.map(i => t[i]);
+  Object.assign(R, { court: W.court, n: W.idx.length, libDe: M.libs[W.idx[0]], libA: M.libs[W.idx[W.idx.length - 1]], mensuel: M });
+  R.ref = mvStats(pick(M.y), pick(M.yh), P.p);
+  R.tout = mvStats(M.y, M.yh, P.p);                                      // tout l'historique, dérives comprises : information seulement
+  // pas natif sur la même période : information seulement (aucun seuil de G14 pour la semaine ou le jour)
+  if (MV_PAS_JOURS[sr.pas]) {
+    const de = mvDebutMois(W.de), a = mvDebutMois(W.a + 1), ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set(), y = [], yh = [];
+    etat.modele.dates.forEach((t, j) => { if (t >= de && t < a && sr.conso[j] != null && sr.ref[j] != null && !ab.has(j)) { y.push(sr.conso[j]); yh.push(sr.ref[j]); } });
+    R.natif = mvStats(y, yh, P.p);
+  }
+  if (!R.ref) return Object.assign(R, { motif: R.n - P.p < MV.ddlMin ? { code: "ddl", n: R.n, p: P.p } : { code: "moyenne" } });
+  return Object.assign(R, { ok: true, verdict: mvVerdict(R.ref, seuils) });
+}
+/* Pourquoi une série n'est pas jugée, en une phrase. */
+function mvTexteMotif(R) {
+  const x = R && R.motif;
+  if (!x) return "";
+  if (x.code === "ddl") return Lg("trop peu de mois complets : n = " + x.n + " pour p = " + x.p + " paramètres (il faut n − p ≥ " + MV.ddlMin + ")", "too few complete months: n = " + x.n + " for p = " + x.p + " parameters (n − p ≥ " + MV.ddlMin + " needed)");
+  if (x.code === "moyenne") return mvT("consommation moyenne nulle sur la période de référence", "zero average consumption over the baseline period");
+  if (x.code === "sans-ref") return mvT("pas de modèle de référence pour cette série", "no baseline model for this series");
+  if (x.code === "sans-mois") return mvT("aucun mois complet (réel et référence sur chaque période du mois)", "no complete month (actual and baseline for every period of the month)");
+  return mvT("série introuvable dans le classeur", "series not found in the workbook");
+}
+/* Séries jugées : celles de la page Dérives (les mêmes que la carte « modèles fiables »). */
+function mvSeriesSuivies() {
+  try { if (typeof derives === "function") return derives().analyses.map(A => A.serie); } catch (e) { console.error(e); }
+  return etat.modele.series.filter(sr => sr.nbPoints);
+}
+function mvBilan() {
+  const L = mvSeriesSuivies().map(mvSerie), conformes = L.filter(R => R.ok && R.verdict.conforme), non = L.filter(R => R.ok && !R.verdict.conforme), nc = L.filter(R => !R.ok);
+  return { total: L.length, conformes: conformes.length, nonConformes: non.length, nonCalculables: nc.length, series: L, aRevoir: non.concat(nc) };
+}
