@@ -77,3 +77,10 @@
 ## Vague 2
 
 Page allégée : la réponse calculée en tête, le graphique et les réglages courants ensuite, le reste (méthode, limites, tableaux, réglages rares) sous le composant commun `repli` ; textes d'IA renvoyés aux réglages d'IA. Détail, mesures avant et après et tests : `idee-14-allegement/NOTES.md`.
+
+## Après le laboratoire Drammen (novembre 2026)
+
+Deux défauts trouvés sur données réelles (`labo/resultats/DEFAUTS.md`) :
+
+- **« Le site consomme 440 % de plus que sa référence »** : `accBilan` laisse hors du total les relevés aberrants de la page Prévision (`periodesAberrantes`) et les rend dans `B.aberrants` ; la carte de l'écart les nomme (`accAberrants`) et donne l'écart de chaque énergie quand il y en a plusieurs.
+- **« Une surconsommation en cours coûte 0 Wh par mois »** : `accPhraseDerives` compte et chiffre le même ensemble (`nbComptes`, sans double compte) ; un montant en euros seulement si chaque dérive comptée a un prix (`cout3` est `null` sinon, ici comme sur la page Dérives), sinon « représente X MWh par mois (prix non renseigné : …) », et jamais de montant nul. Un usage suivi qui dérive alors que le compteur général de son énergie ne dérive pas (`isolees`) est dit à part, avec son propre montant.

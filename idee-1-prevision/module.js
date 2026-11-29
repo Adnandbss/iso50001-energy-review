@@ -570,7 +570,7 @@ function prevPage() {
   const u = unitePour([G.reel, G.haut]), nb = v => v == null ? "" : nf(v / u.div, 2), queue = Math.max(0, nHist - 4);   // tableau : les 4 dernières périodes réelles, puis toute la prévision
   // fourchette recalibrée : le facteur appliqué aux demi-largeurs, dit tel quel
   const lams = (P.lambdas || []).filter(l => l != null), lMin = lams.length ? Math.min(...lams) : null, lMax = lams.length ? Math.max(...lams) : null;
-  const lTxt = lams.length ? (nf(lMin, 2) === nf(lMax, 2) ? "× " + nf(lMin, 2) : Lg("× " + nf(lMin, 2) + " à " + nf(lMax, 2), "× " + nf(lMin, 2) + " to " + nf(lMax, 2))) : null;
+  const lTxt = lams.length ? (nf(lMin, 2) === nf(lMax, 2) ? nf(lMin, 2) : Lg(nf(lMin, 2) + " à " + nf(lMax, 2), nf(lMin, 2) + " to " + nf(lMax, 2))) : null;
   const recalFr = lTxt ? "Elle est ensuite recalibrée sur les erreurs du test sur le passé (prédiction conforme) : ses deux demi-largeurs sont multipliées par " + lTxt + ", pour que 80 % des réels passés y soient tombés. "
     : "Le test sur le passé n'a pas assez de comparaisons (" + PREV.recal.min + " prévisions venant de " + PREV.recal.origines + " dates) pour recalibrer la fourchette : elle reste celle du modèle. ";
   const recalEn = lTxt ? "It is then recalibrated on the errors of the test on past data (conformal prediction): both half-widths are multiplied by " + lTxt + ", so that 80% of past actuals fell within it. "
