@@ -88,7 +88,39 @@ async function test() {
   const quart = ["horodatage;Compteur (kWh);Temp (°C)"];
   for (let i = 0; i < 12 * 96; i++) { const t = Date.UTC(2024, 4, 1) + i * 900000, jr = Math.floor(i / 96); if (jr === 5 && i % 96 >= 40) continue; quart.push(new Date(t).toISOString().slice(0, 16).replace("T", " ") + ";" + (10 + jr + h()).toFixed(2) + ";" + (15 + jr).toFixed(1)); }
   const TQ = itgAnalyser(itgLireCsv(quart.join("\n")).lignes, ";");
-  verifier(codes(TQ.bloquants) === "infra" && TQ.bloquants[0][1] === 15 && /toutes les 15 minutes/.test(itgMessage(TQ.bloquants[0])), "relevés au quart d'heure : pas de 15 minutes reconnu, fichier refusé avec la marche à suivre");
+  // attendu, recalculé ici à partir du texte du fichier : somme des 96 relevés de chaque jour, jour 5 incomplet (40 relevés sur 96)
+  const pres = (a, b, e) => Math.abs(a - b) <= e;
+  const parJourAttendu = new Map();
+  for (const l of quart.slice(1)) { const [t, c] = l.split(";"), j = t.slice(0, 10); parJourAttendu.set(j, (parJourAttendu.get(j) || []).concat(+c)); }
+  const jq = [...parJourAttendu.keys()], cq = TQ.colonnes.find(c => c.nom === "Compteur"), tq = TQ.colonnes.find(c => c.nom === "Temp");
+  verifier(!TQ.bloquants.length && TQ.pas === "day" && TQ.dates.length === 12 && TQ.dates.map(isoJour).join() === jq.join() && codes(TQ.avert).includes("parjour") && codes(TQ.avert).includes("incomplets"),
+    "relevés au quart d'heure : regroupés en 12 jours, plus de refus ; avertissements « par jour » et « jour incomplet » (" + codes(TQ.bloquants) + " / " + codes(TQ.avert) + ")");
+  verifier(cq.regroupement === "somme" && jq.every((j, i) => i === 5 ? cq.valeurs[i] === null : pres(cq.valeurs[i], parJourAttendu.get(j).reduce((a, b) => a + b, 0), 1e-9)),
+    "consommation au quart d'heure : somme exacte des 96 relevés de chaque jour ; le jour à 40 relevés sur 96 reste vide");
+  verifier(tq.regroupement === "moyenne" && tq.unite === "°C" && tq.valeurs.every((v, i) => i === 5 ? v === null : pres(v, 15 + i, 1e-9)), "température (°C) au quart d'heure : moyenne du jour (15, 16, 17…) ; jour incomplet laissé vide");
+  verifier(/par pas de 15 min/.test(itgMessage(TQ.avert.find(a => a[0] === "parjour"))) && /1 jour\(s\)/.test(itgMessage(TQ.avert.find(a => a[0] === "incomplets"))), "messages : « un relevé par pas de 15 min », « 1 jour(s) à moins de 90 % »");
+  // horaire : puissance (kW), index cumulé, et un relevé vide qui est ramené au jour entier ; premier jour partiel retiré
+  const hor = ["Horodatage;Puissance (kW);Index compteur (kWh);Atelier (kWh)"];
+  for (let i = 6; i < 24 * 11; i++) { const t = new Date(Date.UTC(2025, 0, 1) + i * 3600000).toISOString().slice(0, 16).replace("T", " "); hor.push(t + ";" + (2 + (i % 24 < 12 ? 1 : 0) + Math.floor(i / 24) % 2) + ";" + (1000 + 5 * i + Math.max(0, i - 120)) + ";" + (i === 24 * 3 + 7 ? "" : 4 + Math.floor(i / 24) % 3)); }
+  const TH = itgAnalyser(itgLireCsv(hor.join("\n")).lignes, ";"), ph = TH.colonnes.find(c => c.nom === "Puissance"), ih = TH.colonnes.find(c => c.nom === "Index compteur"), atl = TH.colonnes.find(c => c.nom === "Atelier");
+  verifier(TH.dates.length === 10 && isoJour(TH.dates[0]) === "2025-01-02" && !TH.bloquants.length, "horaire : le 1er janvier commence à 6 h (18 relevés sur 24), il est retiré ; 10 jours gardés");
+  verifier(ph.regroupement === "puissance" && ph.unite === "kWh" && ph.valeurs.every((v, k) => v === 60 + 24 * ((k + 1) % 2)), "puissance (kW) horaire : 12 h à 3 kW + 12 h à 2 kW = 60 kWh par jour (84 un jour sur deux, +1 kW), unité devenue kWh");
+  verifier(ih.regroupement === "index" && JSON.stringify(ih.valeurs) === JSON.stringify([120, 120, 120, 120, 143, 144, 144, 144, 144, 144]), "index cumulé : écart d'un jour à l'autre (120 kWh, puis +1 kWh par heure à partir du 6 janvier 0 h : 143, 144) ; le 2 janvier se calcule sur la veille retirée (" + ih.valeurs.join(" ") + ")");
+  verifier(atl.regroupement === "somme" && atl.valeurs.length === 10 && atl.valeurs.every((v, k) => pres(v, 24 * (4 + (k + 1) % 3), 1e-9)), "un relevé vide sur 24 (le 4 janvier) : somme des 23 autres ramenée au jour entier (23 × 6 × 24/23 = 144) ; les autres jours 24 × 4, 5 ou 6");
+  const tableAvant = itg.table; itg.table = TH; const RH = itgRegles(itgCharge()); itg.table = tableAvant;
+  verifier(RH.find(x => x.nom === "Puissance").role === "consommation" && RH.find(x => x.nom === "Puissance").unite === "kWh" && RH.find(x => x.nom === "Index compteur").role === "consommation",
+    "règles : une puissance convertie et un index converti deviennent des consommations en kWh (« " + RH.map(x => x.nom + " : " + x.role).join(", ") + " »)");
+  // changement d'heure : un jour de 23 relevés horaires garde sa somme telle quelle (pas d'extrapolation)
+  const joursDst = ["2025-03-27", "2025-03-28", "2025-03-29", "2025-03-30", "2025-03-31", "2025-04-01", "2025-04-02", "2025-04-03", "2025-04-04"], dst = ["date;Conso (kWh)"];
+  joursDst.forEach((j, k) => { for (let hh = 0; hh < 24; hh++) if (!(k === 3 && hh === 2)) dst.push(j + " " + String(hh).padStart(2, "0") + ":00;1"); });
+  const TD = itgAnalyser(itgLireCsv(dst.join("\n")).lignes, ";"), cdst = TD.colonnes.find(c => c.nom === "Conso");
+  verifier(TD.dates.length === 9 && cdst.valeurs[3] === 23 && cdst.valeurs.filter((v, i) => i !== 3).every(v => v === 24), "changement d'heure : le 30 mars à 23 relevés compte 23 kWh, pas 24 (aucune extrapolation)");
+  // date et heure dans deux colonnes (comme éCO2mix, demi-heure, MW)
+  const eco = ["Date;Heures;Consommation (MW)"];
+  for (let j = 1; j <= 9; j++) for (let k = 0; k < 48; k++) eco.push("2024-06-0" + j + ";" + String(k >> 1).padStart(2, "0") + ":" + (k % 2 ? "30" : "00") + ";" + 50000);
+  const TE = itgAnalyser(itgLireCsv(eco.join("\n")).lignes, ";"), ce = TE.colonnes.find(c => c.nom === "Consommation");
+  verifier(!TE.long && TE.dates.length === 9 && codes(TE.avert).includes("heures") && !TE.colonnes.some(c => c.intitule === "Heures") && ce.unite === "MWh" && ce.valeurs.every(v => v === 1200000),
+    "date et heures séparées (éCO2mix) : heures ajoutées aux dates, pas lu comme un tableau long ; 50 000 MW toute la journée = 1 200 000 MWh par jour");
 
   /* ---- 3. Correspondance par les règles (mode démonstration) ---- */
   etat.modele = null; rendre();                                           // écran d'accueil, avant tout chargement
@@ -257,9 +289,10 @@ async function test() {
   verifier(!!ms && itg.fichier.feuilles.length === 2 && itg.feuille === 1 && !!m && m.series.length === 2 && m.facteurs.length === 2 && m.dates.length === 60, "classeur quelconque : refusé par le chemin d'origine, repris par le parcours ; la feuille de relevés est choisie seule");
   if (ms) verifier(ms[0].coefs.length === 1 && proche(ms[0].coefs[0].b, 80, 8) && ms[1].coefs.length === 1 && proche(ms[1].coefs[0].b, 700, 40), "classeur quelconque : coefficients retrouvés (80 kWh par tonne, 700 kWh par DJU)");
   pages("fr, classeur");
-  // relevés au quart d'heure : refusés à l'écran, avec la marche à suivre
+  // relevés au quart d'heure : regroupés par jour à l'écran, le parcours continue
   ms = await parcours("quart-heure.csv", utf8(quart.join("\n")));
-  verifier(ms === null && etat.modele === null && texteDe(itgNoeud).includes("Fournissez un total par jour") && !texteDe(itgNoeud).includes("3. Rôle"), "quart d'heure : refus affiché, le parcours s'arrête à l'étape 2");
+  verifier(itg.table && itg.table.pas === "day" && texteDe(itgNoeud).includes("Un relevé par pas de 15 min") && texteDe(itgNoeud).includes("somme par jour") && texteDe(itgNoeud).includes("moyenne par jour") && texteDe(itgNoeud).includes("3. Rôle") && !texteDe(itgNoeud).includes("Fournissez un total par jour"),
+    "quart d'heure : regroupement annoncé à l'écran (pas, somme et moyenne par colonne), le parcours continue à l'étape 3");
   // le classeur de référence, pris comme un fichier quelconque : une de ses feuilles suffit
   etat.modele = null; await itgOuvrir("classeur-renomme.xlsx", __buf);
   verifier(itg.fichier.feuilles.length >= 4 && itg.table && !itg.table.bloquants.length && itg.corr.length > 2, "classeur de référence lu comme un fichier quelconque : une feuille est proposée et profilée (« " + itg.fichier.feuilles[itg.feuille].nom + " », " + itg.table.dates.length + " dates, " + itg.table.colonnes.length + " colonnes)");
