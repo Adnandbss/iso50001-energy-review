@@ -20,3 +20,5 @@
 .mv-table h3 { margin: 0 0 6px; font-size: 1em; }
 .mv-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 640px) { .mv-pastille { white-space: normal; } }
+/* « ρ » reste en minuscule : en capitale (thead en majuscules du module Design), il se lirait « P », comme la colonne voisine. */
+.mv-table th .mv-sans-capitales { text-transform: none; letter-spacing: 0; font-family: inherit; }
