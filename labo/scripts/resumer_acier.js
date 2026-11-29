@@ -27,7 +27,7 @@ const Ab = un("A_brut"), Ac = un("A_complet"), Aj = un("A_jour"), Ap = un("A_pag
 out.push("### Le fichier d'origine, au quart d'heure", "", "- " + fr(Ab.lignes, 0) + " dates lues. Blocage : « " + Ab.messages.join(" ; ") + " »", "");
 out.push("### Le fichier journalier avec toutes les colonnes d'origine, proposé aux règles de l'intégration", "");
 t(["Colonne", "Rôle proposé", "Énergie", "Niveau", "Raison"], Ac.regles.map(r => ["`" + r.col + "`", r.role, r.energie || "", r.niveau || "", r.raison || ""]), ["l", "l", "l", "l", "l"]);
-out.push("Avertissement : « " + Ac.messages.join(" ; ") + " »", "", "Calage avec cette correspondance :", "");
+out.push(Ac.messages.length ? "Avertissement : « " + Ac.messages.join(" ; ") + " »" : "Aucun avertissement.", "", "Calage avec cette correspondance :", "");
 t(["Consommation", "Points", "Facteurs retenus", "R²", "Erreur type (jour)"], Ac.modeles.map(x => [x.nom, x.n, x.coefs.map(c => c.nom + " (r = " + fr(c.r, 3) + ")").join(", ") || "aucun", fr(x.r2, 4), pct(x.err)]));
 out.push("### Le fichier converti (`acier_jour.csv`)", "", "Proposition des règles :", "");
 t(["Colonne", "Rôle proposé", "Énergie", "Niveau", "Raison"], Aj.regles.map(r => ["`" + r.col + "`", r.role, r.energie || "", r.niveau || "", r.raison || ""]), ["l", "l", "l", "l", "l"]);
@@ -37,7 +37,8 @@ const mp = Aj.modeles[0];
 out.push("Correspondance d'une personne : Date → date ; Consommation → Électricité, kWh, Site ; " + Aj.facteurs.join(", ") + " → facteurs ; le reste ignoré. Pas « " + Aj.pas + " », " + Aj.dates + " dates, " + (Aj.bloquants.length ? "blocages : " + Aj.bloquants.join(", ") : "aucun blocage") + ".", "");
 t(["Modèle chargé", "Points", "Constante (kWh/jour)", "Coefficients (kWh/jour)", "R²", "Erreur type (jour)", "Valeurs écartées"],
   [[mp.nom, mp.n, fr(mp.c, 1), mp.coefs.map(c => c.nom + " " + (c.b < 0 ? "−" : "+") + fr(Math.abs(c.b), 1)).join(" ; "), fr(mp.r2, 3), pct(mp.err), mp.aberrants]]);
-out.push("Avertissement affiché : « " + Aj.messages.join(" ; ") + " »", "");
+out.push((Aj.messages.length ? "Avertissement affiché : « " + Aj.messages.join(" ; ") + " »" : "Aucun avertissement affiché.")
+  + (Aj.avantCorrection ? " Avant la correction de l'intégration du 28 novembre 2026, la page aurait affiché : « " + Aj.avantCorrection.message + " » (écart de " + fr(Aj.ecartJours, 0) + " jours entre la première et la dernière date, dernière période oubliée)." : ""), "");
 
 out.push("### La page Prévision", "", "- Relecture des équations fidèle : " + (Ap.fidele.ok ? "oui" : "non") + " (écart " + fr(Ap.fidele.pire, 0) + ").",
   "- Horizons proposés : " + Ap.horizons.map(x => x.mois + " mois (" + x.n + " jours)" + (x.motif ? " refusé : " + x.motif : "")).join(", ") + ".");
