@@ -43,6 +43,7 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 - **The "80 %" band only held 76.5 % of actuals.** It is now recalibrated by conformal prediction on the page's own past errors, using only forecasts whose actuals were known at each origin: **81.1 %**.
 - **Two overview bugs found on real data and fixed:** one mis-scaled heat reading turned a −1.6 % gap into "+440 %", and a drift on a sub-meter was reported as "costing 0 Wh per month".
 - What did not help: per-meter degree-day base, 3P/4P change-point models, raw error quantiles. A school-holiday calendar helped a little (−0.4 pt) but is country-specific and is not in the tool.
+- **Drift detection, measured the same way:** synthetic increases injected into the same real series, detected by the page's own code. A sustained **+20 %** is flagged in **3 weeks** (median; 67 % of cases within 4 weeks), +10 % in 5 weeks, while +3–5 % is barely distinguishable from noise. Untouched series raise about **1.5 false alarms per year**, so the criteria set in advance are not met and the Drifts page shows no reliability claim — see [section 10](labo/RAPPORT.md#10-fiabilité-de-la-détection-des-dérives).
 
 ## Try it
 
