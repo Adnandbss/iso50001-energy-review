@@ -5,7 +5,7 @@ du fichier est calculé ici ; rien n'est recopié à la main.
 Usage : python3 -I labo/scripts/auditer_acier.py
 Bibliothèque standard seulement.
 """
-import collections, datetime, math, pathlib, statistics, sys
+import collections, datetime, hashlib, math, pathlib, statistics, sys
 
 ICI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
@@ -53,6 +53,15 @@ def main():
     out = ["# Aciérie UCI : audit des facteurs candidats", "",
            "*Produit par `labo/scripts/auditer_acier.py` à partir des relevés bruts (UCI, jeu 851, CC BY 4.0). Ne pas modifier à la main.*", "",
            "Relevés : %d lignes au quart d'heure, %d jours. Convention d'horodatage : %s." % (len(L), len(J), pourquoi), ""]
+    # provenance : taille et empreinte des fichiers lus (archive téléchargée une fois, CSV extrait)
+    out += ["## 0. Fichiers et totaux", "", "| Fichier | Octets | SHA-256 |", "|---|---:|---|"]
+    for nom in ("steel+industry+energy+consumption.zip", FICHIER):
+        f = SOURCE / nom
+        if f.is_file():
+            out.append("| `%s` | %s | `%s` |" % (nom, fr(f.stat().st_size, 0), hashlib.sha256(f.read_bytes()).hexdigest()))
+    brut = sum(float(l["Usage_kWh"]) for l in L)
+    out += ["", "- Σ Usage_kWh : %s kWh au quart d'heure, %s kWh après regroupement par jour. Jours WeekStatus=Weekend : %d. Premier jour : %s ; dernier : %s."
+            % (fr(brut, 2), fr(sum(u.values()), 2), sum(1 for d in jours if J[d]["semaine"] == "Weekend"), iso(jours[0]), iso(jours[-1])), ""]
 
     # ---- (a) Le type de charge est-il un calendrier tarifaire connu d'avance ? ----
     out += ["## 1. Type de charge (Load_Type) : calendrier tarifaire ou reflet de la marche réelle ?", ""]
@@ -113,6 +122,7 @@ def main():
     out += ["- Jours de semaine fériés : **%d**, médiane **%s kWh** ; jours de semaine non fériés : **%d**, médiane **%s kWh** ; samedis et dimanches : **%d**, médiane **%s kWh**."
             % (len(fo), fr(statistics.median(u[d] for d in fo), 0), len(no), fr(statistics.median(u[d] for d in no), 0),
                len(jours) - len(ouvres), fr(statistics.median(u[d] for d in jours if d not in ouvres), 0)), ""]
+    out += ["Jours fériés 2018 (liste de `convertir_acier.py` ; sources lues : https://www.officeholidays.com/countries/south-korea/2018 et https://www.timeanddate.com/holidays/south-korea/2018) :", ""]
     out += ["| Férié | Jour | Consommation (kWh) | Heures de charge légère |", "|---|---|---:|---:|"]
     for k, nom in sorted(FERIES_2018.items()):
         d = datetime.date.fromisoformat(k)
