@@ -47,9 +47,9 @@ async function test() {
   const modeleReel = etat.modele;
   etat.modele = null; rendre();
   const tA = texteApp(), principaux = trouver(app, n => n.tagName === "BUTTON" && n.classList.contains("principal"));
-  verifier(tA.indexOf("Essayer avec un site fictif") >= 0 && tA.indexOf("Essayer avec un site fictif") < tA.indexOf("Choisir le classeur Excel"), "accueil : « Essayer avec un site fictif » au-dessus du choix de fichier");
+  verifier(tA.indexOf("Essayer avec un site fictif") >= 0 && tA.indexOf("Essayer avec un site fictif") < tA.indexOf("Choisir un fichier"), "accueil : « Essayer avec un site fictif » au-dessus du choix de fichier");
   verifier(principaux[0] && principaux[0].textContent === "Essayer avec un site fictif", "accueil : le premier bouton principal est l'essai");
-  verifier(trouver(app, n => n.tagName === "BUTTON" && n.textContent === "Choisir le classeur Excel")[0].className === "btn", "accueil : le choix du classeur devient un bouton secondaire");
+  verifier(trouver(app, n => n.tagName === "BUTTON" && n.textContent === "Choisir un fichier")[0].className === "btn", "accueil : le choix du classeur devient un bouton secondaire");
   verifier(principaux.length === 1, "accueil : un seul bouton principal (" + principaux.map(n => n.textContent).join(", ") + ")");
   verifier(trouver(app, n => n.tagName === "BUTTON" && n.textContent === "Choisir un fichier de données")[0].className === "btn", "accueil : le choix d'un fichier brut (Intégration) est un bouton secondaire");
   const bProjet = trouver(app, n => n.tagName === "BUTTON" && n.textContent === "Ouvrir un projet")[0];

@@ -285,6 +285,16 @@ async function test() {
   txt = texteDe(document.getElementById("app"));
   verifier(txt.includes("This file cannot be integrated as it is") && txt.includes("No date column recognised") && txt.includes("Integrate a raw file"), "inutilisable : message clair en anglais aussi");
   LANGUE = "fr"; CACHE_TR.clear(); console.error = journalErreurs;
+  // accueil : le bouton « Choisir un fichier » et « Changer de fichier » acceptent CSV, TSV et TXT, et les envoient à l'intégration
+  verifier(["csv", "tsv", "txt", "xlsx", "xlsm"].every(x => selecteur.accept.split(",").includes("." + x)), "sélecteur de l'accueil : CSV, TSV, TXT et Excel acceptés (" + selecteur.accept + ")");
+  etat.modele = null; rendre();
+  verifier(!!trouver(document.getElementById("app"), n => n.tagName === "BUTTON" && n.textContent === "Choisir un fichier")[0] && texteDe(document.getElementById("app")).includes("Excel, CSV ou TXT"), "accueil : la phrase et le bouton annoncent Excel, CSV et TXT");
+  await ouvrir(fichier("releves.txt", latin1(E.large)));
+  verifier(etat.modele === null && itg.fichier && itg.fichier.nom === "releves.txt" && itg.table && itg.table.dates.length > 50 && texteDe(document.getElementById("app")).includes("3. Rôle"), "accueil : un .txt choisi par le bouton est lu par l'intégration (" + (itg.table ? itg.table.dates.length : 0) + " dates)");
+  let projetOuvert = null; const cntOrigine = typeof cntOuvrirProjet === "function" ? cntOuvrirProjet : null;
+  if (cntOrigine) { cntOuvrirProjet = f => { projetOuvert = f.name; }; await ouvrir(fichier("projet.json", utf8("{}"))); cntOuvrirProjet = cntOrigine;
+    verifier(projetOuvert === "projet.json", "accueil : un projet .json garde le chemin du module Continuité, pas celui de l'intégration"); }
+  itgVider();
   // le classeur attendu, passé par l'entrée du module, suit le chemin d'origine
   await itgRecevoir(fichier("SER.xlsm", __buf)); m = etat.modele;
   verifier(!!m && m.series.length === serieRef && itg.rapport === null && itg.fichier === null && JSON.stringify(Object.keys(grillesChargees)) === JSON.stringify(Object.keys(REF)), "le classeur attendu, reçu par le module, est chargé par le chemin d'origine ; le parcours est remis à zéro");

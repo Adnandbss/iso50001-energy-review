@@ -3662,8 +3662,8 @@ function accueil() {
   const zone = h("div", { class: "accueil" },
     h("p", { class: "dsn-surtitre" }, "ISO 50001 · ", dsnT("agents et prévision", "agents and forecasting")), h("h1", null, dsnLogo(), h("span", null, "Revue énergétique")),
     accAccueil(),
-    h("p", null, "Déposez ici le classeur Excel de la revue (SER PBI), ou choisissez-le."),
-    h("p", { style: "display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0" }, h("button", { class: "btn", onclick: () => selecteur.click() }, "Choisir le classeur Excel"), typeof cntChoisirProjet === "function" ? h("button", { class: "btn", onclick: () => cntChoisirProjet() }, "Ouvrir un projet") : null, choixLangue(), dsnChoixTheme()),
+    h("p", null, typeof itgDepuisFichier === "function" ? "Déposez ici le classeur de la revue (SER PBI) ou un export de compteurs (Excel, CSV ou TXT), ou choisissez-le." : "Déposez ici le classeur Excel de la revue (SER PBI), ou choisissez-le."),
+    h("p", { style: "display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0" }, h("button", { class: "btn", onclick: () => selecteur.click() }, typeof itgDepuisFichier === "function" ? "Choisir un fichier" : "Choisir le classeur Excel"), typeof cntChoisirProjet === "function" ? h("button", { class: "btn", onclick: () => cntChoisirProjet() }, "Ouvrir un projet") : null, choixLangue(), dsnChoixTheme()),
     etat.erreur ? h("div", { class: "erreur" }, etat.erreur) : null,
     h("div", { class: "aide" },
       h("p", null, h("b", null, "Ce que lit la page : "), "les feuilles CONSO, FACTEURS INF, EQUATION, EQUATION 2 et WIKI. Le calcul du modèle se fait ici ; les feuilles TEMPLATE et la macro ne sont plus nécessaires."),
@@ -7076,10 +7076,23 @@ async function itgRecevoir(fichier) {
   if (etat.modele && etat.onglet !== "itg") aller("itg"); else if (etat.modele) itgPeindre(); else rendre();
 }
 const itgChoix = h("input", { type: "file", accept: ".csv,.tsv,.txt,.xlsx,.xlsm", onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) itgRecevoir(f); } });
-/* Écoute du dépôt en capture : elle passe avant celle du coeur, dont ouvrir() refuse tout autre fichier. */
+/* Un fichier choisi ou déposé n'importe où : un projet .json garde le chemin du coeur (module Continuité) ; tout le reste (classeur de la revue,
+   autre classeur Excel, CSV, TSV, TXT) passe par itgRecevoir. Depuis l'accueil, la carte d'intégration, plus bas, vient à l'écran. */
+const itgOuvrirCoeur = ouvrir;
+async function itgDepuisFichier(fichier) {
+  if (/\.json$/i.test((fichier && fichier.name) || "")) return itgOuvrirCoeur(fichier);
+  await itgRecevoir(fichier);
+  if (!etat.modele && itgNoeud.isConnected && itgNoeud.scrollIntoView) itgNoeud.scrollIntoView({ block: "start" });
+}
+/* Bouton « Choisir un fichier » de l'accueil et « Changer de fichier » du menu : le sélecteur du coeur n'acceptait que le classeur. */
+ouvrir = itgDepuisFichier;
+selecteur.accept = ".xlsx,.xlsm,.csv,.tsv,.txt" + (/\.json/.test(selecteur.accept) ? ",.json" : "");
+ajouterTraductions([["Déposez ici le classeur de la revue (SER PBI) ou un export de compteurs (Excel, CSV ou TXT), ou choisissez-le.",
+  "Drop the review's workbook (SER PBI) or a meter export (Excel, CSV or TXT) here, or choose it."], ["Choisir un fichier", "Choose a file"]]);
+/* Écoute du dépôt en capture : elle passe avant celle du coeur, dont ouvrir() refusait tout autre fichier. */
 addEventListener("drop", e => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (f) { e.preventDefault(); e.stopImmediatePropagation(); itgRecevoir(f); }
+  if (f) { e.preventDefault(); e.stopImmediatePropagation(); itgDepuisFichier(f); }
 }, true);
 
 /* ---- Textes à valeur (%) : blocages, avertissements, contrôle, raisons des règles (r_), motifs d'écart (m_) ---- */
