@@ -128,6 +128,45 @@ async function dlbControleC2(B, iSerie, o, forme, a) {
   return res;
 }
 
+/* ---- Suivi semaine par semaine après un début o ----
+   À chaque semaine t = o … o + 25 : référence de la semaine (refDe), détection sur la série tronquée à t. La détection est la première
+   semaine où un épisode de surconsommation est ouvert ; le délai compte les semaines de dérive déjà vues (1 = dès la première).
+   Après la détection, on saute à la dernière semaine de la fenêtre (mesure du biais en fin de fenêtre). */
+function dlbMesureEp(ep, A, sr, o, part, t) {
+  if (!ep) return null;
+  const d = ep.iFin - ep.n + 1;
+  let injecte = 0;
+  for (let j = 0; j <= t; j++) { const b = A.S.idx[j]; if (j >= o && b >= d && b <= ep.iFin && A.ecart[b] != null && sr.conso[j] != null) injecte += sr.conso[j] * part(j - o); }
+  return { estime: ep.ecart, injecte, pct: ep.pct, n: ep.n, debut: isoJour(ep.debut) };
+}
+function dlbSuivre(sr, o, conso, part, refDe) {
+  const F = DLB.fenetre, res = { detecte: false, delai: null, aDet: null, aFin: null };
+  for (let k = 0; k < F; k++) {
+    const t = o + k, R = refDe(t);
+    if (!R) continue;
+    const A = dlbDetecter(sr, conso, R.ref, R.err, t), ep = dlbOuvertSur(A);
+    if (ep && !res.detecte) { Object.assign(res, { detecte: true, delai: k + 1, aDet: dlbMesureEp(ep, A, sr, o, part, t) }); if (k < F - 1) k = F - 2; }
+    if (k === F - 1) res.aFin = dlbMesureEp(ep, A, sr, o, part, t);
+  }
+  return res;
+}
+const dlbInjecter = (sr, o, forme, a) => {
+  const part = k => DERIVES_LAB.multiplicateur(forme, a, k);
+  return { part, conso: sr.conso.map((v, j) => v == null ? null : v * (1 + part(j - o))) };
+};
+
+/* ---- États de la série non modifiée, référence recalée à chaque semaine (ce que fait la page quand le fichier s'allonge) ---- */
+function dlbEtats(sr, tDebut, tFin) {
+  const etats = new Map();
+  for (let t = tDebut; t <= tFin; t++) {
+    const R = dlbRefRecalee(sr, t);
+    if (!R) { etats.set(t, null); continue; }
+    const A = dlbDetecter(sr, sr.conso, R.ref, R.err, t), sur = dlbOuvertSur(A);
+    etats.set(t, { ouvert: !!dlbOuvert(A), sur: sur ? { debut: sur.debut } : null });
+  }
+  return etats;
+}
+
 async function test() {
   const B = __LABO_DRV, P = B.plan, t0 = Date.now();
   const m = await dlbCharger("hebdo_" + B.id + ".csv", B.csv), L = prevLecture();
@@ -140,6 +179,38 @@ async function test() {
   m.series.forEach((sr, i) => {
     const base = { id: B.id, categorie: B.categorie, serie: sr.nom, energie: sr.energie };
     c1.push(dlbControleC1(sr, i, base));
+    const ts = Date.now(), obs = prevObs(sr), H = DLB.historique, F = DLB.fenetre;
+    if (obs.length < H + F) { dlbSortie(Object.assign({ type: "plan", candidats: 0, admissibles: 0, debuts: [], exclues: { historique: 1 } }, base)); return; }
+    const tDebut = obs[H - 1], tFin = obs[obs.length - 1], releve = new Set(obs);
+    // 1. états de la série non modifiée, de la semaine où 52 semaines comparées sont connues jusqu'à la fin
+    prevMemo.recalages = new Map();
+    const etats = dlbEtats(sr, tDebut, tFin);
+    // 2. débuts admissibles : 52 semaines comparées avant, 26 semaines après, semaine relevée, aucun épisode ouvert la semaine d'avant
+    //    (la semaine d'avant, les deux modes ont la même référence : celle calée sur les semaines ≤ o − 1)
+    const exclues = { nonReleve: 0, ouvert: 0, calage: 0 }, candidats = [];
+    for (let o = tDebut + 1; o + F - 1 <= tFin; o++) candidats.push(o);
+    const adm = DERIVES_LAB.debutsAdmissibles(candidats, o => {
+      if (!releve.has(o)) { exclues.nonReleve++; return false; }
+      const e = etats.get(o - 1);
+      if (!e) { exclues.calage++; return false; }
+      if (e.ouvert) { exclues.ouvert++; return false; }
+      return true;
+    });
+    const debuts = DERIVES_LAB.choisirDebuts(adm, DERIVES_LAB.mulberry32(DERIVES_LAB.graineDe(B.id, sr.nom, P.graine)));
+    dlbSortie(Object.assign({ type: "plan", candidats: candidats.length, admissibles: adm.length, debuts: debuts.map(o => isoJour(m.dates[o])), exclues, msEtats: Date.now() - ts }, base));
+    // 3. référence figée, calée avant le début : témoin, tailles et formes, contrôles C4 (taille 0) et C5 (marche de +100 %)
+    for (const o of debuts) {
+      const Rf = dlbRefFigee(sr, o - 1), refDe = () => Rf, cas = { mode: "figee", o: isoJour(m.dates[o]) };
+      const temoin = dlbSuivre(sr, o, sr.conso, () => 0, refDe);
+      const ligne = (forme, a, r) => dlbSortie(Object.assign({ type: "cas" }, base, cas, { forme, a, detecte: r.detecte, delai: r.delai, aDet: r.aDet, aFin: r.aFin,
+        temoinDetecte: temoin.detecte, temoinDelai: temoin.delai }));
+      for (const forme of P.formes) for (const a of P.tailles) { const I = dlbInjecter(sr, o, forme, a); ligne(forme, a, dlbSuivre(sr, o, I.conso, I.part, refDe)); }
+      const I0 = dlbInjecter(sr, o, "marche", 0), r0 = dlbSuivre(sr, o, I0.conso, I0.part, refDe);
+      dlbSortie(Object.assign({ type: "controle", nom: "C4" }, base, cas, { ok: r0.detecte === temoin.detecte && r0.delai === temoin.delai, detecte: r0.detecte, delai: r0.delai, temoinDetecte: temoin.detecte, temoinDelai: temoin.delai }));
+      const I5 = dlbInjecter(sr, o, "marche", P.c5), r5 = dlbSuivre(sr, o, I5.conso, I5.part, refDe);
+      dlbSortie(Object.assign({ type: "c5" }, base, cas, { a: P.c5, detecte: r5.detecte, delai: r5.delai, err: Rf.err }));
+    }
+    dlbSortie(Object.assign({ type: "temps" }, base, { ms: Date.now() - ts }));
   });
   // l'état de la page n'a pas bougé : la détection complète redonne la liste du départ
   cacheDerives = null;
