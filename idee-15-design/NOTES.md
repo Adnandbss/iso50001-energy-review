@@ -1,8 +1,23 @@
-# Module « Design » (idee-15-design, préfixe `dsn`) : thème « Lumière »
+# Module « Design » (idee-15-design, préfixe `dsn`) : direction artistique « Signal »
+
+## Direction « Signal » (28 novembre 2026)
+
+Choisie parmi trois directions (Signal, Relevé, Graphite) dessinées sur la Vue d'ensemble ; inspirée du langage visuel de Didit (didit.me), sans reprendre ni son logo, ni ses illustrations, ni sa police propriétaire. Elle remplace le thème « Lumière » décrit plus bas ; la structure du module (jetons dans `DSN_THEME`, règles dans `module.css`) ne change pas, aucun calcul n'est touché.
+
+- **Fond et surfaces** : fond presque blanc `#fcfcfd`, gris neutres (plus de teinte bleue), cartes blanches à filet fin, ombres presque nulles. Une **trame de points** (16 px) couvre le haut du contenu et s'efface vers le bas (masque en dégradé) ; sur l'écran d'accueil, elle est peinte sur le fond de la page (pas de pseudo-élément qui déborde).
+- **Typographie** : **Geist** (titres en graisse moyenne, interlettrage −0,035 à −0,04 em, titre-réponse de la Vue d'ensemble à 40 px) et **Geist Mono** pour les petites étiquettes en capitales : surtitres, titres de groupes du menu, libellés des tuiles et des cartes, en-têtes de tableaux. Chiffres tabulaires inchangés.
+- **Polices embarquées** : sous-ensembles latins variables (graisses 100 à 900), 28 Ko et 31 Ko, en base64 dans la feuille de style par `patch_css` (`coeur.py`) ; la page reste un seul fichier, sans requête réseau. Licence SIL Open Font License 1.1 dans `polices/OFL.txt`. Les caractères hors sous-ensemble (₂ de CO₂e) viennent de la police du système.
+- **Surtitre numéroté** au-dessus du titre de chaque page (`dsnSurtitre`) : « ● 02 · DÉRIVES », numéro et nom du groupe du menu, caché aux lecteurs d'écran (le menu dit déjà où l'on est). Sur l'accueil : « ● ISO 50001 · AGENTS ET PRÉVISION ».
+- **Un seul accent**, bleu `#2f62ee` (texte blanc 5,1:1), le même en clair et en sombre ; texte d'accent `#2450d6` en clair, `#8fb0ff` en sombre. Boutons, segments, barre de question et puces **en pilule** ; entrée active du menu en carte blanche à filet, icône à l'accent.
+- **Encadrés** (avis, essai, revue) : bordure complète et coins arrondis à la place du filet gauche.
+- **Sombre** : noirs neutres (`#0b0b0c` / `#141416`), même hiérarchie, trame de points plus discrète.
+- **Graphiques** : `--s1` devient le bleu de l'accent (`#4d7cff` en sombre, 3:1 sur la carte) ; le violet `--s7` s'en éloigne (`#9b3fbf`, sombre `#a64ec4`) ; `--contexte` et `--neutre` deviennent des gris neutres. Palette revalidée avec le contrôle du guide de visualisation : clair, tout passe (trois séries claires sous 3:1, comme avant, d'où les « Voir le tableau ») ; sombre, tout passe ; bleu / violet ≥ 8 en daltonisme et ≥ 15 en vision normale dans les deux thèmes. Défaut antérieur, non adjacent : rose `--s5` et rouge `--s8` restent proches (13,2 en vision normale).
+- **Vérifié** dans le navigateur : accueil, Vue d'ensemble, Dérives, Prévision, en clair, en sombre et à 375 px ; aucun débordement horizontal, aucune erreur de console, Geist et Geist Mono chargées.
+
 
 Direction choisie : maquette A (`docs/maquettes-design.html`). Le module est chargé juste avant l'assemblage (`outillage/ordre-modules.txt`) ; il ne change aucun calcul.
 
-## Ce que fait le module
+## Thème « Lumière » (précédent) : ce que fait le module
 
 1. **Thème « Lumière », sur toutes les pages.** Fond `#f6f8fc`, halo radial bleu-violet discret en haut de la zone de contenu (absent à l'impression), menu latéral blanc translucide (entrée active sur bleu pâle, texte indigo ; titres de groupes en petites capitales grises), feuille et cartes blanches à rayon 14 px avec un filet très clair et une ombre légère, grands chiffres à 28–30 px, graisse 600, interlettrage serré, unité en petit gris, pastilles arrondies (rouge pâle : ce qui coûte ; vert pâle : ce qui économise ou va bien ; bleu pâle : neutre), accent indigo `#3f55e0` (boutons principaux, liens, entrée active, segments choisis, barres), en-têtes de tableaux gris très pâle et lignes séparées par un filet. Polices du système (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter…`), chiffres tabulaires ; **aucune ressource externe** (l'icône d'onglet est un SVG en `data:`).
 2. **Marque propre à l'outil** : une jauge (arc, aiguille, pivot) blanche dans un carré indigo arrondi, dans le menu, sur l'accueil et en icône d'onglet (`dsnLogo`). Pas d'anneau ni de ruban dégradé.

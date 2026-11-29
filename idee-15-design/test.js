@@ -1,4 +1,4 @@
-/* Tests du module « Design » : thème Lumière (jetons et contrastes), barre de question (démonstration, question libre, faux modèle, accord),
+/* Tests du module « Design » : direction « Signal » (jetons et contrastes), barre de question (démonstration, question libre, faux modèle, accord),
    gain « si on corrige » et colonne de gain du tableau, comparés aux calculs de la Prévision et de la projection.
    Lancer : python3 outillage/assembler.py assemble.html $(cat outillage/ordre-modules.txt) && node outillage/banc.js assemble.js idee-15-design/test.js */
 verifier.bavard = false;
@@ -13,10 +13,12 @@ verifier(couleurs.every(k => k in S) && Object.keys(S).every(k => k in C), "chaq
 const attendus = ["plan", "surface", "creux", "encre", "encre2", "muet", "grille", "axe", "bord", "voile", "signal", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "plus", "moins", "contexte", "neutre", "bon", "critique", "alerte",
   "dsn-accent", "dsn-accent-texte", "dsn-accent-pale", "dsn-vert", "dsn-vert-pale", "dsn-rouge", "dsn-rouge-pale", "dsn-halo"];
 verifier(attendus.every(k => k in C && k in S), "les variables des graphiques (--s1…--s8, --plus, --moins…) et du thème sont redéfinies dans les deux thèmes");
-verifier(C.plan === "#f6f8fc" && C["dsn-accent"] === "#3f55e0" && C.s1 === C["dsn-accent"], "fond très clair bleuté, accent indigo, première série à l'accent");
+verifier(C.plan === "#fcfcfd" && C["dsn-accent"] === "#2f62ee" && C.s1 === C["dsn-accent"] && S["dsn-accent"] === C["dsn-accent"], "« Signal » : fond presque blanc, un seul accent bleu (le même en sombre), première série à l'accent");
 const feuille = document.getElementById("dsn-theme"), tf = texteDe(feuille);
 verifier(feuille && feuille.parentNode === document.head && tf.includes("@media (prefers-color-scheme: dark)") && tf.includes("--s1:" + C.s1) && tf.includes("--s1:" + S.s1) && tf.includes("color-scheme:dark"), "feuille du thème posée dans la page, sombre selon prefers-color-scheme");
-verifier(/^-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter/.test(C["f-texte"]) && !/url\(|@import|https?:|@font-face/.test(tf), "polices du système, aucune ressource externe");
+verifier(/^Geist, -apple-system, BlinkMacSystemFont/.test(C["f-texte"]) && /^"Geist Mono", ui-monospace/.test(C["f-mono"]) && !/url\(|@import|https?:|@font-face/.test(tf), "Geist et Geist Mono, puis les polices du système ; la feuille du thème ne charge rien");
+const surt = dsnSurtitre("derives");
+verifier(surt && surt.getAttribute("aria-hidden") === "true" && /^0\d · /.test(surt.textContent) && surt.textContent.endsWith(PAGES.find(g => g.pages.some(q => q[0] === "derives")).groupe) && dsnSurtitre("page-inconnue") === null, "surtitre numéroté : « 0N · groupe du menu », caché aux lecteurs d'écran");
 const lum = x => { const c = x.replace("#", "").match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const couples = [["encre", "surface"], ["encre", "plan"], ["encre2", "surface"], ["encre2", "plan"], ["encre2", "creux"], ["encre2", "dsn-tete"], ["muet", "surface"], ["muet", "plan"], ["muet", "creux"],

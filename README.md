@@ -48,7 +48,7 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 
 Open the [live demo](https://adnandbss.github.io/iso50001-energy-review/) (or `livrables/Tableau de bord revue énergétique - agents et prévision.html` locally) and click **Try it with a fictitious site**, or load `donnees/SER PBI générique - valeurs figées.xlsm`. Demo mode (no AI, no network) is the default. To use a real model, open **AI** at the bottom of the menu and paste a Gemini or Anthropic API key: it stays in the page's memory, and nothing is sent before an explicit consent that lists what leaves the machine.
 
-The visual design ("Lumière") was chosen from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html) before any code was written; screenshots in [`docs/captures/`](docs/captures/) show it in light, dark and phone widths.
+The visual direction ("Signal": near-white background with a dot grid, Geist and Geist Mono, one blue accent, pill controls) was chosen from three art directions drawn before any code was written. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. It replaced an earlier "Lumière" theme, itself picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) show it in light, dark and phone widths.
 
 ## How it is built
 
