@@ -124,6 +124,25 @@ cbSaisie = cbDefaut(); cbEcrire();
   verifier(/Carbon under the GHG Protocol/.test(te) && /Site country/.test(te) && /Factors by year/.test(te) && !/(Facteur|Pays du site|garanties d'origine|non renseigné|Rétablir|identifiant|poste|validité|Année|Par défaut| lu le )/.test(te), "hypothèses (en) : traduites, sans texte français résiduel");
   rendu("derives", "fr"); }
 
+/* ---- 8. Vue d'ensemble : carte côte à côte et CO2e des dérives en cours ---- */
+cbSaisie = cbDefaut(); cbEcrire();
+for (const l of ["fr", "en"]) {
+  const m = etat.modele, W = cbFenetre(m), B = cbBilan(m, W.de, W.a), app_ = rendu("ensemble", l);
+  const trois = trouver(app_, n => n.classList.contains("acc-trois"))[0], carte_ = trouver(app_, n => n.classList.contains("cb-bilan"))[0];
+  verifier(trois && carte_ && trois.parentNode.children[trois.parentNode.children.indexOf(trois) + 1] === carte_, "vue d'ensemble (" + l + ") : la carte carbone suit les trois chiffres de tête");
+  const t = texteDe(carte_);
+  verifier(/Scope 1/.test(t) && /Scope 2/.test(t) && (l === "fr" ? /localisation/.test(t) && /marché/.test(t) : /location-based/.test(t) && /market-based/.test(t)), "vue d'ensemble (" + l + ") : Scope 1, Scope 2 localisation et marché");
+  verifier(t.includes(fmtCO2(B.scope1)) && t.includes(fmtCO2(B.scope2lb)) && t.includes(fmtCO2(B.scope2mb)) && t.includes(fmtCO2(B.amont)), "vue d'ensemble (" + l + ") : chiffres de cbBilan sur la fenêtre de accBilan (" + fmtCO2(B.scope1) + ", " + fmtCO2(B.scope2lb) + ", " + fmtCO2(B.scope2mb) + ")");
+  verifier(W.de === accBilan(m).de && W.a === m.fin, "vue d'ensemble (" + l + ") : même fenêtre que l'écart à la référence");
+  verifier(l === "fr" ? /mix résiduel non renseigné/.test(t) && /dernière valeur publiée/.test(t) : /residual mix not provided/.test(t) && /latest published value/.test(t), "vue d'ensemble (" + l + ") : avertissements visibles (mix résiduel, repli d'année du gaz)");
+  verifier(l === "en" ? !/(Émissions|combustibles|approche|réseau|Voir et modifier|dernière valeur|Hors Scopes)/.test(t) : true, "vue d'ensemble (" + l + ") : carte sans texte français résiduel");
+  const td = trouver(app_, n => n.tagName === "TD" && /^(Coût \/ mois|Cost \/ month)$/.test(n.getAttribute("data-lib") || "")), d = accDerives();
+  verifier(td.length === d.liste.length && td.length > 0 && d.liste.every((x, k) => td[k].textContent.includes(fmtCO2(cbCo2Wh(x.ep.energie, x.whMois)) + (l === "fr" ? " / mois" : " / month"))), "vue d'ensemble (" + l + ") : CO₂e par mois sous les euros des " + td.length + " dérives en cours");
+  const lien = trouver(carte_, n => n.tagName === "BUTTON" && /hypothèses carbone|carbon assumptions/.test(n.textContent))[0];
+  cliquer(lien);
+  verifier(etat.onglet === "derives" && REPLIS_OUVERTS.has("drv-valo"), "vue d'ensemble (" + l + ") : le lien ouvre les hypothèses (page Dérives, repli ouvert)");
+}
+rendu("ensemble", "fr");
 /* ---- Compatibilité : les calculs d'origine ne bougent pas ---- */
 verifier(co2De("Gaz", 1e6) === 215 && Math.abs(co2De("Electricité", 1e6) - 46.1) < 1e-9 && valoDe("Gaz").fe === 0.215, "co2De et valoDe inchangés (0,215 et 0,0461)");
 verifier(__reseau.length === 0, "aucun appel réseau");
