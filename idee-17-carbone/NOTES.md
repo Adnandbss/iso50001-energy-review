@@ -9,7 +9,7 @@ Fichiers : `module.js` (43 Ko), `module.css`, `coeur.py` (deux remplacements du 
 - **Vue d'ensemble** : juste après les trois chiffres de tête, une carte « Émissions de gaz à effet de serre (GHG Protocol) » montre côte à côte le **Scope 1** (combustibles), le **Scope 2, approche localisation** et le **Scope 2, approche marché**, sur la même fenêtre que l'écart à la référence (12 derniers mois de données, compteurs de niveau Site). Chaque chiffre porte sa méthode en une ligne ; dessous, l'amont et les pertes (Scope 3, catégorie 3), les avertissements (année de facteur en repli, mix résiduel absent, énergie non classée, total partiel ou incomplet) et un lien « Voir et modifier les hypothèses carbone » (page Dérives, repli des hypothèses ouvert). Dans le tableau « Dérives en cours », la cellule « Coût / mois » montre aussi « x tCO₂e / mois » (`x.co2Mois`, calculé par `co2De`).
 - **Revue** : le dossier de faits gagne des faits de type `emissions` (G1, G2…) sur la période de la revue : Scope 1 ; Scope 2 localisation et marché avec le motif de l'approche marché ; amont et pertes ; une phrase par énergie avec ses facteurs et leurs années. La même carte s'affiche juste après la réponse de tête. Le rédacteur de démonstration recopie ces faits dans la section « Consommations » ; le contrôle des nombres les retrouve tous (0 absent de bout en bout).
 - **Page Dérives** : sous le coût de chaque ligne, le CO₂e de l'écart de l'épisode (`co2De(ep.energie, ep.ecart)`, le même chiffre que la Veille et la tuile « Surconsommations à traiter »). Dans le repli « Coût et carbone : hypothèses », un bloc « Carbone au sens du GHG Protocol » : pays du site, gaz relevé en PCS ou PCI, par énergie de Scope 2 la part couverte par des garanties d'origine, leur facteur (0 par défaut) et un facteur fournisseur facultatif, puis un repli « Facteurs par année » (localisation pré-remplie avec sa source, ou « dernière valeur publiée (2024) » en repli ; mix résiduel vide par défaut) ; par énergie de Scope 1 le facteur de combustion ; des lignes de rapprochement ; « Rétablir les valeurs carbone par défaut ».
-- **Travail gardé** : les hypothèses carbone sont une partie « Hypothèses carbone » du module Continuité (par classeur, dans le fichier projet) et voyagent dans la copie figée. Elles sont aussi écrites dans `revue-energetique.cb.reglages` (jamais dans une copie figée).
+- **Travail gardé** : les hypothèses carbone sont une partie « Hypothèses carbone » du module Continuité (par classeur, dans le fichier projet) et voyagent dans la copie figée. À l'ouverture d'un autre classeur (hors copie figée), celles du classeur quitté sont écrites pour lui par Continuité, puis le module repart des valeurs par défaut (enveloppe de `cntAvantChargement`) ; Continuité reprend ensuite celles du nouveau classeur s'il en a. Le pays et la part de garanties d'un classeur ne passent donc plus à un autre. Elles sont aussi recopiées dans `revue-energetique.cb.reglages` (jamais dans une copie figée), qui ne sert de point de départ que dans un assemblage sans Continuité.
 - **Lexique et mode d'emploi** : Scope 1, Scope 2, approche localisation, approche marché, garantie d'origine, mix résiduel ; une section du mode d'emploi après celle de la page Dérives.
 
 ## Méthode
@@ -35,9 +35,11 @@ Fichiers : `module.js` (43 Ko), `module.css`, `coeur.py` (deux remplacements du 
 - **Signature du dossier de revue** : les faits G changent la signature (`revSignature`). Un brouillon de revue gardé avant cette version est signalé « dossier modifié » à sa reprise.
 - Le Scope 2 de la chaleur ou de la vapeur achetées n'a aucun facteur par défaut.
 
-## Ce qui est testé (`test.js`, 112 vérifications)
+## Ce qui est testé (`test.js`, 130 vérifications)
 
-- Intégrité de la table (champs, unité, adresse https, date de lecture ; combustion + amont + pertes = total à 1e-3 près pour chaque fiche ; aucun mix résiduel).
+- Intégrité de la table (champs, unité, adresse https, date de lecture ; combustion + amont + pertes = total à 1e-3 près pour chaque fiche ; aucun mix résiduel). Sources : poste « Combustion » pour chaque combustible (37133 comprise, jamais « centrale »), « Combustion à la centrale » pour l'électricité, « Transport et distribution » pour les pertes, en français et en anglais.
+- Autre pays : « (total incomplet) » après l'amont et les pertes ; garanties d'origine : facteur 0 cité sur la page, sans numéro de chapitre ; repli « Facteurs par année » propre à chaque énergie.
+- Par classeur : ouvrir un autre classeur garde les hypothèses du classeur quitté pour lui et repart des valeurs par défaut ; rouvrir le même classeur les rend ; l'ouverture d'une copie figée ne remet rien à zéro.
 - Classement (électricité, gaz, fioul, propane, GPL, chaleur, vapeur, eau) ; facteur daté (2023 = 0,0394, repli 2026 → 2024 et 2010 → 2019).
 - Calculs sur des séries fabriquées : 1 000 kWh en 2023 + 2 000 kWh en 2024 ; approche marché (100 % de garanties → 0 ; 40 % + résiduel 0,5 → 300 000 kg ; fournisseur 0,03 prioritaire → 18 000 kg ; sans rien → 600 000 × f2023 avec motif) ; bornes de la part, texte et négatif ignorés ; gaz PCS 181 000 kg, PCI 201 000 kg, amont 34 400 kg ; énergie non classée.
 - Classeur réel, période entière, recalcul indépendant par année : Scope 1 = 1 761 703,8 kgCO₂e (à 1e-6 près), Scope 2 localisation = kWh 2023 × 0,0394 + kWh 2024 × 0,035.
@@ -56,7 +58,7 @@ Fichiers : `module.js` (43 Ko), `module.css`, `coeur.py` (deux remplacements du 
 - `outillage/ordre-modules.txt` : `idee-17-carbone` avant `idee-15-design`.
 - `idee-10-accueil/module.js`, `accTableau`, cellule « Coût / mois » : une ligne, protégée par `typeof cbSousLigneCo2 === "function"`.
 - `idee-13-derives/module.js`, ligne d'une dérive, montant : une ligne, protégée par `typeof cbDetailCo2 === "function"`.
-- Fonctions réassignées (chaînées, l'original est appelé) : `carteValorisation`, `PAGES_MODULES.ensemble`, `revDossier`, `revPeindre`, `revTexteDemo`. Ajouts : `CNT_PARTIES`, `CNT_LEXIQUE` (et le lexique du mode d'emploi recopié), `GUIDE`.
+- Fonctions réassignées (chaînées, l'original est appelé) : `carteValorisation`, `PAGES_MODULES.ensemble`, `revDossier`, `revPeindre`, `revTexteDemo`, `cntAvantChargement`. Ajouts : `CNT_PARTIES`, `CNT_LEXIQUE` (et le lexique du mode d'emploi recopié), `GUIDE`.
 - Cœur (`coeur.py`) : `copieFigee` ajoute `cb` aux données incluses ; le démarrage d'une copie figée appelle `cbFigee(d.cb)`.
 - `README.md` : un paragraphe « Carbon accounting (GHG Protocol) » et le nombre de vérifications.
 
@@ -67,6 +69,8 @@ Fichiers : `module.js` (43 Ko), `module.css`, `coeur.py` (deux remplacements du 
 - Champs carbone en texte avec `inputmode="decimal"` (et non `type="number"`) : la virgule française est acceptée, et les seuls champs « number » de la page restent ceux du cœur (le test de idee-13 les compte).
 - Norvège et gaz 2015 non inclus (voir « Non inclus ») ; un repli « Facteurs par année » par énergie de Scope 2.
 - Rapprochement avec le total de la fiche (0,215) plutôt que la somme arrondie des postes (0,2154).
+- CO₂e des dérives : la convention `co2De` (amont compris) plutôt que le Scope 1 ou 2, pour qu'une même dérive ait un seul chiffre de CO₂e sur toute la page (voir « Méthode »).
+- Mémo de `cbBilan` : sa clé ne contient pas les relevés aberrants. Ils ne dépendent d'aucun réglage de l'utilisateur : `periodesAberrantes` ne lit que `sr.conso` et `sr.ref`, fixés au chargement du classeur, et le mémo est vidé à chaque chargement (et quand le modèle change).
 - Une fois, sur une machine chargée par d'autres agents, la série idee-12 a compté un échec qui a disparu à la relance (aucun changement entre les deux) : probablement une attente minutée de son test.
 
 ## Mode d'emploi
@@ -108,7 +112,7 @@ Les postes électricité sont « Combustion à la centrale », « Amont » (amon
 
 Pour le fioul et le propane, la fiche ne donne pas d'année de données, seulement une validité « déc-17 » : l'année 2017 de la table est ce millésime, affiché tel quel.
 
-Garanties d'origine : facteur 0 par défaut pour une garantie d'origine renouvelable. La page web du GHG Protocol sur le Scope 2 (`https://ghgprotocol.org/scope-2-guidance`, lue le 28/11/2026) ne donne ni la double déclaration, ni la hiérarchie de l'approche marché, ni le classement de l'amont et des pertes : elle renvoie au document complet, un PDF que je n'ai pas ouvert (téléchargement). La citation « Scope 2 Guidance (2015), chapitres 6 et 7 » vient du plan de la piste et n'a pas été vérifiée sur une page lisible.
+Garanties d'origine : facteur 0 par défaut pour une garantie d'origine renouvelable. La page web du GHG Protocol sur le Scope 2 (`https://ghgprotocol.org/scope-2-guidance`, lue le 28/11/2026) ne donne ni la double déclaration, ni la hiérarchie de l'approche marché, ni le classement de l'amont et des pertes : elle renvoie au document complet, un PDF que je n'ai pas ouvert (téléchargement). Les numéros de chapitre que donnait le plan de la piste n'ont pas pu être vérifiés sur une page lisible : la citation n'en donne plus (« GHG Protocol, Scope 2 Guidance (2015), approche marché : certificats d'origine renouvelable »). Elle est affichée sur la page, à côté du facteur 0 par défaut, dans les hypothèses carbone.
 
 ## Non inclus
 
