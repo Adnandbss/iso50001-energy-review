@@ -14,6 +14,13 @@ verifier(!CB_FACTEURS.some(f => /residuel/i.test(f.poste)), "table : aucun mix r
 verifier(CB_FACTEURS.filter(f => f.energie === "electricite" && f.poste === "combustion").map(f => f.annee).join() === "2019,2020,2021,2022,2023,2024", "table : électricité France 2019 à 2024, poste combustion");
 verifier(CB_FACTEURS.find(f => f.id === 43273 && f.poste === "combustion").valeur === 0.0394 && CB_FACTEURS.find(f => f.id === 43273 && f.poste === "pertes").valeur === 0.0053, "table : 43273, combustion 0,0394 et pertes 0,0053 (0,0394 + 0,0133 + 0,0053 = 0,058)");
 verifier(CB_FACTEURS.every(f => f.scope === (f.poste === "combustion" ? (f.energie === "electricite" ? 2 : 1) : f.poste === "total" ? null : 3)), "table : combustion en Scope 1 ou 2, amont et pertes en Scope 3");
+{ const s37133 = CB_FACTEURS.find(f => f.id === 37133 && f.poste === "combustion").source, s43642 = CB_FACTEURS.find(f => f.id === 43642 && f.poste === "combustion").source;
+  verifier(/poste « Combustion »/.test(s37133) && !/centrale/.test(s37133) && /poste « Combustion à la centrale »/.test(s43642), "source : poste « Combustion » pour le gaz (37133), « Combustion à la centrale » pour l'électricité (43642)");
+  verifier(CB_FACTEURS.filter(f => f.poste === "combustion" && f.energie !== "electricite").every(f => /poste « Combustion »/.test(f.source)) && CB_FACTEURS.filter(f => f.poste === "pertes").every(f => /poste « Transport et distribution »/.test(f.source)), "source : poste « Combustion » pour chaque combustible, « Transport et distribution » pour les pertes (champ Type_poste)");
+  const LG = LANGUE; LANGUE = "en";
+  const en = cbSourceTexte(cbFacteur("gaz", 2022, { base: "PCS" })), enEl = cbSourceTexte(cbFacteur("electricite", 2024, { pays: "FR" }));
+  LANGUE = LG;
+  verifier(/post “combustion”/.test(en) && !/power-plant/.test(en) && /GCV/.test(en) && /post “power-plant combustion”/.test(enEl), "source (en) : “combustion” pour le gaz, “power-plant combustion” pour l'électricité"); }
 verifier(CB_GO_DEFAUT.valeur === 0 && /GHG Protocol/.test(CB_GO_DEFAUT.source) && /^https:/.test(CB_GO_DEFAUT.url), "garanties d'origine : 0 par défaut, source GHG Protocol");
 
 /* ---- 2. Classement ---- */
