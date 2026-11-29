@@ -4,6 +4,15 @@
 
 Relevés : 35040 lignes au quart d'heure, 365 jours. Convention d'horodatage : 365 dates de 96 lignes exactement, « 00:00 » compris : 00:00 = 24:00 du même jour, regroupement par la date telle quelle.
 
+## 0. Fichiers et totaux
+
+| Fichier | Octets | SHA-256 |
+|---|---:|---|
+| `steel+industry+energy+consumption.zip` | 481 973 | `d82d28b33780ff1582507fcf08ae764ff648af459d58234370c551e62aadeaef` |
+| `Steel_industry_data.csv` | 2 731 389 | `9b1cee6f9cb9cd9df2b95814ca90a9a2ff15b7f5f1fba0fae3c643e82072eacc` |
+
+- Σ Usage_kWh : 959 636,71 kWh au quart d'heure, 959 636,71 kWh après regroupement par jour. Jours WeekStatus=Weekend : 104. Premier jour : 2018-01-01 ; dernier : 2018-12-31.
+
 ## 1. Type de charge (Load_Type) : calendrier tarifaire ou reflet de la marche réelle ?
 
 | Clé | Clés | Clés à un seul type | Part des clés | Lignes expliquées par le type majoritaire de leur clé |
@@ -47,6 +56,8 @@ Relevés : 35040 lignes au quart d'heure, 365 jours. Convention d'horodatage : 3
 | dimanche | 52 | 340 |
 
 - Jours de semaine fériés : **16**, médiane **872 kWh** ; jours de semaine non fériés : **245**, médiane **3 198 kWh** ; samedis et dimanches : **104**, médiane **769 kWh**.
+
+Jours fériés 2018 (liste de `convertir_acier.py` ; sources lues : https://www.officeholidays.com/countries/south-korea/2018 et https://www.timeanddate.com/holidays/south-korea/2018) :
 
 | Férié | Jour | Consommation (kWh) | Heures de charge légère |
 |---|---|---:|---:|
