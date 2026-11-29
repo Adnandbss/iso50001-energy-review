@@ -5,19 +5,19 @@ Erreurs sur toutes les échéances de 1 semaine à l'horizon, sur les mêmes ori
 
 ## Contrôles
 
-- Le script redonne `prevRetro` quand il reçoit les équations de l'outil : écart relatif maximal 0.0e+0 sur 30583 prévisions.
+- Le test de l'outil (`prevRetro`, modèle recalé à chaque origine) redonne la prévision centrale et la fourchette du modèle du protocole strict du script : écart relatif maximal 0.0e+0 sur 275536 prévisions.
 - Avec l'équation recalée à chaque origine, la vraie fonction `prevPrevoir` redonne la prévision du script : écart maximal 0.0e+0 sur 50125 prévisions.
 - 45 bâtiments intégrés par `itgOuvrir` → `itgCalculer` → `itgCharger` ; 51 séries avec au moins un test rétrospectif.
 
 ## 1. Méthode actuelle
 
-### Outil tel quel (prevRetro, équations calées sur tout l'historique)
+### Outil (prevRetro : modèle recalé à chaque origine, fourchette recalibrée)
 
 | Horizon | Séries | WAPE médiane | WAPE (cumul) | MAPE médiane | Biais | Couverture 80 % | WAPE naïve médiane | Gain médian sur la naïve | Mieux / pire que naïve |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 3 mois | 51 | 18,0 % | 17,7 % | 21,6 % | 2,0 % | 81,0 % | 22,6 % | 17,2 % | 41 / 0 |
-| 6 mois | 51 | 18,6 % | 17,8 % | 21,8 % | 1,7 % | 81,0 % | 22,9 % | 19,4 % | 43 / 0 |
-| 12 mois | 51 | 18,8 % | 17,9 % | 21,5 % | 2,0 % | 81,4 % | 22,3 % | 18,6 % | 44 / 0 |
+| 3 mois | 51 | 19,4 % | 18,4 % | 22,1 % | 0,6 % | 81,4 % | 22,6 % | 14,1 % | 36 / 1 |
+| 6 mois | 51 | 20,0 % | 18,7 % | 22,8 % | 0,3 % | 81,1 % | 22,9 % | 13,7 % | 34 / 1 |
+| 12 mois | 51 | 19,7 % | 18,9 % | 22,5 % | 0,6 % | 78,5 % | 22,3 % | 14,1 % | 34 / 2 |
 
 ### Méthode actuelle, protocole strict (recalage à chaque origine)
 
@@ -138,14 +138,6 @@ Fermeture des écoles et crèches norvégiennes au printemps 2020 : semaines du 
 | Bureaux (élec.) | naïve | 14,9 % | 14,0 % | 13,7 % | 19,6 % | 13,8 % |
 | Chaleur | actuelle | 24,1 % | 28,1 % | 24,3 % | 25,1 % (biais 17 %) | 25,7 % |
 | Chaleur | naïve | 36,5 % | 28,6 % | 34,5 % | 23,2 % | 33,7 % |
-
-## 4. Valeurs grossières dans le test rétrospectif de l'outil
-
-| Série | Horizon | WAPE avec la valeur | WAPE sans | MAPE avec | MAPE sans |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 6412 Chaleur | 3 mois | 39,3 % | 21,0 % | 46,8 % | 46,7 % |
-| 6412 Chaleur | 6 mois | 40,4 % | 20,7 % | 48,0 % | 47,9 % |
-| 6412 Chaleur | 12 mois | 32,7 % | 19,9 % | 41,4 % | 41,4 % |
 
 ## 5. Ce que les variantes ont choisi (toutes origines évaluées)
 

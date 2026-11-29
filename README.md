@@ -17,7 +17,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Overview | One screen: how the site compares with its baseline, the three drifts that cost the most, the year-end landing, and what to do next |
 | Site, SEUs, variables, charts | Actual vs baseline per meter, error tunnel, gap in energy, € and CO₂e; each page opens with a one-sentence answer, methods folded under "How it is computed" |
 | Drifts | One list of drift episodes ranked by stake without double counting. "Investigate" opens the agent's note in place: five read-only tools, a second agent reviewing in a separate conversation, every number checked against the tool results. Links open the drift's forecast, simulation or review, already set |
-| Forecast | 3–12 month forecast with an 80 % band, year-end landing in energy, € and CO₂e, and a rolling-origin backtest against a naive method |
+| Forecast | 3–12 month forecast with an 80 % band recalibrated on past errors, year-end landing in energy, € and CO₂e, and a rolling-origin backtest against a naive method |
 | Simulator | "What if production rose 10 % and the winter were cold?" — replays the baseline models, flags extrapolation, accepts a scenario written in one sentence |
 | Review | Agents draft the ISO 50001 review from computed facts; a deterministic check and a second agent before human sign-off and PDF export |
 | Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know" |
@@ -35,6 +35,15 @@ Run on the sample workbook in `donnees/`, 26 November 2026, Gemini API:
 
 Details: [`recherche/4-resultats-ia-reelle.md`](recherche/4-resultats-ia-reelle.md).
 
+## Tested on real meters
+
+The forecast was put to the test on 51 real meters from 45 public buildings in Drammen, Norway (COFACTOR dataset, CC BY 4.0), through the page's own code: each building's file goes through the integration, then the backtest — see [`labo/RAPPORT.md`](labo/RAPPORT.md) (in French).
+
+- **The page's own backtest was flattering:** it reused equations fitted on the whole history. It now refits the model at each origin on the data known at that date, and reproduces the strict protocol exactly: median error (WAPE) **20.0 %** at 6 months vs **22.9 %** for "same week last year", clearly better on 34 series out of 51 and clearly worse on one.
+- **The "80 %" band only held 76.5 % of actuals.** It is now recalibrated by conformal prediction on the page's own past errors, using only forecasts whose actuals were known at each origin: **81.1 %**.
+- **Two overview bugs found on real data and fixed:** one mis-scaled heat reading turned a −1.6 % gap into "+440 %", and a drift on a sub-meter was reported as "costing 0 Wh per month".
+- What did not help: per-meter degree-day base, 3P/4P change-point models, raw error quantiles. A school-holiday calendar helped a little (−0.4 pt) but is country-specific and is not in the tool.
+
 ## Try it
 
 Open the [live demo](https://adnandbss.github.io/iso50001-energy-review/) (or `livrables/Tableau de bord revue énergétique - agents et prévision.html` locally) and click **Try it with a fictitious site**, or load `donnees/SER PBI générique - valeurs figées.xlsm`. Demo mode (no AI, no network) is the default. To use a real model, open **AI** at the bottom of the menu and paste a Gemini or Anthropic API key: it stays in the page's memory, and nothing is sent before an explicit consent that lists what leaves the machine.
@@ -50,6 +59,7 @@ moteur-original.js    the core script of the agent prototype, extracted for read
 idee-*/               one folder per module: module.js, module.css, test.js, NOTES.md
 outillage/            assembler (prototype + modules + core patches → one HTML), headless test bench
 recherche/            open datasets, weather and degree-day sources, energy prices and emission factors
+labo/                 the forecast tested on 45 real buildings: scripts, summary, report
 CONTRAT.md            the contract every module follows (hooks, rules, tests)
 ```
 
@@ -57,7 +67,7 @@ CONTRAT.md            the contract every module follows (hooks, rules, tests)
 outillage/tout-tester.sh .     # assemble everything and run every test suite (Node, no browser)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 1,963 checks across 14 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 1,992 checks across 14 suites, no network allowed.
 
 ## Notes
 

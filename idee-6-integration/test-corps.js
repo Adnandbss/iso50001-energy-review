@@ -91,6 +91,8 @@ async function test() {
   verifier(itg.corr.map(x => x.role).join(",") === "date,consommation,consommation,consommation,consommation,facteur,facteur,facteur,ignorer,ignorer,ignorer", "règles, large : rôles proposés (" + itg.corr.map(x => x.role).join(",") + ")");
   verifier(role("Élec").energie === "Électricité" && role("Élec").niveau === "Site" && role("Élec").unite === "kWh" && role("Gaz").energie === "Gaz" && role("Gaz").unite === "MWh" && role("Gaz").niveau === "Site", "règles, large : énergie, unité et niveau des compteurs généraux");
   verifier(role("Atelier").energie === ITG.aPreciser && role("Atelier").niveau === "UES" && role("Index").raison === "index" && role("Code").raison === "texte" && role("Humidité").role === "facteur", "règles, large : énergie inconnue laissée à préciser, index de compteur écarté");
+  { const R = itgRegles({ date: 0, colonnes: [["Semaine", "date"], ["DJ17", "nombre"], ["HDD", "nombre"], ["dj", "nombre"], ["Adresse", "nombre"]].map(([intitule, type], index) => ({ index, intitule, type, unite_detectee: null, min: 0, max: 1 })) }).map(x => x.role);
+    verifier(R.join(",") === "date,facteur,facteur,facteur,ignorer", "règles : « DJ17 », « HDD » et « dj » sont des degrés-jours, donc des facteurs ; « Adresse » ne l'est pas (" + R.join(",") + ")"); }
   verifier(itg.moteur === null && !itg.refus && __reseau.length === 0, "la première proposition vient du script de démonstration, sans réseau");
   app = document.getElementById("app");
   let txt = texteDe(app);

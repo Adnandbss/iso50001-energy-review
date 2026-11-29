@@ -12,7 +12,7 @@ const cleS = x => x.id + "|" + x.serie;
 const CATS = ["Crèche", "École", "Maison de retraite", "Bureaux"];
 const VARS = [...new Set(M.map(x => x.variante))], HS = [13, 26, 52], NOMH = { 13: "3 mois", 26: "6 mois", 52: "12 mois" };
 const LIB = {
-  outil: "Outil tel quel (prevRetro, équations calées sur tout l'historique)", actuelle: "Méthode actuelle, protocole strict (recalage à chaque origine)",
+  outil: "Outil (prevRetro : modèle recalé à chaque origine, fourchette recalibrée)", actuelle: "Méthode actuelle, protocole strict (recalage à chaque origine)",
   dj_base: "Base des degrés-jours choisie par série (10 à 22 °C)", rupture_3p4p: "Point de rupture 3P/4P sur la température de la semaine",
   cal_fixe: "Calendrier norvégien, via la sélection de l'intégration", cal_profil: "Semaines creuses apprises, via la sélection de l'intégration",
   cal_fixe_force: "Calendrier norvégien, facteurs imposés", cal_profil_force: "Semaines creuses apprises, facteur imposé",
@@ -45,7 +45,7 @@ md.push("# Résumé des mesures (généré par `labo/scripts/resumer.js`)", "",
 // contrôles
 const pireC = n => Math.max(...C.filter(c => c.nom === n).map(c => c.pire)), nbC = n => somme(C.filter(c => c.nom === n), "nb");
 md.push("## Contrôles", "",
-  "- Le script redonne `prevRetro` quand il reçoit les équations de l'outil : écart relatif maximal " + pireC("tel_quel").toExponential(1) + " sur " + nbC("tel_quel") + " prévisions.",
+  "- Le test de l'outil (`prevRetro`, modèle recalé à chaque origine) redonne la prévision centrale et la fourchette du modèle du protocole strict du script : écart relatif maximal " + pireC("tel_quel").toExponential(1) + " sur " + nbC("tel_quel") + " prévisions.",
   "- Avec l'équation recalée à chaque origine, la vraie fonction `prevPrevoir` redonne la prévision du script : écart maximal " + pireC("strict").toExponential(1) + " sur " + nbC("strict") + " prévisions.",
   "- " + BAT.length + " bâtiments intégrés par `itgOuvrir` → `itgCalculer` → `itgCharger` ; " + new Set(M.map(cleS)).size + " séries avec au moins un test rétrospectif.", "");
 

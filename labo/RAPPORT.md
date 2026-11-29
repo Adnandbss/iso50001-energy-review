@@ -1,6 +1,6 @@
 # Laboratoire : la prévision du tableau de bord mise à l'épreuve sur 45 bâtiments réels
 
-*Novembre 2026. Données : COFACTOR Drammen (Norvège), voir la source en fin de document. La plateforme n'a pas été modifiée : tout le travail est dans `labo/`.*
+*Novembre 2026. Données : COFACTOR Drammen (Norvège), voir la source en fin de document. Le laboratoire n'a pas modifié la plateforme ; le 28 novembre, les deux corrections et la fourchette recalibrée y ont été reportées (section 9).*
 
 ## En bref
 
@@ -10,6 +10,7 @@
 - **Amélioration retenue** : un calendrier norvégien (jours fériés, vacances scolaires, congés d'été) imposé dans le modèle, et une fourchette recalibrée par prédiction conforme sur les erreurs passées. À 6 mois : erreur médiane 19,6 % (−0,4 point ; 32 séries améliorées, 6 dégradées), MAPE 21,7 % (−1,1 point), couverture **81,7 %** (au lieu de 76,5 %), 42 séries nettement meilleures que la naïve au lieu de 34. Le prix : une fourchette plus large (68 % du réel au lieu de 58 %).
 - **Ce qui n'a pas marché** : choisir la base des degrés-jours par série (effet nul), le modèle à point de rupture 3P/4P (27 séries dégradées sur 51), les quantiles empiriques des erreurs passées (couverture en baisse), le nettoyage des valeurs grossières avant calage (effet nul : l'intégration les écarte déjà).
 - **Deux défauts de la Vue d'ensemble** reproduits avec le code de la page sur le bâtiment 6412 : « le site consomme 440 % de plus que sa référence » à cause d'une seule semaine de chaleur aberrante (5,57 GWh au lieu d'environ 12 MWh), et « une surconsommation en cours coûte 0 Wh par mois ». Le second ne vient pas de l'absence de prix pour la chaleur, contrairement à la première hypothèse : il apparaît aussi avec un prix. Causes et correctifs en section 6.
+- **Reporté dans la plateforme le 28 novembre 2026** (section 9) : le test affiché par la page recale désormais le modèle à chaque origine et donne exactement les chiffres du protocole strict (20,0 % à 6 mois, 34 séries meilleures que la naïve) ; sa fourchette recalibrée couvre 81,1 % des réels ; les deux défauts de la Vue d'ensemble sont corrigés. Le calendrier imposé n'est pas reporté : il dépend du pays et du site.
 
 Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (5 à 10 minutes sur 8 cœurs ; Python et Node, bibliothèques standard, aucun appel réseau).
 
@@ -157,7 +158,7 @@ Le gain sur l'erreur est **modeste** ; il faut le dire tel quel. Le vrai gain es
 
 ## 6. Défauts de la plateforme trouvés
 
-Reproduits par `labo/scripts/defauts.js` avec le code de la page ; sortie complète dans `labo/resultats/DEFAUTS.md`. Je n'ai rien corrigé : la consigne était de ne pas toucher la plateforme.
+Reproduits par `labo/scripts/defauts.js` avec le code de la page. Le laboratoire n'a rien corrigé (la consigne était de ne pas toucher la plateforme) ; les textes ci-dessous sont ceux d'avant le report du 28 novembre, et `labo/resultats/DEFAUTS.md` montre désormais la page corrigée (section 9).
 
 ### 6.1 « Le site consomme 440 % de plus que sa référence »
 
@@ -206,6 +207,22 @@ Reproduits par `labo/scripts/defauts.js` avec le code de la page ; sortie compl�
 | `labo/resultats/` | Résultats ; CSV et JSONL ignorés par git |
 
 Pour une partie des bâtiments : `node labo/scripts/mesurer.js --batiments 6412,6416` (écrit `mesures-partiel.jsonl` et `detail-partiel.csv`).
+
+## 9. Report dans la plateforme (28 novembre 2026)
+
+Branche `corrections-labo`, fusionnée dans `main`. Ce qui a été reporté, et ce que le laboratoire mesure ensuite avec la page elle-même (`lancer.sh` relancé) :
+
+| Reporté | Où | Mesure sur Drammen après report |
+|---|---|---|
+| Relevés aberrants (écart à la référence > 10 fois la référence et la consommation médiane) hors des totaux, de l'erreur, du test, de l'atterrissage et de la détection des dérives, nommés sur les pages | `idee-1-prevision` (`periodesAberrantes`, `coeur.py`), `idee-10-accueil` | 6412, compteurs généraux : « Le site consomme **1,6 % de moins** que sa référence » au lieu de « 440,3 % de plus » (contre-épreuve sans la semaine : −1,5 %) ; la semaine n'est plus comptée comme une erreur de prévision |
+| Phrase des dérives : même ensemble compté et chiffré, euros seulement si tout a un prix, jamais de montant nul, usage suivi isolé dit à part | `idee-10-accueil` (`accPhraseDerives`), `idee-13-derives` | 6412, scénario D : « aucune surconsommation en cours sur les compteurs généraux, mais une dans l'usage suivi « ElBoil » dont le compteur général ne dérive pas (4 077 € par mois) » au lieu de « coûte 0 Wh par mois » |
+| Test rétrospectif recalé à chaque origine pour un classeur de l'intégration (`itgModele` sur les seules semaines connues) ; pour un autre classeur, la note dit que les équations ne sont pas recalées | `idee-1-prevision` (`prevRecaler`) | Le test de la page redonne le protocole strict à l'identique (écart 0 sur toutes les paires) : erreur médiane 19,4 / **20,0** / 19,7 % à 3 / 6 / 12 mois, au lieu de 18,0 / 18,6 / 18,8 % annoncés avant ; séries nettement meilleures que la naïve **34** au lieu de 43 |
+| Fourchette recalibrée par prédiction conforme, avec les seules prévisions passées dont le réel était connu | `idee-1-prevision` (`prevLambdas`, `prevRecalibrer`) | Couverture 81,4 / **81,1** / 78,5 % à 3 / 6 / 12 mois (76,9 / 76,5 / 76,1 % pour la fourchette du modèle mesurée honnêtement) |
+| Colonnes `DJ17`, `HDD` reconnues comme degrés-jours | `idee-6-integration` | Les 13 colonnes `DJ10` à `DJ22` du fichier hebdomadaire sont proposées comme facteurs |
+
+Écarts avec la section 5 : la couverture est un peu plus basse que les 81,7 % du laboratoire parce que la page recalibre avec les seules prévisions de son propre test (au moins un an de facteurs derrière chaque origine), alors que le laboratoire prenait aussi des origines plus anciennes ; à 12 mois, il reste moins de prévisions passées pour recalibrer (78,5 %). Le calendrier imposé n'est pas reporté : pour un site français, il faut choisir quoi imposer (jours fériés, jours ouvrés, arrêts de production), ce qui reste à décider.
+
+Limite introduite : comme toute période manquante, un relevé écarté au milieu d'une dérive en cours coupe l'épisode en deux pour la page Dérives ; la projection repose alors sur la partie la plus récente.
 
 ## Source des données
 

@@ -281,7 +281,7 @@ function drvRepliEvaluation(ou) {
 function drvConstat(D) {
   const eps = D.episodes, avecSite = new Set(D.analyses.filter(A => A.serie.groupe === "site").map(A => A.serie.energie));
   const comptes = eps.filter(ep => ep.groupe === "site" || !avecSite.has(ep.energie)), ouverts = eps.filter(ep => ep.ouvert);
-  const surEnCours = comptes.filter(ep => ep.ouvert && ep.ecart > 0), cout3 = surEnCours.map(ep => coutDe(ep.energie, projectionDe(ep).wh3mois)).filter(v => v != null);
+  const surEnCours = comptes.filter(ep => ep.ouvert && ep.ecart > 0), cout3 = surEnCours.map(ep => coutDe(ep.energie, projectionDe(ep).wh3mois));   // un coût total seulement si chaque dérive a un prix
   const nbSur = ouverts.filter(ep => ep.ecart > 0).length, candidats = surEnCours.length ? surEnCours : ouverts.filter(ep => ep.ecart > 0);
   const lourde = candidats.map(ep => ({ ep, p: projectionDe(ep) })).sort((x, y) => y.p.wh3mois - x.p.wh3mois)[0] || null;
   let phrase = !ouverts.length ? "Aucune dérive en cours."
@@ -290,7 +290,7 @@ function drvConstat(D) {
     : pluriel(ouverts.length, "dérive") + " en cours, dont " + pluriel(nbSur, "surconsommation") + ".";
   if (lourde) { const c = coutDe(lourde.ep.energie, lourde.p.parPeriode);
     phrase += " La plus lourde, " + lourde.ep.serie + ", " + (c == null ? "dépasse sa référence de " + fmtEnergie(lourde.p.parPeriode) : "coûte " + fmtEuros(c)) + " par " + NOM_PAS[lourde.p.pas] + " depuis " + lourde.ep.libDebut + "."; }
-  return { alerte: nbSur > 0, phrase, cout3: cout3.length ? somme(cout3) : null, plusieurs: surEnCours.length > 1, lourde: lourde ? lourde.ep : null, nbSur, nbOuverts: ouverts.length };
+  return { alerte: nbSur > 0, phrase, cout3: cout3.length && cout3.every(v => v != null) ? somme(cout3) : null, plusieurs: surEnCours.length > 1, lourde: lourde ? lourde.ep : null, nbSur, nbOuverts: ouverts.length };
 }
 /* Les cartes d'origine de la détection (graphiques, tableaux, hypothèses), rendues par pageDerives sans filtre ni période.
    Tableaux et tuiles : toutes les séries. Graphiques : la série suivie, avec un second appel si ce n'est pas celle que pageDerives a choisie. */
