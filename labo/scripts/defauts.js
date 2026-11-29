@@ -44,7 +44,7 @@ async function test() {
   decrire(await integrer("hebdo_6412.csv", __CSV1.split("\\n").filter(l => !l.startsWith(isoJour(etat.modele.dates[j]))).join("\\n"), regleSite));
   dire("### D. Tous les compteurs du bâtiment : ElImp et HtTot généraux (Site), les autres en usages suivis (UES)");
   decrire(await integrer("hebdo_complet_6412.csv", __CSV2, regleSite));
-  dire("### E. Comme D, avec un prix saisi pour la chaleur (60 €/MWh) : la phrase ne change pas");
+  dire("### E. Comme D, avec un prix saisi pour la chaleur (60 €/MWh)");
   valoSaisie = { Chaleur: { prix: 60, fe: 0.05 } }; accMemo = null;
   decrire(accCalcul());
   valoSaisie = {};
@@ -59,6 +59,6 @@ const out = execFileSync(process.execPath, [path.join(RACINE, "outillage", "banc
 fs.rmSync(dossier, { recursive: true, force: true });
 const lignes = JSON.parse(out.split("\n").find(l => l.startsWith("@@")).slice(2));
 const texte = ["# Défauts de la Vue d'ensemble reproduits sur le bâtiment 6412 (généré par `labo/scripts/defauts.js`)", "",
-  "Textes tels que la page les produit (`accTitre`, `accSous`, `accBilan`, `accAtterrissage`, `accDerives`), sur les données hebdomadaires de `convertir.py`. Analyse et correctifs : `labo/RAPPORT.md`, section 6.", ...lignes.flatMap(l => l.startsWith("###") ? ["", l] : [l])].join("\n") + "\n";
+  "Textes tels que la page les produit (`accTitre`, `accSous`, `accBilan`, `accAtterrissage`, `accDerives`), sur les données hebdomadaires de `convertir.py`. Depuis le report des correctifs dans la plateforme (28 novembre 2026), ce fichier montre la page corrigée ; les textes d'avant (« 440 % », « 0 Wh par mois ») et l'analyse sont dans `labo/RAPPORT.md`, section 6.", ...lignes.flatMap(l => l.startsWith("###") ? ["", l] : [l])].join("\n") + "\n";
 fs.writeFileSync(path.join(RES, "DEFAUTS.md"), texte);
 console.log(texte);

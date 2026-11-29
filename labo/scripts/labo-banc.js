@@ -221,17 +221,18 @@ async function test() {
     // origines calculées : toutes celles d'au moins 40 semaines d'historique (les plus anciennes servent au recalibrage de la fourchette)
     const toutes = [...new Set(obs.slice(0, -1).filter(o => m.dates[o] - m.dates[0] >= 40 * 7 * JOUR && nmaxDe(o) > 0).concat(U))].sort((a, b) => a - b);
 
-    // 2. contrôle « tel quel » : avec les équations de l'outil, labPrevoir redonne les paires de prevRetro
-    {
-      const e = L.eq[i], F = m.facteurs.map((f, k) => ({ nom: f.nom, x: L.X.map(r => r[k]) })), fit = { c: e.b1, b: e.c1, err: sr.err[RANG.week] };
+    // 2. contrôle « outil = strict » : depuis le report des corrections, prevRetro recale le modèle à chaque origine (prevRecaler) ;
+    //    sa prévision centrale et la fourchette du modèle (avant recalibrage) doivent redonner celles du protocole strict du script
+    const controleOutil = Pts => {
       let pire = 0, nb = 0;
       const R = prevRetro(sr, LAB.horizons[LAB.horizons.length - 1], false);
-      if (R.possible) for (const o of [...new Set(R.paires.map(p => p.o))].slice(0, 12)) {
-        const P = labPrevoir(D, o, R.n, F, fit);
-        for (const p of R.paires.filter(q => q.o === o)) { for (const [a, b] of [[P.central[p.k - 1], p.central], [P.bas[p.k - 1], p.bas], [P.haut[p.k - 1], p.haut]]) pire = Math.max(pire, Math.abs(a - b) / Math.max(1, Math.abs(b))); nb++; }
+      if (R.possible) for (const p of R.paires) {
+        const P = Pts.res.get(p.o); if (!P || P.central[p.k - 1] == null) continue;
+        for (const [a, b] of [[P.central[p.k - 1], p.central], [P.bas[p.k - 1], p.basModele], [P.haut[p.k - 1], p.hautModele]]) pire = Math.max(pire, Math.abs(a - b) / Math.max(1, Math.abs(b)));
+        nb++;
       }
       labSortie(Object.assign({ type: "controle", nom: "tel_quel", pire, nb }, base));
-    }
+    };
 
     // 3. variantes, protocole strict
     const naive = new Map();
@@ -254,6 +255,7 @@ async function test() {
       const r = { res, infos }; cachePoints.set(cle, r);
       return r;
     };
+    controleOutil(points({ meteo: "dj17", cal: null }));
     // contrôle « strict » : la vraie fonction prevPrevoir, avec l'équation recalée à l'origine, redonne labPrevoir (variante actuelle)
     {
       const Pts = points({ meteo: "dj17", cal: null }), garde = { eq: L.eq[i], X: L.X, ref: sr.ref, err: sr.err };
