@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Témoin du banc de bout en bout</title>
+<!-- Page volontairement fautive : outillage/e2e/temoin.mjs vérifie que chaque défaut ci-dessous est détecté, avec son compte exact. -->
+<style>body { margin: 0; font: 14px sans-serif; } .large { width: 2000px; height: 20px; background: #ddd; }</style>
+</head>
+<body>
+  <h1>Premier titre</h1>
+  <h1>Second titre</h1>                                       <!-- défaut : 2 h1 -->
+  <button type="button"></button>                            <!-- défaut : bouton sans nom -->
+  <button type="button" aria-label="Bouton nommé"></button>
+  <input type="text" placeholder="le placeholder ne suffit pas"> <!-- défaut : champ sans nom -->
+  <label>Champ nommé <input type="text"></label>
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10">  <!-- défaut : image sans alt -->
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10" alt="Image nommée">
+  <svg role="img" width="10" height="10"><rect width="10" height="10"/></svg>  <!-- défaut : svg role=img sans nom -->
+  <svg role="img" width="10" height="10" aria-label="Dessin nommé"><rect width="10" height="10"/></svg>
+  <div id="double">un</div><div id="double">deux</div>    <!-- défaut : id en double -->
+  <div class="large"></div>                                   <!-- défaut : débordement horizontal -->
+  <script>
+    console.error("erreur de console plantée par le témoin");                  // défaut : console.error
+    setTimeout(() => { throw new Error("exception plantée par le témoin"); }, 0);  // défaut : exception non rattrapée
+    fetch("https://exemple.invalid/").catch(() => {});                       // défaut : requête externe (doit être bloquée par le banc)
+  </script>
+</body>
+</html>
