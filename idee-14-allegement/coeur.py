@@ -33,4 +33,8 @@ def patch(js, remplacer):
                    'return algArborescence(totalSite, algParts, [filtres, h("div", { class: "tuiles" }, tuile("Consommation totale du site')
     js = remplacer(js, '''fmtDate(etat.de) + " au " + fmtDate(etat.a), true)), h("div", { class: "grille" }, cartes)];''',
                    '''fmtDate(etat.de) + " au " + fmtDate(etat.a), true)), h("div", { class: "grille" }, cartes)]);''')
+    # 5. Filtre « Du / au » (filtresCommuns) : le <label> qui enveloppe les deux champs ne nomme que le premier ; chaque date reçoit son nom.
+    #    Trouvé par le parcours de bout en bout dans Chrome (outillage/e2e) ; h() traduit aria-label (ajouterTraductions dans module.js).
+    js = remplacer(js, 'h("input", { type: "date", value: isoJour(etat.de), ', 'h("input", { type: "date", "aria-label": "Début de la période", value: isoJour(etat.de), ')
+    js = remplacer(js, 'h("input", { type: "date", value: isoJour(etat.a), ', 'h("input", { type: "date", "aria-label": "Fin de la période", value: isoJour(etat.a), ')
     return js

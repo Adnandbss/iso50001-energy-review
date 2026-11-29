@@ -774,6 +774,95 @@ body.ia-modal { overflow: hidden; }
 @media (max-width: 700px) { .alg-reponse .titre { font-size: 19px; } }
 
 
+/* ==== module : idee-16-mesure ==== */
+/* Module « Mesure et vérification » (idee-16-mesure) : pastilles ASHRAE G14, incertitude des économies, tableau par modèle.
+   Couleurs du thème seulement (--moins : ce qui va bien, --plus : ce qui coûte) ; le texte reste à l'encre, la couleur est portée par la puce et le filet. */
+.mv-pastille { display: inline-flex; align-items: center; gap: .4em; padding: .05em .65em; border-radius: 999px; border: 1px solid var(--bord); color: var(--encre); font-size: .85em; line-height: 1.55; white-space: nowrap; vertical-align: baseline; }
+.mv-pastille::before { content: ""; flex: none; width: .55em; height: .55em; border-radius: 50%; background: var(--encre2); }
+.mv-pastille.ok { border-color: color-mix(in srgb, var(--moins) 55%, transparent); background: color-mix(in srgb, var(--moins) 12%, transparent); }
+.mv-pastille.ok::before { background: var(--moins); }
+.mv-pastille.ko { border-color: color-mix(in srgb, var(--plus) 55%, transparent); background: color-mix(in srgb, var(--plus) 12%, transparent); }
+.mv-pastille.ko::before { background: var(--plus); }
+.mv-pastille.nc::before { background: transparent; box-shadow: inset 0 0 0 1px var(--encre2); }
+.mv-tuile-det { display: block; white-space: normal; overflow-wrap: anywhere; }
+.mv-details { margin-top: 4px; }
+.mv-details > summary { cursor: pointer; color: var(--encre2); font-size: .9em; }
+.mv-details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+.mv-details p, .mv-note { margin: .4em 0 0; color: var(--encre2); font-size: .85em; line-height: 1.45; max-width: 70ch; }
+.mv-incertitude { display: block; margin-top: 2px; color: var(--encre2); font-size: .85em; font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: 0; }
+.mv-incertitude.mv-nc { font-style: italic; }
+.mv-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; color: var(--encre2); font-size: .9em; }
+.mv-vue .mv-pastille { white-space: normal; }
+.mv-table { margin-top: 14px; }
+.mv-table h3 { margin: 0 0 6px; font-size: 1em; }
+.mv-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) { .mv-pastille { white-space: normal; } }
+
+
+/* ==== module : idee-17-carbone ==== */
+/* Module Carbone (préfixe cb) : carte des émissions (Vue d'ensemble, Revue) et hypothèses (page Dérives). Variables du coeur et du module Design. */
+.cb-bilan { background: var(--surface); border: 1px solid var(--bord); border-radius: 14px; box-shadow: var(--dsn-ombre, none); padding: 18px 20px; min-width: 0; margin: 16px 0; }
+.cb-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.cb-tete h2 { font: 600 15px/1.3 var(--f-texte); margin: 0; }
+.cb-periode { margin: 0; font-size: 12.5px; color: var(--muet); }
+.cb-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cb-chiffre { background: var(--creux); border: 1px solid var(--grille); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.cb-lib { font-size: 12.5px; font-weight: 600; color: var(--encre2); }
+.cb-val { font: 500 24px/1.2 var(--f-chiffre, var(--f-texte)); letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--encre); }
+.cb-methode { font-size: 12px; color: var(--muet); margin-top: 6px; overflow-wrap: anywhere; }
+.cb-incomplet { display: inline-block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--critique); }
+.cb-amont { font-size: 12.5px; color: var(--encre2); margin: 12px 0 0; }
+.cb-avert { margin: 10px 0 0; padding: 8px 12px 8px 28px; border-left: 3px solid var(--alerte); background: var(--voile); border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--encre2); }
+.cb-avert li + li { margin-top: 3px; }
+.cb-pied { margin: 10px 0 0; }
+.cb-sous, .cb-detail { white-space: nowrap; }
+/* Hypothèses carbone, dans la carte « Coût et carbone : hypothèses » */
+.cb-hypotheses { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bord); min-width: 0; }
+.cb-hypotheses h3 { font: 600 14px/1.3 var(--f-texte); margin: 0 0 6px; }
+.cb-energie { margin: 10px 0 0; min-width: 0; }
+.cb-nom { margin: 0 0 6px; font-size: 13px; color: var(--encre2); }
+.cb-filtres { margin-bottom: 6px; align-items: flex-end; }
+.cb-filtre { min-width: 0; max-width: 100%; }
+.cb-casse { text-transform: none; letter-spacing: 0; }
+.cb-champ { width: 9em; max-width: 100%; }
+.cb-note { margin: 4px 0; flex: 1 1 240px; min-width: 0; }
+.cb-table { max-width: 100%; overflow-x: auto; }
+.cb-table table { border-collapse: collapse; font-size: 12.5px; }
+.cb-table th, .cb-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--grille); vertical-align: middle; }
+.cb-table .cb-champ { width: 7.5em; }
+.cb-source { color: var(--muet); max-width: 16em; }
+.cb-rapprochement { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--encre2); }
+@media (max-width: 640px) {
+  .cb-trois { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cb-bilan { padding: 14px; }
+  .cb-val { font-size: 21px; }
+  .cb-filtres > .cb-filtre { flex: 1 1 100%; }
+  .cb-champ { width: 100%; }
+  .cb-table .cb-champ { width: 6.5em; }
+}
+@media print { .cb-bilan { box-shadow: none; break-inside: avoid; } .cb-pied { display: none; } }
+
+
+/* ==== module : idee-18-meteo ==== */
+/* Module « Degrés-jours automatiques » (préfixe met) : carte de l'intégration, avis d'envoi, liste des lieux. Variables du thème : clair et sombre. */
+.met .met-champs input[type="text"] { width: 220px; max-width: 100%; }
+.met input.met-coord { width: 130px; }
+.met-lieux { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.met-lieux .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; white-space: normal; max-width: 100%; }
+.met-lieux .btn[aria-pressed="true"] { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.met-pli { font-size: 12px; color: var(--encre2); font-variant-numeric: tabular-nums; }
+.met-url, .met-url code { overflow-wrap: anywhere; word-break: break-all; }
+.met-url code { font-size: 12px; }
+.met-avis details { margin: 6px 0; }
+.met-avis summary { cursor: pointer; color: var(--encre2); }
+.met-constat, .met-prov { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--bord); font-size: 13px; max-width: 110ch; }
+.met-source a { color: inherit; text-decoration: underline; }
+@media (max-width: 480px) {
+  .met .met-champs input[type="text"], .met input.met-coord, .met input.met-base { width: 100%; }
+  .met-lieux .btn { width: 100%; }
+}
+
+
 /* ==== module : idee-15-design ==== */
 /* ============================================================================
    Module « Design » (dsn) : direction artistique « Signal ». Fond presque blanc, trame de points en haut du contenu,
@@ -1072,7 +1161,7 @@ const PAIRES = [
   // accueil
   ["Déposez ici le classeur Excel de la revue (SER PBI), ou choisissez-le.", "Drop the review's Excel workbook (SER PBI) here, or choose it."], ["Choisir le classeur Excel", "Choose the Excel workbook"],
   ["Ce que lit la page : ", "What the page reads: "], ["les feuilles CONSO, FACTEURS INF, EQUATION, EQUATION 2 et WIKI. Le calcul du modèle se fait ici ; les feuilles TEMPLATE et la macro ne sont plus nécessaires.", "the CONSO, FACTEURS INF, EQUATION, EQUATION 2 and WIKI sheets. The model is computed here; the TEMPLATE sheets and the macro are no longer needed."],
-  ["Confidentialité : ", "Privacy: "], ["le fichier est lu par votre navigateur et n'est envoyé nulle part. Exceptions, uniquement après votre accord explicite, donné dans les réglages d'IA (un accord, fonction par fonction) ou sur la page concernée, et vers l'API d'IA que vous choisissez (Google Gemini ou Anthropic) : l'instruction d'une dérive, la veille, la revue et l'évaluation envoient des valeurs du classeur ; le simulateur envoie la phrase que vous écrivez, avec les noms et les plages des facteurs ; l'intégration d'un fichier envoie les intitulés des colonnes et quelques valeurs.", "the file is read by your browser and is sent nowhere. One exception: on the Investigation page, having the AI investigate an episode sends values to the AI API you choose (Google Gemini or Anthropic), only after your explicit consent."],
+  ["Confidentialité : ", "Privacy: "], ["le fichier est lu par votre navigateur et n'est envoyé nulle part. Exceptions, uniquement après votre accord explicite, donné dans les réglages d'IA (un accord, fonction par fonction) ou sur la page concernée, et vers l'API d'IA que vous choisissez (Google Gemini ou Anthropic) : l'instruction d'une dérive, la veille, la revue et l'évaluation envoient des valeurs du classeur ; le simulateur envoie la phrase que vous écrivez, avec les noms et les plages des facteurs ; l'intégration d'un fichier envoie les intitulés des colonnes et quelques valeurs. Hors IA, et après un accord donné sur la page Intégration : la recherche de degrés-jours envoie à Open-Meteo le nom de ville ou les coordonnées que vous saisissez et les dates de début et de fin, rien du fichier.", "the file is read by your browser and is sent nowhere. One exception: on the Investigation page, having the AI investigate an episode sends values to the AI API you choose (Google Gemini or Anthropic), only after your explicit consent."],
   // filtres
   ["Consommation du site", "Site meter"], ["Usage (UES)", "Use (SEU)"], ["Période", "Period"], ["Tout", "All"], ["Du / au", "From / to"], ["Affichage par", "View by"], ["Semaine", "Week"], ["Mois", "Month"], ["Année", "Year"], ["Jour", "Day"],
   ["Comparer à", "Compare with"], ["Référence", "Baseline"], ["Année précédente", "Previous year"], ["Écart en", "Gap in"], ["Énergie", "Energy"], ["Seuil d'alerte", "Alert threshold"],
@@ -1947,8 +2036,8 @@ function filtresCommuns(avecGranularite) {
   const out = [
     filtre("Période", segments([{ v: "*", t: "Tout" }].concat(ans.map(a => ({ v: a, t: String(a) }))), courant, v => { if (v === "*") { etat.de = m.debut; etat.a = m.fin; } else { [etat.de, etat.a] = bornes(v); } rendre(); })),
     filtre("Du / au", h("span", { class: "dates" },
-      h("input", { type: "date", value: isoJour(etat.de), min: isoJour(m.debut), max: isoJour(m.fin), onchange: e => lire(e, "de") }), "→",
-      h("input", { type: "date", value: isoJour(etat.a), min: isoJour(m.debut), max: isoJour(m.fin), onchange: e => lire(e, "a") })))
+      h("input", { type: "date", "aria-label": "Début de la période", value: isoJour(etat.de), min: isoJour(m.debut), max: isoJour(m.fin), onchange: e => lire(e, "de") }), "→",
+      h("input", { type: "date", "aria-label": "Fin de la période", value: isoJour(etat.a), min: isoJour(m.debut), max: isoJour(m.fin), onchange: e => lire(e, "a") })))
   ];
   if (avecGranularite) {
     const options = [{ v: "day", t: "Jour" }, { v: "week", t: "Semaine" }, { v: "month", t: "Mois" }, { v: "year", t: "Année" }].filter(o => RANG[o.v] >= RANG[m.pasFin]);
@@ -2005,6 +2094,7 @@ function pageNiveau(groupe) {
     tuile("Écart", fmtEnergie(ecart, true), partiel ? h("span", null, sens, " · périodes comparables") : sens),
     tuile("Écart relatif", fmtPct(pct, true), versRef ? "réel par rapport au modèle" : "réel par rapport à N-1"),
     tuile("R² du modèle", sr.r2 == null ? "–" : nf(sr.r2, 3), erreur > 0 ? "erreur ± " + fmtPct(erreur) + " (" + NOM_PAS[nomErr] + ")" : "erreur non renseignée"),
+    typeof mvTuile === "function" ? mvTuile(sr) : null,
     bande ? tuile("Hors tunnel", hors + " / " + compares, "seuil ± " + seuil + (seuil > 1 ? " écarts-types" : " écart-type") + " · attendu par hasard : environ 1 période sur " + (seuil > 1 ? "20" : "3")) : null);
 
   if (!lib.length) return [filtres, rares, tuiles, h("div", { class: "vide" }, "Aucune donnée sur la période choisie.")];
@@ -3574,7 +3664,7 @@ function accueil() {
     etat.erreur ? h("div", { class: "erreur" }, etat.erreur) : null,
     h("div", { class: "aide" },
       h("p", null, h("b", null, "Ce que lit la page : "), "les feuilles CONSO, FACTEURS INF, EQUATION, EQUATION 2 et WIKI. Le calcul du modèle se fait ici ; les feuilles TEMPLATE et la macro ne sont plus nécessaires."),
-      h("p", null, h("b", null, "Confidentialité : "), "le fichier est lu par votre navigateur et n'est envoyé nulle part. Exceptions, uniquement après votre accord explicite, donné dans les réglages d'IA (un accord, fonction par fonction) ou sur la page concernée, et vers l'API d'IA que vous choisissez (Google Gemini ou Anthropic) : l'instruction d'une dérive, la veille, la revue et l'évaluation envoient des valeurs du classeur ; le simulateur envoie la phrase que vous écrivez, avec les noms et les plages des facteurs ; l'intégration d'un fichier envoie les intitulés des colonnes et quelques valeurs.")));
+      h("p", null, h("b", null, "Confidentialité : "), "le fichier est lu par votre navigateur et n'est envoyé nulle part. Exceptions, uniquement après votre accord explicite, donné dans les réglages d'IA (un accord, fonction par fonction) ou sur la page concernée, et vers l'API d'IA que vous choisissez (Google Gemini ou Anthropic) : l'instruction d'une dérive, la veille, la revue et l'évaluation envoient des valeurs du classeur ; le simulateur envoie la phrase que vous écrivez, avec les noms et les plages des facteurs ; l'intégration d'un fichier envoie les intitulés des colonnes et quelques valeurs. Hors IA, et après un accord donné sur la page Intégration : la recherche de degrés-jours envoie à Open-Meteo le nom de ville ou les coordonnées que vous saisissez et les dates de début et de fin, rien du fichier.")));
   return h("div", null, zone, ACCUEIL_MODULES.map(f => f()), h("details", { class: "guide-accueil" }, h("summary", null, "Mode d'emploi"), contenuGuide(false)));
 }
 
@@ -3599,7 +3689,7 @@ function copieFigee() {
   clone.querySelector("#app").replaceChildren();
   clone.querySelector("#tip").replaceChildren();
   clone.querySelectorAll("input[type=file]").forEach(n => n.remove());
-  const donnees = { fichier: etat.fichier, date: new Date().toLocaleDateString("fr-FR"), d1904: d1904Charge, grilles: grillesChargees, valo: valoSaisie, langue: LANGUE };
+  const donnees = { fichier: etat.fichier, date: new Date().toLocaleDateString("fr-FR"), d1904: d1904Charge, grilles: grillesChargees, valo: valoSaisie, cb: typeof cbAGarder === "function" ? cbAGarder() : null, langue: LANGUE };
   clone.querySelector("#donnees-figees").textContent = JSON.stringify(donnees).replace(/</g, "\\u003c");
   const blob = new Blob(["<!doctype html>\n" + clone.outerHTML], { type: "text/html" });
   const a = h("a", { href: URL.createObjectURL(blob), download: "Revue énergétique - " + etat.fichier.replace(/\.[^.]+$/, "") + " - " + isoJour(Date.now()) + ".html" });
@@ -4806,6 +4896,9 @@ function simLigneFacteur(sc, k, res) {
   const poser = nv => { sc.reglages[f.nom] = Object.assign({}, r, nv); rendre(); };
   const puce = (t, type, v) => h("button", { type: "button", class: "btn petit", "aria-pressed": String(actif && r.type === type && r.v === v), onclick: () => poser({ type, v }) }, t);
   const nbModeles = sim.eq.series.filter(e => e.ok && e.coef.some(c => c[k] !== 0)).length, chiffre = r.type === "pct" || r.type === "abs";
+  // Liste d'unité : second champ du libellé « Variation », que le <label> ne nomme pas ; elle reçoit son propre nom.
+  const unite = liste([{ v: "pct", t: "%" }, { v: "abs", t: "unités, à chaque période" }], r.type === "abs" ? "abs" : "pct", v => poser({ type: v, v: chiffre ? r.v : 0 }));
+  unite.setAttribute("aria-label", Lg("Unité de la variation de " + f.nom, "Unit of the change of " + f.nom));
   return h("div", { class: "sim-facteur" },
     h("div", { class: "sim-nom" }, h("b", null, f.nom), h("small", null, !hst.n ? "aucune valeur dans l'historique" : Lg("observé de " + nf(hst.min, 2) + " à " + nf(hst.max, 2) + " ; présent dans " + nbModeles + " modèle(s)", "observed from " + nf(hst.min, 2) + " to " + nf(hst.max, 2) + "; used in " + nbModeles + " model(s)"))),
     h("div", { class: "filtres" },
@@ -4813,7 +4906,7 @@ function simLigneFacteur(sc, k, res) {
       filtre("Variation", h("span", { class: "dates" },
         h("input", { type: "number", step: "any", inputmode: "decimal", value: chiffre && r.v ? String(r.v) : "", placeholder: "0", "aria-label": Lg("Variation de ", "Change of ") + f.nom,
           onchange: e => { const x = Number(e.target.value); poser({ type: chiffre ? r.type : "pct", v: e.target.value.trim() === "" || !isFinite(x) ? 0 : chiffre && r.type === "abs" ? x : Math.max(-100, x) }); } }),
-        liste([{ v: "pct", t: "%" }, { v: "abs", t: "unités, à chaque période" }], r.type === "abs" ? "abs" : "pct", v => poser({ type: v, v: chiffre ? r.v : 0 })))),
+        unite)),
       filtre("Appliquée", liste(["tout", "hiver", "ete"].map(v => ({ v, t: simSaison(v) })), r.saison, v => poser({ saison: v }))),
       actif ? h("button", { class: "lien", onclick: () => { delete sc.reglages[f.nom]; rendre(); } }, "Effacer") : null),
     !actif ? null : h("div", { class: "note" + (ex ? " attention" : "") }, simDecrire(f.nom, r) + ". ",
@@ -6715,7 +6808,8 @@ function itgAnalyser(lignes, sep) {
     T.pas = med <= 1.5 ? "day" : med <= 10 ? "week" : "month";
     if (trous) T.avert.push(["trous", trous]);
     if (med < 0.9) T.bloquants.push(["infra", Math.round(med * 1440)]);
-    if (d[n - 1] - d[0] < 365 * JOUR) T.avert.push(["court", Math.max(1, Math.round((d[n - 1] - d[0]) / JOUR / 30.4))]);
+    const duree = (d[n - 1] - d[0]) / JOUR + med; // durée couverte, dernière période comprise : 365 jours du 1er janvier au 31 décembre
+    if (duree < 365 - med / 2) T.avert.push(["court", Math.max(1, Math.floor(duree / 30.4375))]);
   }
   return T;
 }
@@ -7524,10 +7618,13 @@ function accTableau(d, sujet) {
       h("td", null, h("button", { class: "lien acc-nom", type: "button", title: accT("Voir cette dérive sur la page Dérives", "See this drift on the Drifts page"), onclick: () => { accOuvrirDerive(x.ep); aller("derives"); } }, x.ep.serie),
         h("span", { class: "acc-sous-ligne" }, (x.ep.groupe === "site" ? "Site" : "UES") + " · " + x.ep.energie + (x.ep.groupe === "ues" && sites.has(x.ep.energie) ? Lg(" · compris dans le compteur général", " · included in the main meter") : ""))),
       h("td", { "data-lib": tr(accT("Depuis", "Since")) }, x.ep.libDebut, h("span", { class: "acc-sous-ligne" }, fmtPct(x.ep.pct, true))),
-      h("td", { "data-lib": tr(accT("Coût / mois", "Cost / month")) }, accMontant(x)),
+      h("td", { "data-lib": tr(accT("Coût / mois", "Cost / month")) }, accMontant(x),
+        typeof mvCoutNoeud === "function" ? mvCoutNoeud(x) : null,                                                  // incertitude ASHRAE G14 (module 16)
+        typeof cbSousLigneCo2 === "function" ? cbSousLigneCo2(x) : null),                                           // CO2e par mois (module 17)
       h("td", { "data-lib": tr(accT("Statut", "Status")) }, x.instruit ? accPastille("vert", accT("fiche rédigée", "report written")) : accPastille("rouge", accT("à traiter", "to handle"))),
       avecGain ? h("td", { class: "acc-gain", "data-lib": tr(accT("Gain si corrigée (12 mois)", "Gain if fixed (12 months)")) }, h("button", { class: "lien acc-gain-lien", type: "button", "aria-pressed": String(!!choisi), title: accT("Voir ce gain dans « Si on corrige »", "Show this gain in “If it is fixed”"), onclick: () => { dsn.sujet = dsnCleEp(x.ep); rendre(); } },
-        G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh)), h("span", { class: "acc-sous-ligne" }, dsnNomMethode(G))) : null,
+        G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh)), h("span", { class: "acc-sous-ligne" }, dsnNomMethode(G)),
+        typeof mvGainNoeud === "function" ? mvGainNoeud(G, true) : null) : null,                                    // incertitude ASHRAE G14 (module 16)
       h("td", { class: "acc-action" }, h("button", { class: "btn petit", type: "button", onclick: () => accInstruire(x.ep) }, x.instruit ? accT("Voir la fiche", "See the report") : accT("Instruire", "Investigate"))));
   });
   const entetes = [accT("Dérive", "Drift"), accT("Depuis", "Since"), accT("Coût / mois", "Cost / month"), accT("Statut", "Status"), avecGain ? accT("Gain si corrigée (12 mois)", "Gain if fixed (12 months)") : null, h("span", { class: "dsn-cache" }, accT("Action", "Action"))].filter(Boolean);
@@ -7564,6 +7661,7 @@ function accPage() {
   const cQual = accCarteChiffre("acc-qual", accT("Modèles de référence fiables", "Reliable baseline models"), Q.fiables + " / " + Q.total, "R² ≥ " + nf(ACC_R2, 2),
     Q.faibles.length ? accPastille("rouge", Lg(Q.faibles.length + " à revoir", Q.faibles.length + " to review")) : accPastille("vert", accT("● tous fiables", "● all reliable")),
     (Q.r2Median != null ? Lg("R² médian ", "median R² ") + nf(Q.r2Median, 2) : "") + (Q.errMediane != null ? Lg(" · erreur ± ", " · error ± ") + fmtPct(Q.errMediane) : ""));
+  if (typeof mvVueEnsemble === "function") { const x = mvVueEnsemble(); if (x) cQual.append(x); }                // critères ASHRAE G14 (module 16)
   // dérives qui coûtent le plus, et ce que rapporte la correction de la plus coûteuse (ou de celle choisie dans le tableau)
   const sujet = d.liste.length && typeof dsnCarteCorrige === "function" ? (d.liste.find(x => dsnCleEp(x.ep) === dsn.sujet) || d.liste[0]).ep : null;
   const corrige = sujet ? dsnCarteCorrige(sujet, d.liste.map(x => x.ep)) : null;
@@ -7575,6 +7673,7 @@ function accPage() {
       h("button", { class: "btn petit" + (x === K.actions[0] ? " principal" : ""), type: "button", onclick: x.faire }, x.bouton)))));
   const note = repli("acc-methode", null, accT("Méthode (chaque chiffre vient des pages Dérives et Prévision) : écart = réel − référence sur les 12 derniers mois des compteurs de niveau Site (à défaut, des UES) ; coût et CO₂e avec les hypothèses de la page Dérives. Coût par mois d'une dérive en cours = projection sur 3 mois de la page Dérives ÷ 3 : ce n'est pas une prévision. Atterrissage = page Prévision, réglages par défaut (dérive non prolongée), fourchette à 80 %. Modèle fiable : erreur renseignée et R² d'au moins 0,75.",
     "Method (every figure comes from the Drifts and Forecast pages): gap = actual − baseline over the last 12 months of the site-level meters (otherwise the SEUs); cost and CO₂e use the Drifts page's assumptions. Monthly cost of an ongoing drift = the Drifts page's 3-month projection ÷ 3: it is not a forecast. Landing = Forecast page, default settings (drift not extended), 80% range. Reliable model: error filled in and R² of at least 0.75."));
+  if (typeof mvTableau === "function") { const x = mvTableau(); if (x) note.lastChild.append(x); }               // tableau ASHRAE G14 par modèle (module 16)
   return [h("div", { class: "acc-vue" }, titre, barre,                // la réponse d'abord dans le document ; la barre s'affiche au-dessus (CSS)
     h("div", { class: "acc-trois" }, cEcart, cAtt, cQual),
     // deux colonnes qui remplissent la largeur : à gauche les dérives et la suite à donner, à droite « si on corrige »
@@ -8875,7 +8974,7 @@ function drvLigne(l) {
       h("span", { class: "drv-periode" }, veiLib(ep), ep.ouvert ? [" ", h("span", { class: "en-cours" }, "en cours")] : null),
       h("span", { class: "drv-nb" }, h("span", { class: "fleche " + (ep.ecart > 0 ? "plus" : "moins") }, ep.ecart > 0 ? "▲" : "▼"), fmtEnergie(ep.ecart, true), h("span", { class: "drv-pct" }, " " + fmtPct(ep.pct, true))),
       h("span", { class: "drv-nb" }, e.cout == null ? "–" : fmtEuros(e.cout, true),
-        e.cout3 != null ? h("span", { class: "vei-detail" }, Lg("+ 3 mois : ", "+ 3 months: ") + fmtEuros(e.cout3, true)) : null),
+        e.cout3 != null ? h("span", { class: "vei-detail" }, Lg("+ 3 mois : ", "+ 3 months: ") + fmtEuros(e.cout3, true)) : null, typeof cbDetailCo2 === "function" ? cbDetailCo2(ep) : null),
       h("span", { class: "drv-statut drv-" + E.c }, E.t),
       h("span", { class: "drv-action" }, action)),
     ouverte ? drvDetail(l) : null);
@@ -9196,6 +9295,1199 @@ function algArborescence(totalSite, parts, page) {
   return [algReponse(titre, suite, ecarts.length > 0)].concat(page);
 }
 
+/* Noms des deux champs du filtre « Du / au », posés par coeur.py (le <label> commun ne nommait que le premier). */
+ajouterTraductions([["Début de la période", "Start of the period"], ["Fin de la période", "End of the period"]]);
+
+
+/* ==== module : idee-16-mesure ==== */
+/* ============================================================================
+   Module « Mesure et vérification » (idee-16-mesure, préfixe mv)
+   Indicateurs de calage des modèles de référence au sens de l'ASHRAE Guideline 14-2014 (CV(RMSE), NMBE, seuils mensuels 15 % / ±5 %,
+   horaires 30 % / ±10 %) et incertitude des économies (formule approchée de Reddy et Claridge 2000, reprise par G14 : facteur 1,26,
+   t de Student, autocorrélation de rang 1). Les données hebdomadaires et journalières sont agrégées en mois calendaires complets.
+   Sources, choix et limites : idee-16-mesure/NOTES.md.
+   ============================================================================ */
+const MV = { seuils: { mois: { cv: 0.15, nmbe: 0.05 }, heure: { cv: 0.30, nmbe: 0.10 } }, confiance: 0.90, moisRef: 12, facteur: 1.26, ddlMin: 1 };
+/* Texte fixe : sa traduction est déclarée là où il est écrit. */
+const mvT = (fr, en) => { if (!EN.has(fr)) ajouterTraductions([[fr, en]]); return fr; };
+let mvMemo = { modele: null, series: new Map() };
+AU_CHARGEMENT.push(() => { mvMemo = { modele: null, series: new Map() }; });
+
+/* ---- 1. Statistiques pures (sans page ni classeur) ---- */
+/* CV(RMSE) et NMBE d'ASHRAE G14-2014 : RMSE = √(Σ(yᵢ − ŷᵢ)² / (n − p)), CV = RMSE / ȳ, NMBE = Σ(yᵢ − ŷᵢ) / ((n − p) · ȳ), signe = mesuré − modélisé.
+   null si n − p < MV.ddlMin ou si la moyenne mesurée n'est pas positive (le rapport à ȳ n'a alors pas de sens). */
+function mvStats(y, yh, p) {
+  const n = y.length, ddl = n - p;
+  if (!(ddl >= MV.ddlMin) || yh.length !== n) return null;
+  const moy = y.reduce((a, v) => a + v, 0) / n;
+  if (!(moy > 0)) return null;
+  const e = y.map((v, i) => v - yh[i]);
+  let sse = 0, se = 0;
+  for (const v of e) { sse += v * v; se += v; }
+  const rmse = Math.sqrt(sse / ddl);
+  return { n, p, ddl, moy, sse, rmse, cv: rmse / moy, nmbe: se / (ddl * moy), rho: mvAutocorr(e) };
+}
+/* Autocorrélation de rang 1 des résidus : ρ = Σ eᵢ·eᵢ₋₁ / Σ eᵢ² (0 si les résidus sont tous nuls). */
+function mvAutocorr(e) {
+  let num = 0, den = 0;
+  for (let i = 0; i < e.length; i++) { den += e[i] * e[i]; if (i) num += e[i] * e[i - 1]; }
+  return den > 0 ? num / den : 0;
+}
+/* Nombre de points indépendants équivalent : n' = n(1 − ρ)/(1 + ρ) si ρ > 0, sinon n. */
+const mvNEffectif = (n, rho) => rho > 0 ? n * (1 - rho) / (1 + rho) : n;
+/* ln Γ(x) (Lanczos, g = 7, 9 coefficients), pour la bêta incomplète. */
+function mvLnGamma(x) {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - mvLnGamma(1 - x);
+  x -= 1;
+  let a = c[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+/* Bêta incomplète régularisée I_x(a, b) : fraction continue évaluée par la méthode de Lentz modifiée. */
+function mvBetaInc(a, b, x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  if (x > (a + 1) / (a + b + 2)) return 1 - mvBetaInc(b, a, 1 - x);           // la fraction converge vite de ce côté
+  const tete = Math.exp(mvLnGamma(a + b) - mvLnGamma(a) - mvLnGamma(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+  const petit = 1e-300;
+  let f = 1, C = 1, D = 0;
+  for (let i = 0; i <= 400; i++) {
+    const m = i >> 1;
+    const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+    D = 1 + num * D; if (Math.abs(D) < petit) D = petit; D = 1 / D;
+    C = 1 + num / C; if (Math.abs(C) < petit) C = petit;
+    const cd = C * D; f *= cd;
+    if (Math.abs(1 - cd) < 1e-14) break;
+  }
+  return tete * (f - 1);
+}
+/* Fonction de répartition de Student à ddl degrés de liberté. */
+function mvStudentF(t, ddl) {
+  const q = 0.5 * mvBetaInc(ddl / 2, 0.5, ddl / (ddl + t * t));
+  return t >= 0 ? 1 - q : q;
+}
+/* Quantile de Student : t tel que F(t) = prob, par bissection (prob = 0,95 pour un intervalle bilatéral à 90 %). */
+function mvStudent(prob, ddl) {
+  if (!(ddl > 0) || !(prob > 0 && prob < 1)) return null;
+  if (prob < 0.5) return -mvStudent(1 - prob, ddl);
+  let bas = 0, haut = 1;
+  while (mvStudentF(haut, ddl) < prob && haut < 1e7) haut *= 2;
+  for (let i = 0; i < 200 && haut - bas > 1e-12 * Math.max(1, haut); i++) { const mi = (bas + haut) / 2; if (mvStudentF(mi, ddl) < prob) bas = mi; else haut = mi; }
+  return (bas + haut) / 2;
+}
+/* Seuils de calage d'ASHRAE G14 selon le pas jugé : horaires pour un pas d'une heure ou moins, mensuels sinon (les pas jour et semaine sont agrégés en mois). */
+function mvSeuils(pas) {
+  return pas === "hour" ? Object.assign({ pas: "hour", nom: Lg("horaire", "hourly") }, MV.seuils.heure)
+    : Object.assign({ pas: "month", nom: Lg("mensuel", "monthly"), agrege: pas === "day" || pas === "week" }, MV.seuils.mois);
+}
+/* Verdict : CV et |NMBE| sous les seuils, bornes incluses (une tolérance de 1e-12 absorbe l'arrondi des flottants). */
+function mvVerdict(st, seuils) {
+  if (!st) return null;
+  const cvOk = st.cv <= seuils.cv + 1e-12, nmbeOk = Math.abs(st.nmbe) <= seuils.nmbe + 1e-12;
+  return { conforme: cvOk && nmbeOk, cvOk, nmbeOk };
+}
+
+/* ---- 2. Données d'une série ---- */
+/* Lecture des grilles brutes, comme calculer() du coeur (indices à partir de 1, vide = 0 pour un nombre). */
+const mvVal = (g, l, c) => { const r = g && g[l]; const x = r ? r[c] : null; return x == null || x === "" ? null : x; };
+const mvNum = v => typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" && isFinite(+v.replace(",", ".")) ? +v.replace(",", ".") : 0);
+function mvDate(v) {
+  if (typeof v === "number") return v >= 1 ? Date.UTC(1899, 11, 30) + (Math.floor(v) + (d1904Charge ? 1462 : 0)) * JOUR : null;
+  if (typeof v === "string") {
+    let r = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+    if (r) return Date.UTC(+r[1], +r[2] - 1, +r[3]);
+    r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(v.trim());
+    if (r) return Date.UTC(+r[3], +r[2] - 1, +r[1]);
+  }
+  return null;
+}
+/* Rapport de la page Intégration (feuille INTEGRATION), ou null pour un classeur ordinaire. */
+function mvRapport() {
+  try { const g = grillesChargees && grillesChargees.INTEGRATION; return g && g[1] ? JSON.parse(g[1][1]) : null; } catch (e) { return null; }
+}
+/* p, nombre de paramètres du modèle : coefficients non nuls de EQUATION, plus la constante ; modèle saisonnier : les deux équations et deux constantes ;
+   classeur produit par l'intégration : coefficients retenus + 1 (lus dans son rapport). */
+function mvParametres(sr) {
+  const m = etat.modele, i = m ? m.series.indexOf(sr) : -1;
+  if (i < 0) return null;
+  const R = mvRapport(), mo = R && Array.isArray(R.modeles) ? R.modeles.find(x => x && x.nom === sr.nom) : null;
+  if (mo) { const k = (mo.coefs || []).length; return { p: k + 1, coefs: k, constantes: 1, integre: true, saisonnier: false }; }
+  const G = grillesChargees || {}, E1 = G.EQUATION || [], E2 = G["EQUATION 2"] || [], W = G.WIKI || [], c = i + 2, nbF = m.facteurs.length;
+  const nonNuls = g => { let k = 0; for (let f = 1; f <= nbF; f++) if (mvNum(mvVal(g, f + 2, c)) !== 0) k++; return k; };
+  // l'équation d'été ne sert que si le WIKI dit « saisonnier » et donne au moins une saison (lignes 11 à 14), comme dans calculer()
+  const saisons = [[11, 12], [13, 14]].filter(([a, b]) => mvDate(mvVal(W, a, c)) != null && mvDate(mvVal(W, b, c)) != null).length;
+  const saisonnier = String(mvVal(W, 10, c) == null ? "" : mvVal(W, 10, c)).trim().toLowerCase() === "saisonnier" && saisons > 0;
+  const coefs = nonNuls(E1) + (saisonnier ? nonNuls(E2) : 0), constantes = saisonnier ? 2 : 1;
+  return { p: coefs + constantes, coefs, constantes, integre: false, saisonnier };
+}
+const MV_PAS_JOURS = { day: 1, week: 7 };
+const mvCleMois = t => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const mvDebutMois = k => Date.UTC(Math.floor(k / 12), k % 12, 1);
+/* Mois calendaires complets d'une série, en Wh. Une période (jour, semaine) appartient au mois de sa date, comme dans l'agrégation du coeur.
+   Un mois est gardé si chacune de ses périodes attendues (dates t₀ + k × pas, t₀ = premier relevé de la série) porte un réel et une référence,
+   et si aucun de ses relevés n'est aberrant (periodesAberrantes de la page Prévision, si elle est là). Pas mensuel : chaque mois renseigné. */
+function mvMensuel(sr) {
+  const m = etat.modele, d = m.dates, ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set();
+  const valide = j => sr.conso[j] != null && sr.ref[j] != null && !ab.has(j);
+  const mois = new Map();                                                 // clé du mois -> { y, yh, valides, aberrant }
+  let t0 = null;
+  d.forEach((t, j) => {
+    if (sr.conso[j] != null && (t0 == null || t < t0)) t0 = t;
+    const k = mvCleMois(t);
+    if (!mois.has(k)) mois.set(k, { y: 0, yh: 0, valides: 0, aberrant: false, jours: new Set() });
+    const M = mois.get(k);
+    if (ab.has(j)) M.aberrant = true;
+    if (valide(j)) { M.y += sr.conso[j]; M.yh += sr.ref[j]; M.valides++; M.jours.add(Math.round(t / JOUR)); }
+  });
+  const pas = MV_PAS_JOURS[sr.pas], out = { libs: [], debuts: [], cles: [], y: [], yh: [] };
+  if (t0 == null) return out;
+  const j0 = Math.round(t0 / JOUR);
+  for (const k of [...mois.keys()].sort((a, b) => a - b)) {
+    const M = mois.get(k);
+    if (M.aberrant || !M.valides) continue;
+    if (pas) {                                                            // chaque période attendue du mois doit être là
+      const a = Math.round(mvDebutMois(k) / JOUR), b = Math.round(mvDebutMois(k + 1) / JOUR);
+      let complet = true;
+      for (let x = j0 + Math.ceil((a - j0) / pas) * pas; x < b; x += pas) if (!M.jours.has(x)) { complet = false; break; }
+      if (!complet) continue;
+    }
+    out.cles.push(k); out.debuts.push(mvDebutMois(k)); out.libs.push(MOIS[k % 12] + " " + Math.floor(k / 12)); out.y.push(M.y); out.yh.push(M.yh);
+  }
+  return out;
+}
+/* Période de référence : les 12 mois calendaires qui suivent le premier mois complet (un cycle annuel, IPMVP et ISO 50006), dont on garde
+   les mois complets ; tout le fichier pour un classeur de l'intégration (ses modèles sont calés sur tout le fichier). court : moins de 12 mois. */
+function mvPeriodeRef(M, integre) {
+  if (!M.cles.length) return { idx: [], court: true };
+  const k0 = M.cles[0], idx = M.cles.map((k, i) => i).filter(i => integre || M.cles[i] < k0 + MV.moisRef);
+  return { idx, court: idx.length < MV.moisRef, de: M.cles[idx[0]], a: M.cles[idx[idx.length - 1]] };
+}
+/* Tout ce que le module sait d'une série, mémorisé par classeur chargé. */
+function mvSerie(sr) {
+  if (mvMemo.modele !== etat.modele) mvMemo = { modele: etat.modele, series: new Map() };
+  if (!mvMemo.series.has(sr)) mvMemo.series.set(sr, mvCalculSerie(sr));
+  return mvMemo.series.get(sr);
+}
+function mvCalculSerie(sr) {
+  const P = mvParametres(sr), seuils = mvSeuils(sr.pas);
+  const R = { sr, ok: false, motif: null, p: P ? P.p : null, integre: !!(P && P.integre), saisonnier: !!(P && P.saisonnier), court: true, seuils, ref: null, verdict: null, natif: null, tout: null, n: 0, libDe: null, libA: null };
+  if (!P) return Object.assign(R, { motif: { code: "absente" } });
+  if (!sr.ref.some(v => v != null)) return Object.assign(R, { motif: { code: "sans-ref" } });
+  const M = mvMensuel(sr), W = mvPeriodeRef(M, R.integre);
+  if (!W.idx.length) return Object.assign(R, { motif: { code: "sans-mois" } });
+  const pick = t => W.idx.map(i => t[i]);
+  Object.assign(R, { court: W.court, n: W.idx.length, libDe: M.libs[W.idx[0]], libA: M.libs[W.idx[W.idx.length - 1]], mensuel: M });
+  R.ref = mvStats(pick(M.y), pick(M.yh), P.p);
+  R.tout = mvStats(M.y, M.yh, P.p);                                      // tout l'historique, dérives comprises : information seulement
+  // pas natif sur la même période : information seulement (aucun seuil de G14 pour la semaine ou le jour)
+  if (MV_PAS_JOURS[sr.pas]) {
+    const de = mvDebutMois(W.de), a = mvDebutMois(W.a + 1), ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set(), y = [], yh = [];
+    etat.modele.dates.forEach((t, j) => { if (t >= de && t < a && sr.conso[j] != null && sr.ref[j] != null && !ab.has(j)) { y.push(sr.conso[j]); yh.push(sr.ref[j]); } });
+    R.natif = mvStats(y, yh, P.p);
+  }
+  if (!R.ref) return Object.assign(R, { motif: R.n - P.p < MV.ddlMin ? { code: "ddl", n: R.n, p: P.p } : { code: "moyenne" } });
+  return Object.assign(R, { ok: true, verdict: mvVerdict(R.ref, seuils) });
+}
+/* Pourquoi une série n'est pas jugée, en une phrase. */
+function mvTexteMotif(R) {
+  const x = R && R.motif;
+  if (!x) return "";
+  if (x.code === "ddl") return Lg("trop peu de mois complets : n = " + x.n + " pour p = " + x.p + " paramètres (il faut n − p ≥ " + MV.ddlMin + ")", "too few complete months: n = " + x.n + " for p = " + x.p + " parameters (n − p ≥ " + MV.ddlMin + " needed)");
+  if (x.code === "moyenne") return mvT("consommation moyenne nulle sur la période de référence", "zero average consumption over the baseline period");
+  if (x.code === "sans-ref") return mvT("pas de modèle de référence pour cette série", "no baseline model for this series");
+  if (x.code === "sans-mois") return mvT("aucun mois complet (réel et référence sur chaque période du mois)", "no complete month (actual and baseline for every period of the month)");
+  return mvT("série introuvable dans le classeur", "series not found in the workbook");
+}
+/* Séries jugées : celles de la page Dérives (les mêmes que la carte « modèles fiables »). */
+function mvSeriesSuivies() {
+  try { if (typeof derives === "function") return derives().analyses.map(A => A.serie); } catch (e) { console.error(e); }
+  return etat.modele.series.filter(sr => sr.nbPoints);
+}
+function mvBilan() {
+  const L = mvSeriesSuivies().map(mvSerie), conformes = L.filter(R => R.ok && R.verdict.conforme), non = L.filter(R => R.ok && !R.verdict.conforme), nc = L.filter(R => !R.ok);
+  return { total: L.length, conformes: conformes.length, nonConformes: non.length, nonCalculables: nc.length, series: L, aRevoir: non.concat(nc) };
+}
+
+/* ---- 3. Incertitude des économies (ASHRAE G14, formule approchée de Reddy et Claridge 2000) ----
+   Demi-largeur absolue : ΔE = 1,26 · t · CV · E_réf · √((n/n′) · (1 + 2/n′) / m), où E_réf est la référence (consommation attendue sans action)
+   de la période de suivi, m sa durée en mois, n, CV et ρ ceux du modèle mensuel sur sa période de référence, t le quantile de Student à n − p ddl.
+   C'est la forme « ΔE/E = 1,26 · t · CV · √(…) / F » multipliée par l'économie E = F · E_réf. */
+function mvDemi(cv, n, p, rho, m, eRef, confiance) {
+  const t = mvStudent(0.5 + (confiance || MV.confiance) / 2, n - p), nEff = mvNEffectif(n, rho);
+  if (t == null || !(cv >= 0) || !(nEff >= 1) || !(m > 0) || !isFinite(eRef)) return null;
+  return { demi: MV.facteur * t * cv * Math.abs(eRef) * Math.sqrt((n / nEff) * (1 + 2 / nEff) / m), t, nEff };
+}
+/* Durée en mois de n périodes (mois moyen de 30,4375 jours). */
+const mvMoisDe = (pas, n) => pas === "day" ? n / 30.4375 : pas === "week" ? n * 7 / 30.4375 : pas === "year" ? n * 12 : n;
+function mvIncertitude(sr, eRef, mMois) {
+  const R = mvSerie(sr);
+  if (!R.ok) return { ok: false, motif: mvTexteMotif(R) };
+  if (!(eRef > 0)) return { ok: false, motif: mvT("référence de la période de suivi inconnue", "baseline of the reporting period unknown") };
+  const st = R.ref, m = Math.max(1, mMois), D = mvDemi(st.cv, st.n, st.p, st.rho, m, eRef), D68 = mvDemi(st.cv, st.n, st.p, st.rho, m, eRef, 0.68);
+  if (!D) return { ok: false, motif: mvT("résidus trop autocorrélés (moins d'un point indépendant)", "residuals too autocorrelated (less than one independent point)") };
+  return { ok: true, demi: D.demi, demi68: D68.demi, t: D.t, nEff: D.nEff, n: st.n, p: st.p, rho: st.rho, cv: st.cv, m, eRef, R };
+}
+/* Arrondi : la demi-largeur à deux chiffres significatifs, la valeur centrale un chiffre plus loin (85 512 ± 12 345 → 85 500 ± 12 000). */
+function mvArrondi(v, demi) {
+  if (!(demi > 0) || !isFinite(v)) return { v, demi };
+  const q = Math.pow(10, Math.floor(Math.log10(demi)) - 1), r = (x, pas) => Math.round(x / pas) * pas;
+  return { v: r(v, q / 10), demi: r(demi, q) };
+}
+const mvConf = () => " (" + nf(MV.confiance * 100, 0) + Lg(" %)", "%)");
+/* La demi-largeur (déjà arrondie) dans l'unité de la valeur centrale : « 85,5 k€ ± 4,8 k€ » plutôt que « 85,5 k€ ± 4 800 € ». */
+function mvFmtDemi(demi, v, fmt) {
+  const dec = x => Math.max(0, Math.min(3, 1 - Math.floor(Math.log10(x))));
+  if (v == null || !isFinite(v) || !(demi > 0)) return fmt(demi);
+  if (fmt === fmtEuros && Math.abs(v) >= 1e4 && Math.abs(v) < 1e6 && demi < 1e4) { const x = demi / 1e3; return LANGUE === "en" ? "€" + nf(x, dec(x)) + "k" : nf(x, dec(x)) + " k€"; }
+  if (fmt === fmtEnergie) { const u = uniteEnergie(Math.abs(v)); if (demi < u.div) { const x = demi / u.div; return nf(x, dec(x)) + " " + u.nom; } }
+  return fmt(demi);
+}
+/* « 85,5 k€ ± 12 k€ (90 %) » ; fmt = fmtEuros ou fmtEnergie. */
+function mvTexte(v, demi, fmt) { const A = mvArrondi(v, demi); return fmt(A.v) + " ± " + mvFmtDemi(A.demi, A.v, fmt) + mvConf(); }
+/* « ± 12 k€ (90 %) », sous un montant v déjà affiché. */
+const mvPlusMoins = (demi, fmt, v) => "± " + mvFmtDemi(mvArrondi(1, demi).demi, v, fmt) + mvConf();
+/* Gain « si on corrige » (module Design) : E_réf = consommation « si la dérive cesse » prévue sur 12 mois (méthode Prévision), sinon
+   référence mensuelle moyenne des 12 derniers mois complets × 12 (méthode projection : approximation, faute de référence future) ; m = 12. */
+function mvIncertitudeGain(G) {
+  const ep = G.ep, sr = ep && etat.modele.series.find(x => x.nom === ep.serie);
+  if (!sr) return { ok: false, motif: mvT("série introuvable dans le classeur", "series not found in the workbook") };
+  let eRef = null, base = G.methode === "prevision" ? "prevision" : "moyenne";
+  if (base === "prevision") eRef = somme(G.cesse);
+  else { const M = mvSerie(sr).mensuel, der = M ? M.yh.slice(-MV.moisRef) : []; if (der.length) eRef = somme(der) / der.length * 12; }
+  const I = mvIncertitude(sr, eRef, 12);
+  if (!I.ok) return I;
+  return Object.assign(I, { base, valeur: G.wh, euro: coutDe(ep.energie, I.demi), valeurEuro: G.euro, frac: I.demi / Math.abs(G.wh), mesurable: I.demi68 < 0.5 * Math.abs(G.wh) });
+}
+/* Dérive en cours : E_réf = référence de l'épisode, m = sa durée en mois. Le coût par mois affiché (projection sur 3 mois ÷ 3) compte
+   13/3 semaines par mois et non 30,4375/7 : la demi-largeur lui est donc appliquée en proportion (ΔE / |écart de l'épisode|). */
+function mvIncertitudeEpisode(ep) {
+  const sr = ep.analyse ? ep.analyse.serie : etat.modele.series.find(x => x.nom === ep.serie);
+  if (!sr) return { ok: false, motif: mvT("série introuvable dans le classeur", "series not found in the workbook") };
+  const I = mvIncertitude(sr, ep.ref, mvMoisDe(sr.pas, ep.n));
+  if (!I.ok) return I;
+  if (!ep.ecart) return { ok: false, motif: mvT("écart nul", "zero gap") };
+  const whMois = projectionDe(ep).wh3mois / 3, frac = I.demi / Math.abs(ep.ecart), demiMois = frac * Math.abs(whMois);
+  return Object.assign(I, { mEp: mvMoisDe(sr.pas, ep.n), frac, whMois, demiMois, euroMois: coutDe(ep.energie, whMois), euroDemiMois: coutDe(ep.energie, demiMois), mesurable: I.demi68 < 0.5 * Math.abs(ep.ecart) });
+}
+
+/* ---- 4. Affichage ---- */
+const MV_PAS_NOM = { fr: { day: "journalier", week: "hebdomadaire", month: "mensuel", year: "annuel" }, en: { day: "daily", week: "weekly", month: "monthly", year: "yearly" } };
+const mvNoteCritere = () => mvT("Critères de calage de l'ASHRAE Guideline 14-2014 : CV(RMSE) ≤ 15 % et |NMBE| ≤ 5 % au pas mensuel (30 % et 10 % au pas horaire). Ils ont été écrits pour caler des modèles de simulation ; la page les applique aux modèles de référence comme critère d'adéquation. Les semaines (ou les jours) sont regroupées en mois calendaires complets, jugés aux seuils mensuels ; le CV au pas d'origine n'est donné qu'à titre d'information. Période de référence : le classeur ne l'enregistre pas ; la page prend les 12 mois qui suivent le premier mois complet (un cycle annuel), ou tout le fichier pour un fichier intégré par la page. CV = √(Σ(réel − référence)² / (n − p)) / moyenne ; NMBE = Σ(réel − référence) / ((n − p) × moyenne) ; p = nombre de paramètres du modèle. Un bon R² et un CV élevé peuvent aller ensemble : le CV se rapporte à la consommation moyenne, faible quand la référence d'été est presque nulle.",
+  "ASHRAE Guideline 14-2014 calibration criteria: CV(RMSE) ≤ 15% and |NMBE| ≤ 5% at monthly resolution (30% and 10% hourly). They were written to calibrate simulation models; the page applies them to the baseline models as a goodness-of-fit test. Weeks (or days) are grouped into complete calendar months, judged against the monthly thresholds; the CV at the original step is shown for information only. Baseline period: the workbook does not record it; the page takes the 12 months following the first complete month (one annual cycle), or the whole file for a file integrated by the page. CV = √(Σ(actual − baseline)² / (n − p)) / mean; NMBE = Σ(actual − baseline) / ((n − p) × mean); p = number of model parameters. A good R² and a high CV can go together: the CV is relative to mean consumption, which is low when the summer baseline is close to zero.");
+const mvNoteIncertitude = () => mvT("Incertitude des économies à 90 % (ASHRAE Guideline 14, formule approchée de Reddy et Claridge, 2000) : 1,26 × t × CV × référence de la période × √((n/n′)(1 + 2/n′)/m), où n, p, CV et ρ viennent du modèle mensuel sur sa période de référence, t est le quantile de Student à n − p degrés de liberté, n′ = n(1 − ρ)/(1 + ρ) quand les écarts mensuels sont autocorrélés (ρ > 0), et m est la durée en mois. Le facteur 1,26 a été établi pour des modèles mensuels. Elle ne compte que l'erreur du modèle de référence : ni celle des compteurs, ni celle d'une projection dans l'avenir.",
+  "Savings uncertainty at 90% (ASHRAE Guideline 14, approximate formula of Reddy and Claridge, 2000): 1.26 × t × CV × baseline of the period × √((n/n′)(1 + 2/n′)/m), where n, p, CV and ρ come from the monthly model over its baseline period, t is the Student quantile at n − p degrees of freedom, n′ = n(1 − ρ)/(1 + ρ) when monthly gaps are autocorrelated (ρ > 0), and m is the length in months. The 1.26 factor was derived for monthly models. It only counts the baseline model's error: not the meters', nor that of a projection into the future.");
+function mvPastille(R) {
+  if (!R || !R.ok) return h("span", { class: "mv-pastille nc" }, mvT("non calculable", "not computable"));
+  return R.verdict.conforme ? h("span", { class: "mv-pastille ok" }, mvT("conforme", "compliant")) : h("span", { class: "mv-pastille ko" }, mvT("non conforme", "not compliant"));
+}
+/* « mensuel, 12 premiers mois (avr. 2023 – mars 2024), n = 12, p = 3 » */
+function mvDetail(R) {
+  const quoi = R.integre ? Lg("mensuel, tout le fichier", "monthly, whole file") : Lg("mensuel, 12 premiers mois", "monthly, first 12 months");
+  return quoi + " (" + R.libDe + " – " + R.libA + "), n = " + R.n + ", p = " + R.p + (R.court ? Lg(" · période courte : " + R.n + " mois complets", " · short period: " + R.n + " complete months") : "");
+}
+/* Tuile des pages Site et UES (posée par coeur.py, après « R² du modèle »). */
+function mvTuile(sr) {
+  let R;
+  try { R = mvSerie(sr); } catch (e) { console.error(e); return null; }
+  const methode = h("details", { class: "mv-details" }, h("summary", null, mvT("Méthode", "Method")),
+    R.ok && R.natif ? h("p", null, Lg("Au pas " + MV_PAS_NOM.fr[sr.pas] + " d'origine, pour information : CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").",
+      "At the original " + MV_PAS_NOM.en[sr.pas] + " step, for information: CV " + fmtPct(R.natif.cv) + ", NMBE " + fmtPct(R.natif.nmbe, true) + " (n = " + R.natif.n + ").")) : null,
+    R.ok && R.tout && !R.integre ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".",
+      "Over the whole history (" + R.tout.n + " months, drifts included), for information: CV " + fmtPct(R.tout.cv) + ", NMBE " + fmtPct(R.tout.nmbe, true) + ".")) : null,
+    h("p", null, mvNoteCritere()));
+  if (!R.ok) return tuile("ASHRAE G14", "–", h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvTexteMotif(R), methode));
+  return tuile("ASHRAE G14", "CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true), h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvDetail(R), methode));
+}
+/* Vue d'ensemble, carte « Modèles de référence fiables » (module 10) : « ASHRAE G14 : 6 / 9 conformes ». Le compte au R² ne change pas. */
+function mvVueEnsemble() {
+  let B;
+  try { B = mvBilan(); } catch (e) { console.error(e); return null; }
+  if (!B.total) return null;
+  const etatG = B.nonConformes ? "ko" : B.nonCalculables ? "nc" : "ok", noms = B.aRevoir.slice(0, 3).map(R => R.sr.nom).join(", ") + (B.aRevoir.length > 3 ? "…" : "");
+  return h("div", { class: "mv-vue" },
+    h("span", { class: "mv-pastille " + etatG, title: mvT("Critères de calage de l'ASHRAE Guideline 14 appliqués aux modèles de référence, en mensuel : CV(RMSE) ≤ 15 % et |NMBE| ≤ 5 %. Le R² dit quelle part des variations le modèle explique ; le CV dit l'erreur rapportée à la consommation moyenne : un modèle peut passer l'un et pas l'autre.",
+      "ASHRAE Guideline 14 calibration criteria applied to the baseline models, monthly: CV(RMSE) ≤ 15% and |NMBE| ≤ 5%. R² tells how much of the variation the model explains; CV tells the error relative to mean consumption: a model can pass one and fail the other.") },
+      Lg("ASHRAE G14 : " + B.conformes + " / " + B.total + " conformes", "ASHRAE G14: " + B.conformes + " / " + B.total + " compliant")),
+    B.aRevoir.length ? h("span", null, Lg("à revoir : ", "to review: "), noms) : null);
+}
+/* Ligne « ± 12 k€ (90 %) » sous un montant ; title : le montant et son incertitude, la méthode et les nombres utilisés. Jamais de chiffre sans calcul. */
+function mvNoeudIncertitude(I, v, demi, f, dans, compact) {
+  const balise = compact ? "span" : "div";
+  if (!I.ok) return h(balise, { class: "mv-incertitude mv-nc", title: Lg("Incertitude non calculable : ", "Uncertainty not computable: ") + I.motif }, mvT("incertitude non calculable", "uncertainty not computable"));
+  const detail = Lg("Incertitude à " + nf(MV.confiance * 100, 0) + " % due au modèle de référence (ASHRAE Guideline 14, Reddy et Claridge 2000) : n = " + I.n + " mois, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Économie mesurable au sens de G14 (incertitude à 68 % sous la moitié de l'économie) : " + (I.mesurable ? "oui" : "non") + ".",
+    "Uncertainty at " + nf(MV.confiance * 100, 0) + "% due to the baseline model (ASHRAE Guideline 14, Reddy and Claridge 2000): n = " + I.n + " months, p = " + I.p + ", CV " + fmtPct(I.cv) + ", ρ = " + nf(I.rho, 2) + (I.nEff < I.n ? " (n′ = " + nf(I.nEff, 1) + ")" : "") + ", t = " + nf(I.t, 2) + ", " + dans + ". Savings measurable in the G14 sense (68% uncertainty below half the savings): " + (I.mesurable ? "yes" : "no") + ".");
+  return h(balise, { class: "mv-incertitude", title: mvTexte(v, demi, f) + " — " + detail }, mvPlusMoins(demi, f, v));
+}
+/* Carte « Si on corrige » et colonne « Gain si corrigée » (module Design). */
+function mvGainNoeud(G, compact) {
+  let I;
+  try { I = mvIncertitudeGain(G); } catch (e) { console.error(e); return null; }
+  const euro = G.euro != null && I.ok && I.euro != null;
+  const dans = I.ok ? (I.base === "prevision" ? Lg("sur 12 mois ; référence de la période : la Prévision « si la dérive cesse » (" + fmtEnergie(I.eRef) + ")", "over 12 months; baseline of the period: the Forecast “if the drift stops” (" + fmtEnergie(I.eRef) + ")")
+    : Lg("sur 12 mois ; référence de la période approchée par la référence moyenne des 12 derniers mois complets × 12 (" + fmtEnergie(I.eRef) + ")", "over 12 months; baseline of the period approximated by the average baseline of the last 12 complete months × 12 (" + fmtEnergie(I.eRef) + ")")) : "";
+  return mvNoeudIncertitude(I, euro ? G.euro : G.wh, euro ? I.euro : I.demi, euro ? fmtEuros : fmtEnergie, dans, compact);
+}
+/* Colonne « Coût / mois » des dérives en cours (module Accueil) : x = { ep, whMois, euroMois }. */
+function mvCoutNoeud(x) {
+  let I;
+  try { I = mvIncertitudeEpisode(x.ep); } catch (e) { console.error(e); return null; }
+  const euro = x.euroMois != null && I.ok && I.euroDemiMois != null;
+  const dans = I.ok ? Lg("mesurée sur l'épisode (" + nf(I.mEp, 1) + " mois, référence " + fmtEnergie(I.eRef) + ") et ramenée au mois", "measured over the episode (" + nf(I.mEp, 1) + " months, baseline " + fmtEnergie(I.eRef) + ") and scaled to one month") : "";
+  return mvNoeudIncertitude(I, euro ? x.euroMois : x.whMois, euro ? I.euroDemiMois : I.demiMois, euro ? fmtEuros : fmtEnergie, dans, true);
+}
+/* Tableau par modèle, dans le repli de méthode de la Vue d'ensemble. */
+function mvTableau() {
+  let B;
+  try { B = mvBilan(); } catch (e) { console.error(e); return null; }
+  if (!B.total) return null;
+  const lignes = B.series.map(R => {
+    const st = R.ref;
+    return [R.sr.nom, Lg(MV_PAS_NOM.fr[R.sr.pas] || R.sr.pas, MV_PAS_NOM.en[R.sr.pas] || R.sr.pas) + (R.seuils.agrege ? Lg(" → mois", " → months") : ""), R.libDe ? R.libDe + " – " + R.libA : "–", R.n ? String(R.n) : "–", R.p != null ? String(R.p) : "–",
+      st ? fmtPct(st.cv) : "–", st ? fmtPct(st.nmbe, true) : "–", st ? nf(st.rho, 2) : "–", h("span", { title: R.ok ? null : mvTexteMotif(R) }, mvPastille(R), R.court && R.ok ? Lg(" période courte", " short period") : "")];
+  });
+  return h("div", { class: "mv-table" }, h("h3", null, mvT("Critères ASHRAE G14 par modèle de référence : CV(RMSE) et NMBE", "ASHRAE G14 criteria per baseline model: CV(RMSE) and NMBE")),
+    tableau([mvT("Série", "Series"), mvT("Pas", "Step"), mvT("Période de référence", "Baseline period"), "n", "p", "CV(RMSE)", "NMBE", "ρ", mvT("Verdict", "Verdict")], lignes),
+    h("p", { class: "mv-note" }, mvNoteCritere()), h("p", { class: "mv-note" }, mvNoteIncertitude()));
+}
+
+/* ---- 5. Lexique (module 12, s'il est là) : trois termes de plus, aussi dans la liste du mode d'emploi, recopiée au chargement du module 12 ---- */
+const MV_LEXIQUE = [
+  ["mv-cv", "CV(RMSE)", "CV(RMSE)", "erreur type du modèle (écarts entre le réel et la référence) rapportée à la consommation moyenne. L'ASHRAE Guideline 14 demande au plus 15 % au pas mensuel pour un modèle calé.",
+    "standard error of the model (gaps between actual use and the baseline) relative to mean consumption. ASHRAE Guideline 14 asks for at most 15% at monthly resolution for a calibrated model.", "CV\\(RMSE\\)", "CV\\(RMSE\\)"],
+  ["mv-nmbe", "NMBE", "NMBE", "biais moyen normalisé : la somme des écarts entre le réel et la référence, rapportée à la consommation moyenne. Près de 0, le modèle ne surestime ni ne sous-estime ; l'ASHRAE Guideline 14 demande au plus ±5 % au pas mensuel.",
+    "normalised mean bias error: the sum of the gaps between actual use and the baseline, relative to mean consumption. Close to 0, the model neither over- nor underestimates; ASHRAE Guideline 14 asks for at most ±5% at monthly resolution.", "NMBE", "NMBE"],
+  ["mv-incertitude", "Incertitude des économies", "Savings uncertainty", "fourchette due à l'erreur du modèle de référence autour d'une économie ou d'un surcoût mesuré : « 85,5 k€ ± 12 k€ (90 %) » est un intervalle de confiance à 90 %, calculé selon l'ASHRAE Guideline 14.",
+    "range caused by the baseline model's error around a measured saving or extra cost: “€85.5k ± €12k (90%)” is a 90% confidence interval, computed per ASHRAE Guideline 14.", "[Ii]ncertitudes? des économies", "[Ss]avings uncertainty"]];
+(function mvLexique() {
+  if (typeof CNT_LEXIQUE === "undefined") return;
+  for (const x of MV_LEXIQUE) if (!CNT_LEXIQUE.some(y => y[0] === x[0])) CNT_LEXIQUE.push(x);
+  if (typeof cntMotifs !== "undefined") for (const k of Object.keys(cntMotifs)) delete cntMotifs[k];     // motifs reconstruits avec les nouveaux termes
+  const s = typeof GUIDE !== "undefined" ? GUIDE.find(g => g.id === "lexique") : null, dl = s && Array.isArray(s.b) ? s.b.find(b => b[0] === "dl") : null;
+  if (dl) for (const x of MV_LEXIQUE) if (!dl[1].some(l => l[0] === x[1])) dl[1].push([x[1], x[2], x[3], x[4]]);
+})();
+
+
+/* ==== module : idee-17-carbone ==== */
+/* ============================================================================
+   Module « Carbone » (préfixe cb) : comptabilité carbone au sens du GHG Protocol.
+   Scope 1 (combustibles brûlés sur site), Scope 2 en double déclaration (approche
+   localisation : facteur moyen du réseau du pays et de l'année ; approche marché :
+   garanties d'origine, facteur fournisseur, mix résiduel), amont et pertes rendus
+   à part (Scope 3, catégorie 3). Les calculs d'origine (co2De, valoDe : un facteur
+   par énergie, amont compris) ne changent pas : ce module calcule à côté.
+   ============================================================================ */
+
+/* ---- 1. Facteurs d'émission sourcés ----
+   Base Carbone de l'ADEME, version V23.6, données ouvertes lues par son API le 28/11/2026 (requêtes dans NOTES.md).
+   Une entrée par poste : combustion (Scope 2 pour l'électricité achetée, Scope 1 pour un combustible), amont et pertes
+   (Scope 3, catégorie 3), total de la fiche. Aucun mix résiduel : aucune source lisible en page web (voir NOTES.md). */
+const CB_LU = "2026-11-28";
+const CB_API = "https://data.ademe.fr/data-fair/api/v1/datasets/base-carboner/lines?qs=Identifiant_de_l%27%C3%A9l%C3%A9ment:";
+/* Libellé du poste (champ Type_poste de la Base Carbone) : « Combustion à la centrale » pour l'électricité, « Combustion » pour un combustible brûlé sur site. */
+const CB_POSTES = { combustion: ["Combustion", "combustion"], combustionCentrale: ["Combustion à la centrale", "power-plant combustion"], amont: ["Amont", "upstream"], pertes: ["Transport et distribution", "transmission and distribution"], total: ["total de la fiche", "sheet total"] };
+const cbPoste = (energie, poste) => CB_POSTES[poste === "combustion" && energie === "electricite" ? "combustionCentrale" : poste];
+/* [énergie, année des données, identifiant ADEME, base (PCS, PCI ou null), combustion, amont, pertes, total, millésime affiché (fr, en)] */
+const CB_FICHES = [
+  ["electricite", 2019, 28332, null, 0.0418, 0.0135, 0.0054, 0.0607, ["Année 2019", "Year 2019"]],
+  ["electricite", 2020, 28333, null, 0.0407, 0.0138, 0.0054, 0.0599, ["Année 2020", "Year 2020"]],
+  ["electricite", 2021, 37091, null, 0.038, 0.0138, 0.00515, 0.0569, ["Année 2021", "Year 2021"]],
+  ["electricite", 2022, 42513, null, 0.0338, 0.0135, 0.00474, 0.052, ["Année 2022", "Year 2022"]],
+  ["electricite", 2023, 43273, null, 0.0394, 0.0133, 0.0053, 0.058, ["Année 2023", "Year 2023"]],
+  ["electricite", 2024, 43642, null, 0.035, 0.0131, 0.0038, 0.0519, ["Données valides pour l'année 2024", "Data valid for the year 2024"]],
+  ["gaz", 2022, 37133, "PCS", 0.181, 0.0344, null, 0.215, ["Gaz naturel - 2022, validité 28/02/2025", "Natural gas - 2022, valid 2025-02-28"]],
+  ["gaz", 2022, 37132, "PCI", 0.201, 0.0382, null, 0.239, ["Gaz naturel - 2022, validité 28/02/2025", "Natural gas - 2022, valid 2025-02-28"]],
+  ["fioul", 2017, 14085, "PCI", 0.272, 0.0527, null, 0.325, ["validité « déc-17 »", "valid “Dec-17”"]],
+  ["propane", 2017, 13558, "PCI", 0.233, 0.0382, null, 0.271, ["validité « déc-17 »", "valid “Dec-17”"]]];
+const CB_FACTEURS = CB_FICHES.flatMap(([energie, annee, id, base, combustion, amont, pertes, total, millesime]) =>
+  [["combustion", combustion], ["amont", amont], ["pertes", pertes], ["total", total]].filter(p => p[1] != null).map(([poste, valeur]) => ({
+    pays: "FR", energie, annee, id, base, poste, valeur, unite: "kgCO2e/kWh", millesime: millesime[0], millesimeEn: millesime[1],
+    scope: poste === "combustion" ? (energie === "electricite" ? 2 : 1) : poste === "total" ? null : 3,
+    source: "ADEME Base Carbone V23.6, identifiant " + id + ", poste « " + cbPoste(energie, poste)[0] + " »" + (base ? ", kWh " + base : ""),
+    url: CB_API + id, lu: CB_LU, secondaire: false })));
+/* Source d'un facteur, dans la langue de la page. */
+const cbSourceTexte = d => Lg(d.source + ", " + d.millesime, "ADEME Base Carbone V23.6, identifier " + d.id + ", post “" + cbPoste(d.energie, d.poste)[1] + "”" + (d.base ? ", kWh " + (d.base === "PCS" ? "GCV" : "NCV") : "") + ", " + d.millesimeEn);
+/* Garantie d'origine renouvelable : le facteur de la production qu'elle certifie (0 pour l'éolien, le solaire, l'hydraulique). */
+const CB_GO_DEFAUT = { valeur: 0, unite: "kgCO2e/kWh", source: "GHG Protocol, Scope 2 Guidance (2015), approche marché : certificats d'origine renouvelable",
+  sourceEn: "GHG Protocol, Scope 2 Guidance (2015), market-based method: renewable energy certificates", url: "https://ghgprotocol.org/scope-2-guidance", lu: CB_LU };
+const CB_PAYS = [["FR", "France continentale (ADEME)", "Mainland France (ADEME)"], ["autre", "Autre pays : facteurs à saisir", "Other country: enter the factors"]];
+
+/* ---- 2. Classement des énergies et facteur daté ---- */
+const cbT = (fr, en) => { if (!EN.has(fr)) ajouterTraductions([[fr, en]]); return fr; };
+const cbNombre = v => typeof v === "number" && isFinite(v) && v >= 0;
+const cbAn = t => new Date(t).getUTCFullYear();
+/* Énergie reconnue à son nom (français ou anglais) : clé de la table et scope. Chaleur et vapeur achetées : Scope 2, sans facteur par défaut. */
+function cbClasser(energie) {
+  const t = String(energie || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  if (/^elec|electric/.test(t)) return { cle: "electricite", scope: 2 };
+  if (/chaleur|vapeur|heat|steam|district|froid urbain|reseau de froid/.test(t)) return { cle: "chaleur", scope: 2 };
+  if (/propane|butane|\bgpl\b|\blpg\b|gaz de petrole/.test(t)) return { cle: "propane", scope: 1 };
+  if (/fioul|fuel oil|heating oil|gazole|gasoil|diesel/.test(t)) return { cle: "fioul", scope: 1 };
+  if (/\bgaz\b|\bgas\b/.test(t)) return { cle: "gaz", scope: 1 };
+  return null;
+}
+/* Facteur d'un poste pour une année : l'année elle-même, sinon la plus proche publiée avant, sinon la première après (repli). */
+function cbFacteur(cle, annee, o) {
+  o = o || {};
+  const poste = o.poste || "combustion", pays = o.pays || "FR";
+  const base = cle === "gaz" ? (o.base || "PCS") : cle === "fioul" || cle === "propane" ? "PCI" : null;
+  const l = CB_FACTEURS.filter(f => f.energie === cle && f.poste === poste && f.base === base && (cle !== "electricite" || f.pays === pays));
+  if (!l.length) return null;
+  const avant = l.filter(f => f.annee <= annee).sort((x, y) => y.annee - x.annee)[0], f = avant || l.slice().sort((x, y) => x.annee - y.annee)[0];
+  return { energie: cle, valeur: f.valeur, anneeSource: f.annee, repli: f.annee !== annee, source: f.source, url: f.url, id: f.id, base, poste, millesime: f.millesime, millesimeEn: f.millesimeEn };
+}
+
+/* ---- 3. Hypothèses carbone de l'utilisateur ----
+   { pays, gazBase, energies: { nom: { partGo (0 à 100), feGo, feFournisseur, fe1 (Scope 1), lb: { année: x }, residuel: { année: x } } } } */
+const CB_CLE = "revue-energetique.cb.reglages";
+const cbDefaut = () => ({ pays: "FR", gazBase: "PCS", energies: {} });
+/* Une saisie lue (stockage, projet, copie figée) : rendue propre, ou null si elle est illisible. */
+function cbValider(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const s = cbDefaut();
+  if (d.pays != null) { if (!CB_PAYS.some(p => p[0] === d.pays)) return null; s.pays = d.pays; }
+  if (d.gazBase != null) { if (d.gazBase !== "PCS" && d.gazBase !== "PCI") return null; s.gazBase = d.gazBase; }
+  const E = d.energies == null ? {} : d.energies;
+  if (typeof E !== "object" || Array.isArray(E)) return null;
+  for (const [nom, x] of Object.entries(E)) {
+    if (!x || typeof x !== "object" || nom.length > 200) return null;
+    const y = { lb: {}, residuel: {} };
+    for (const k of ["partGo", "feGo", "feFournisseur", "fe1"]) if (x[k] != null) { if (!cbNombre(x[k]) || (k === "partGo" && x[k] > 100)) return null; y[k] = x[k]; }
+    for (const k of ["lb", "residuel"]) if (x[k] != null) {
+      if (typeof x[k] !== "object" || Array.isArray(x[k])) return null;
+      for (const [an, v] of Object.entries(x[k])) { if (!/^\d{4}$/.test(an) || !cbNombre(v)) return null; y[k][an] = v; }
+    }
+    s.energies[nom] = y;
+  }
+  return cbNettoyer(s);
+}
+function cbNettoyer(s) {
+  for (const [nom, x] of Object.entries(s.energies)) if (!["partGo", "feGo", "feFournisseur", "fe1"].some(k => x[k] != null) && !Object.keys(x.lb || {}).length && !Object.keys(x.residuel || {}).length) delete s.energies[nom];
+  return s;
+}
+function cbLire() { try { return cbValider(JSON.parse(localStorage.getItem(CB_CLE) || "null")) || cbDefaut(); } catch (e) { return cbDefaut(); } }
+let cbSaisie = cbLire();
+const cbEstDefaut = () => JSON.stringify(cbSaisie) === JSON.stringify(cbDefaut());
+const cbMemo = new Map();
+let cbMemoModele = null;
+function cbEcrire() {
+  cbMemo.clear();
+  if (etat.figee) return;
+  try { if (cbEstDefaut()) localStorage.removeItem(CB_CLE); else localStorage.setItem(CB_CLE, JSON.stringify(cbSaisie)); } catch (e) {}
+}
+const cbE = energie => cbSaisie.energies[energie] || { lb: {}, residuel: {} };
+/* Saisie d'un champ. Vide : retour à la valeur par défaut. Texte non numérique ou facteur négatif : ignoré. Part bornée de 0 à 100. */
+function cbPoser(energie, champ, brut, annee) {
+  const t = brut == null ? "" : String(brut).trim().replace(/\s/g, "").replace(",", ".");
+  let x = t === "" ? null : Number(t);
+  if (x != null && !isFinite(x)) return false;
+  if (champ === "partGo" && x != null) x = Math.min(100, Math.max(0, x));
+  else if (x != null && x < 0) return false;
+  const E = cbSaisie.energies[energie] = Object.assign({ lb: {}, residuel: {} }, cbSaisie.energies[energie]);
+  if (champ === "lb" || champ === "residuel") { E[champ] = Object.assign({}, E[champ]); if (x == null) delete E[champ][annee]; else E[champ][annee] = x; }
+  else if (x == null) delete E[champ]; else E[champ] = x;
+  cbNettoyer(cbSaisie); cbEcrire();
+  return true;
+}
+
+/* ---- 4. Calculs ---- */
+/* Facteurs d'une énergie pour une année : localisation (lb), marché (mb, Scope 2 seulement), amont et pertes (Scope 3, catégorie 3). */
+function cbFacteursAn(energie, annee) {
+  const cl = cbClasser(energie);
+  if (!cl) return { cl: null, lb: null, mb: null, amont: null };
+  const E = cbE(energie), base = cbSaisie.gazBase, pays = cbSaisie.pays;
+  const amontDe = y => { const a = cbFacteur(cl.cle, y, { pays, base, poste: "amont" }), p = cbFacteur(cl.cle, y, { pays, base, poste: "pertes" }); return a ? a.valeur + (p ? p.valeur : 0) : null; };
+  if (cl.scope === 1) {
+    const lb = cbNombre(E.fe1) ? { valeur: E.fe1, anneeSource: annee, repli: false, saisi: true } : cbFacteur(cl.cle, annee, { base });
+    return { cl, lb, mb: lb, amont: lb ? amontDe(annee) : null };
+  }
+  const saisi = E.lb && E.lb[annee], defaut = cl.cle === "electricite" ? cbFacteur(cl.cle, annee, { pays }) : null;
+  const lb = cbNombre(saisi) ? { valeur: saisi, anneeSource: annee, repli: false, saisi: true } : defaut;
+  const g = (cbNombre(E.partGo) ? E.partGo : 0) / 100, feGo = cbNombre(E.feGo) ? E.feGo : CB_GO_DEFAUT.valeur;
+  let reste = null, motif = null;
+  if (cbNombre(E.feFournisseur)) { reste = E.feFournisseur; motif = "fournisseur"; }
+  else if (E.residuel && cbNombre(E.residuel[annee])) { reste = E.residuel[annee]; motif = "residuel"; }
+  else if (lb) { reste = lb.valeur; motif = "reseau"; }
+  if (g >= 1) motif = "go";
+  const mb = g >= 1 ? { valeur: feGo, motif } : reste == null ? null : { valeur: g * feGo + (1 - g) * reste, motif };
+  return { cl, lb, mb, amont: defaut ? amontDe(annee) : null };
+}
+const CB_MOTIFS = {
+  go: ["toute l'électricité couverte par des garanties d'origine", "all the electricity covered by guarantees of origin"],
+  fournisseur: ["facteur du fournisseur pour la part non couverte", "supplier factor for the uncovered share"],
+  residuel: ["mix résiduel saisi pour la part non couverte", "residual mix entered for the uncovered share"],
+  reseau: ["mix résiduel non renseigné : facteur moyen du réseau, qui sous-estime", "residual mix not provided: grid average factor, which understates"] };
+const cbMotif = k => CB_MOTIFS[k] ? Lg(CB_MOTIFS[k][0], CB_MOTIFS[k][1]) : "";
+/* kWh par année civile d'une série entre deux dates, hors relevés aberrants (mêmes règles que la Vue d'ensemble). */
+function cbKwhParAn(sr, de, a, parAn) {
+  const m = etat.modele, ab = typeof periodesAberrantes === "function" ? periodesAberrantes(sr) : new Set();
+  parAn = parAn || new Map();
+  m.dates.forEach((t, j) => {
+    if (t < de || t > a || sr.conso[j] == null || ab.has(j)) return;
+    const y = cbAn(t); parAn.set(y, (parAn.get(y) || 0) + sr.conso[j] / 1000);
+  });
+  return parAn;
+}
+/* Émissions : somme, année par année, de kWh × facteur de l'année des dates. En kgCO2e. */
+function cbEmissionsSerie(sr, de, a) { return cbEmissionsKwh(sr.energie, cbKwhParAn(sr, de, a)); }
+function cbEmissionsKwh(energie, parAn) {
+  const r = { energie, kWh: 0, lb: 0, mb: 0, amont: 0, lbOk: true, mbOk: true, amontOk: true, replis: [], manque: [], motifs: new Set(), parAn };
+  for (const [y, k] of [...parAn].sort((x, z) => x[0] - z[0])) {
+    const F = cbFacteursAn(energie, y);
+    r.kWh += k;
+    if (F.lb) { r.lb += k * F.lb.valeur; if (F.lb.repli) r.replis.push({ annee: y, anneeSource: F.lb.anneeSource }); } else { r.lbOk = false; r.manque.push(y); }
+    if (F.mb) { r.mb += k * F.mb.valeur; if (F.mb.motif) r.motifs.add(F.mb.motif); } else r.mbOk = false;
+    if (F.amont != null) r.amont += k * F.amont; else r.amontOk = false;
+  }
+  return r;
+}
+/* Bilan d'une période : compteurs de niveau Site de chaque énergie, sinon ses UES (total partiel). En kgCO2e. */
+function cbBilan(m, de, a) {
+  if (cbMemoModele !== m) { cbMemo.clear(); cbMemoModele = m; }
+  const cle = de + "|" + a + "|" + LANGUE + "|" + JSON.stringify(cbSaisie);
+  if (cbMemo.has(cle)) return cbMemo.get(cle);
+  const parEnergie = [], avertissements = [], q = e => Lg("« " + e + " » : ", "“" + e + "”: ");
+  for (const e of m.energies) {
+    const site = m.series.filter(x => x.energie === e && x.groupe === "site" && x.nbPoints), series = site.length ? site : m.series.filter(x => x.energie === e && x.groupe === "ues" && x.nbPoints);
+    const parAn = new Map();
+    for (const sr of series) cbKwhParAn(sr, de, a, parAn);
+    const cl = cbClasser(e), r = Object.assign(cbEmissionsKwh(e, parAn), { cl, scope: cl ? cl.scope : null, partiel: !site.length && series.length > 0 });
+    r.motifMb = cl && cl.scope === 2 ? [...r.motifs].map(cbMotif).join(" ; ") : "";
+    parEnergie.push(r);
+    if (!r.kWh) continue;
+    if (!cl) { avertissements.push(q(e) + Lg("énergie non classée (ni combustible, ni électricité, chaleur ou vapeur achetée), hors des totaux.", "unclassified energy (neither a fuel nor purchased electricity, heat or steam), left out of the totals.")); continue; }
+    if (r.partiel) avertissements.push(q(e) + Lg("pas de compteur de niveau Site, somme des UES (total partiel).", "no site-level meter, sum of the SEUs (partial total)."));
+    const parSource = new Map();
+    for (const x of r.replis) { if (!parSource.has(x.anneeSource)) parSource.set(x.anneeSource, []); parSource.get(x.anneeSource).push(x.annee); }
+    for (const [src, ans] of parSource) avertissements.push(q(e) + Lg("facteur " + src + " (" + (src < ans[0] ? "dernière valeur publiée" : "première valeur publiée") + ") appliqué à " + ans.join(", ") + ".",
+      src + " factor (" + (src < ans[0] ? "latest published value" : "earliest published value") + ") applied to " + ans.join(", ") + "."));
+    if (r.manque.length) avertissements.push(q(e) + Lg("aucun facteur pour " + r.manque.join(", ") + " : saisissez-le dans les hypothèses carbone. Total incomplet.", "no factor for " + r.manque.join(", ") + ": enter it in the carbon assumptions. Incomplete total."));
+    if (cl.scope === 2 && r.motifs.has("reseau")) avertissements.push(q(e) + Lg("mix résiduel non renseigné : l'approche marché reprend le facteur moyen du réseau, qui sous-estime en général ses émissions.", "residual mix not provided: the market-based figure falls back on the grid average factor, which usually understates its emissions."));
+    if (cl.scope === 1 && cbSaisie.pays !== "FR" && !cbNombre(cbE(e).fe1)) avertissements.push(q(e) + Lg("facteur de combustion de la Base Carbone (France) appliqué hors de France.", "Base Carbone (France) combustion factor applied outside France."));
+  }
+  const actives = scope => parEnergie.filter(r => r.scope === scope && r.kWh > 0);
+  const total = (scope, k) => actives(scope).length ? somme(actives(scope).map(r => r[k])) : null;
+  const B = { de, a, parEnergie, avertissements, scope1: total(1, "lb"), scope2lb: total(2, "lb"), scope2mb: total(2, "mb"),
+    amont: actives(1).length + actives(2).length ? somme(actives(1).concat(actives(2)).map(r => r.amont)) : null,
+    complet: { scope1: actives(1).every(r => r.lbOk), scope2lb: actives(2).every(r => r.lbOk), scope2mb: actives(2).every(r => r.mbOk), amont: actives(1).concat(actives(2)).every(r => r.amontOk) } };
+  if (cbMemo.size > 40) cbMemo.clear();
+  cbMemo.set(cle, B);
+  return B;
+}
+/* Fenêtre de la Vue d'ensemble : 12 derniers mois de données, comme accBilan. */
+const cbFenetre = m => ({ de: Math.max(m.debut, m.fin - 365 * JOUR + 1), a: m.fin });
+AU_CHARGEMENT.push(() => cbMemo.clear());
+
+/* ---- 5. Hypothèses carbone, dans la carte « Coût et carbone : hypothèses » (page Dérives) ---- */
+const cbAnneesDonnees = m => { const s = new Set(); m.dates.forEach(t => { if (t >= m.debut && t <= m.fin) s.add(cbAn(t)); }); return [...s].sort((x, y) => x - y); };
+const cbF4 = v => nf(v, 4);
+/* Champ décimal (texte, pour accepter la virgule française) : une saisie refusée (texte, négatif) remet la valeur affichée. */
+function cbChamp(lib, aria, valeur, poser, o) {
+  o = o || {};
+  const affiche = valeur == null ? "" : LANGUE === "en" ? String(valeur) : String(valeur).replace(".", ",");
+  const champ = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", class: "cb-champ", value: affiche, placeholder: o.placeholder, "aria-label": aria,
+    onchange: e => { if (poser(e.target.value)) rendre(); else e.target.value = affiche; } });
+  return lib == null ? champ : h("label", { class: "filtre cb-filtre" }, h("span", { class: "cb-casse" }, lib), champ);
+}
+/* Tableau des facteurs d'une énergie de Scope 2, une ligne par année des données : localisation (pré-remplie) et mix résiduel. */
+function cbTableAnnees(m, e, cl, annees) {
+  const E = cbE(e), pays = cbSaisie.pays;
+  const lignes = annees.map(y => {
+    const d = cl.cle === "electricite" ? cbFacteur(cl.cle, y, { pays }) : null, saisi = E.lb[y];
+    const source = cbNombre(saisi) ? cbT("valeur saisie", "value entered")
+      : !d ? cbT("aucun facteur par défaut : à saisir", "no default factor: to be entered")
+      : d.repli ? Lg((d.anneeSource < y ? "dernière valeur publiée" : "première valeur publiée") + " (" + d.anneeSource + "), ADEME " + d.id, (d.anneeSource < y ? "latest published value" : "earliest published value") + " (" + d.anneeSource + "), ADEME " + d.id)
+      : Lg("ADEME " + y + ", identifiant " + d.id, "ADEME " + y + ", identifier " + d.id);
+    return h("tr", null, h("td", null, String(y)),
+      h("td", null, cbChamp(null, Lg("Facteur de localisation " + e + " " + y, "Location-based factor " + e + " " + y), cbNombre(saisi) ? saisi : d ? d.valeur : null, v => cbPoser(e, "lb", v, y), { placeholder: cbT("à saisir", "to enter") })),
+      h("td", { class: "cb-source" }, source),
+      h("td", null, cbChamp(null, Lg("Mix résiduel " + e + " " + y, "Residual mix " + e + " " + y), E.residuel[y], v => cbPoser(e, "residuel", v, y), { placeholder: cbT("non renseigné", "not provided") })));
+  });
+  return h("div", { class: "table-defile cb-table" }, h("table", null,
+    h("thead", null, h("tr", null, [cbT("Année", "Year"), cbT("Localisation (kgCO₂e/kWh)", "Location-based (kgCO₂e/kWh)"), cbT("Source", "Source"), cbT("Mix résiduel (kgCO₂e/kWh)", "Residual mix (kgCO₂e/kWh)")].map(x => h("th", null, x)))),
+    h("tbody", null, lignes)));
+}
+/* Ligne de rapprochement : Scope 1 ou 2 + amont (+ pertes) = facteur de la fiche, à comparer au facteur de valorisation des écarts (amont compris). */
+function cbRapprochement(m, an) {
+  return m.energies.map(e => {
+    const cl = cbClasser(e), v = valoDe(e);
+    if (!cl || cl.cle === "chaleur") return null;
+    const base = cbSaisie.gazBase, c = cbFacteur(cl.cle, an, { base, pays: "FR" }), am = cbFacteur(cl.cle, an, { base, poste: "amont", pays: "FR" }), p = cbFacteur(cl.cle, an, { base, poste: "pertes", pays: "FR" });
+    const t = cbFacteur(cl.cle, an, { base, poste: "total", pays: "FR" });
+    if (!c || !am || !t) return null;
+    const somme_ = t.valeur, quoi = Lg(cl.scope === 1 ? "Scope 1 " : "Scope 2 ", cl.scope === 1 ? "Scope 1 " : "Scope 2 ");
+    const calc = quoi + cbF4(c.valeur) + Lg(" + amont ", " + upstream ") + cbF4(am.valeur) + (p ? Lg(" + pertes ", " + losses ") + cbF4(p.valeur) : "") + " = " + cbF4(somme_) + " kgCO₂e/kWh";
+    const fiche = Lg(" (total de la fiche ADEME " + c.id + ", " + c.anneeSource + (c.base ? ", " + c.base : "") + ")", " (total of ADEME sheet " + c.id + ", " + c.anneeSource + (c.base ? ", " + (c.base === "PCS" ? "GCV" : "NCV") : "") + ")");
+    const valo = v.fe == null ? "" : Lg(" ; facteur de valorisation des écarts, amont compris : " + cbF4(v.fe) + (v.modifie ? " (saisi)" : ""), "; drift valuation factor, upstream included: " + cbF4(v.fe) + (v.modifie ? " (entered)" : ""));
+    return h("li", null, h("b", null, e), Lg(" : ", ": ") + calc + fiche + valo + ".");
+  }).filter(Boolean);
+}
+function cbBlocHypotheses(m) {
+  const s = cbSaisie, annees = cbAnneesDonnees(m), an = annees.length ? annees[annees.length - 1] : cbAn(m.fin);
+  const avecGaz = m.energies.some(e => { const c = cbClasser(e); return c && c.cle === "gaz"; });
+  const tete = h("div", { class: "filtres cb-filtres" },
+    filtre(cbT("Pays du site", "Site country"), liste(CB_PAYS.map(p => ({ v: p[0], t: Lg(p[1], p[2]) })), s.pays, v => { s.pays = v; cbEcrire(); rendre(); })),
+    avecGaz ? filtre(cbT("Gaz relevé en", "Gas metered in"), liste([{ v: "PCS", t: Lg("PCS (pouvoir calorifique supérieur, celui des factures)", "GCV (gross calorific value, as on bills)") },
+      { v: "PCI", t: Lg("PCI (pouvoir calorifique inférieur)", "NCV (net calorific value)") }], s.gazBase, v => { s.gazBase = v; cbEcrire(); rendre(); })) : null);
+  const energies = m.energies.map(e => {
+    const cl = cbClasser(e), E = cbE(e);
+    if (!cl) return h("p", { class: "note cb-energie" }, Lg("« " + e + " » : énergie non classée (ni combustible, ni électricité, chaleur ou vapeur achetée), hors des totaux carbone.", "“" + e + "”: unclassified energy (neither a fuel nor purchased electricity, heat or steam), left out of the carbon totals."));
+    if (cl.scope === 1) {
+      const d = cbFacteur(cl.cle, an, { base: s.gazBase }), b = d && d.base ? Lg(d.base, d.base === "PCS" ? "GCV" : "NCV") : "";
+      return h("div", { class: "cb-energie" }, h("p", { class: "cb-nom" }, h("b", null, e), " · ", cbT("Scope 1 : combustion sur site", "Scope 1: on-site combustion")),
+        h("div", { class: "filtres cb-filtres" }, cbChamp(Lg("Facteur de combustion (kgCO₂e/kWh " + b + ")", "Combustion factor (kgCO₂e/kWh " + b + ")"), Lg("Facteur de combustion " + e, "Combustion factor " + e), cbNombre(E.fe1) ? E.fe1 : d ? d.valeur : null, v => cbPoser(e, "fe1", v)),
+          h("p", { class: "note cb-note" }, cbNombre(E.fe1) ? cbT("Valeur saisie par vous. Videz le champ pour revenir à la valeur par défaut.", "Value entered by you. Clear the field to go back to the default value.")
+            : d ? Lg("Par défaut : ", "Default: ") + cbSourceTexte(d) + Lg(", lu le " + fmtDate(Date.parse(CB_LU)) + ".", ", read on " + CB_LU + ".") : "")));
+    }
+    return h("div", { class: "cb-energie" }, h("p", { class: "cb-nom" }, h("b", null, e), " · ", cl.cle === "chaleur" ? cbT("Scope 2 : chaleur ou vapeur achetée", "Scope 2: purchased heat or steam") : cbT("Scope 2 : électricité achetée", "Scope 2: purchased electricity")),
+      h("div", { class: "filtres cb-filtres" },
+        cbChamp(cbT("Part couverte par des garanties d'origine (%)", "Share covered by guarantees of origin (%)"), Lg("Part couverte par des garanties d'origine " + e, "Share covered by guarantees of origin " + e), E.partGo, v => cbPoser(e, "partGo", v), { max: "100", placeholder: "0" }),
+        cbChamp(cbT("Facteur des garanties (kgCO₂e/kWh)", "Guarantee factor (kgCO₂e/kWh)"), Lg("Facteur des garanties d'origine " + e, "Guarantee of origin factor " + e), E.feGo, v => cbPoser(e, "feGo", v), { placeholder: "0" }),
+        cbChamp(cbT("Facteur fournisseur (kgCO₂e/kWh, facultatif)", "Supplier factor (kgCO₂e/kWh, optional)"), Lg("Facteur fournisseur " + e, "Supplier factor " + e), E.feFournisseur, v => cbPoser(e, "feFournisseur", v), { placeholder: cbT("non renseigné", "not provided") })),
+      repli("cb-annees-" + e, cbT("Facteurs par année", "Factors by year"), cbTableAnnees(m, e, cl, annees)));
+  });
+  return h("div", { class: "cb-hypotheses" },
+    h("h3", null, cbT("Carbone au sens du GHG Protocol", "Carbon under the GHG Protocol")),
+    h("p", { class: "note cb-note" }, cbT("Les montants en CO₂e des dérives (à côté des euros, tuiles, Veille, fiches) multiplient l'écart par le facteur de valorisation ci-dessus, amont compris, un seul par énergie : ils ne se comparent pas aux Scopes 1 et 2. Les totaux GHG Protocol de la Vue d'ensemble et de la Revue séparent le Scope 1 (combustibles), le Scope 2 (électricité, chaleur ou vapeur achetées, combustion à la centrale seule, facteur de chaque année) et l'amont et les pertes (Scope 3, catégorie 3).",
+      "Drift CO₂e amounts (next to the euros, tiles, Watch, reports) multiply the gap by the valuation factor above, upstream included, one per energy: they do not compare with Scopes 1 and 2. The GHG Protocol totals of the Overview and the Review split Scope 1 (fuels), Scope 2 (purchased electricity, heat or steam, power-plant combustion only, each year's factor) and upstream and losses (Scope 3, category 3).")),
+    tete, energies,
+    h("ul", { class: "cb-rapprochement" }, cbRapprochement(m, an)),
+    h("p", { class: "note cb-note" }, Lg("Facteur des garanties d'origine par défaut : " + nf(CB_GO_DEFAUT.valeur, 0) + " kgCO₂e/kWh (" + CB_GO_DEFAUT.source + ").", "Default guarantee of origin factor: " + nf(CB_GO_DEFAUT.valeur, 0) + " kgCO₂e/kWh (" + CB_GO_DEFAUT.sourceEn + ")."), " ",
+      cbT("Approche marché : la part couverte par des garanties d'origine prend leur facteur (0 pour une production renouvelable) ; le reste prend le facteur du fournisseur s'il est donné, sinon le mix résiduel de l'année, sinon le facteur moyen du réseau, qui sous-estime, et la page le signale. Aucun mix résiduel par défaut : les valeurs par pays (AIB) ne sont publiées qu'en PDF ou en tableur, pas en page web lisible.",
+      "Market-based method: the share covered by guarantees of origin takes their factor (0 for renewable generation); the rest takes the supplier factor if given, otherwise the year's residual mix, otherwise the grid average factor, which understates, and the page says so. No default residual mix: country values (AIB) are only published as PDF or spreadsheet, not as a readable web page.")),
+    cbEstDefaut() ? null : h("button", { class: "lien", type: "button", onclick: () => { cbSaisie = cbDefaut(); cbEcrire(); rendre(); } }, cbT("Rétablir les valeurs carbone par défaut", "Restore the default carbon values")),
+    h("p", { class: "note cb-note" }, etat.figee ? cbT("Dans une copie figée, vos modifications carbone ne sont pas conservées.", "In a frozen copy, your carbon changes are not kept.")
+      : cbT("Vos hypothèses carbone sont gardées dans ce navigateur, avec le travail de ce classeur, dans le fichier projet et dans la copie figée.", "Your carbon assumptions are kept in this browser, with this workbook's work, in the project file and in the frozen copy.")));
+}
+const cbCarteValoOrigine = carteValorisation;
+carteValorisation = function (m) {
+  const n = cbCarteValoOrigine.apply(this, arguments);
+  try {
+    const corps = n.lastChild, note = corps && corps.lastChild, bloc = cbBlocHypotheses(m);
+    if (note && note.classList && note.classList.contains("note")) corps.insertBefore(bloc, note); else n.append(bloc);
+  } catch (e) { console.error(e); }
+  return n;
+};
+
+/* ---- 6. Carte « Émissions de gaz à effet de serre » : Scope 1, Scope 2 localisation et Scope 2 marché côte à côte ---- */
+function cbOuvrirHypotheses() { try { REPLIS_OUVERTS.add("drv-valo"); } catch (e) {} aller("derives"); }
+/* o.periode : texte de la fenêtre ; o.cle : identifiant de la carte (ensemble ou revue). */
+function cbCarteBilan(m, de, a, o) {
+  o = o || {};
+  const B = cbBilan(m, de, a), s2 = B.parEnergie.filter(r => r.scope === 2 && r.kWh > 0);
+  const incomplet = ok => ok ? null : h("div", { class: "cb-incomplet" }, cbT("total incomplet", "incomplete total"));
+  const chiffre = (cls, lib, val, ok, methode) => h("div", { class: "cb-chiffre " + cls }, h("div", { class: "cb-lib" }, lib), h("div", { class: "cb-val" }, fmtCO2(val)), incomplet(val == null || ok), h("div", { class: "cb-methode" }, methode));
+  const motifs = [...new Set(s2.flatMap(r => [...r.motifs]))].map(cbMotif).join(" ; ");
+  return h("section", { class: "acc-carte cb-bilan", "data-cb": o.cle || null },
+    h("div", { class: "cb-tete" }, h("h2", null, cbT("Émissions de gaz à effet de serre (GHG Protocol)", "Greenhouse gas emissions (GHG Protocol)")),
+      h("p", { class: "cb-periode" }, o.periode || Lg("du " + fmtDate(de) + " au " + fmtDate(a), "from " + isoJour(de) + " to " + isoJour(a)))),
+    h("div", { class: "cb-trois" },
+      chiffre("cb-s1", cbT("Scope 1 · combustibles", "Scope 1 · fuels"), B.scope1, B.complet.scope1,
+        B.scope1 == null ? cbT("aucun combustible dans les données", "no fuel in the data") : cbT("combustion sur site × facteur de combustion (Base Carbone de l'ADEME)", "on-site combustion × combustion factor (ADEME Base Carbone)")),
+      chiffre("cb-s2l", cbT("Scope 2 · approche localisation", "Scope 2 · location-based"), B.scope2lb, B.complet.scope2lb,
+        B.scope2lb == null && !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : cbT("énergie achetée × facteur moyen du réseau de chaque année, combustion à la centrale seule", "purchased energy × each year's grid average factor, power-plant combustion only")),
+      chiffre("cb-s2m", cbT("Scope 2 · approche marché", "Scope 2 · market-based"), B.scope2mb, B.complet.scope2mb,
+        !s2.length ? cbT("aucune électricité, chaleur ou vapeur achetée", "no purchased electricity, heat or steam") : Lg("garanties d'origine, puis facteur fournisseur, puis mix résiduel : ", "guarantees of origin, then supplier factor, then residual mix: ") + motifs)),
+    B.amont == null ? null : h("p", { class: "cb-amont" }, Lg("Hors Scopes 1 et 2 : amont des combustibles et pertes en ligne (Scope 3, catégorie 3), " + fmtCO2(B.amont) + (B.complet.amont ? "" : " (total incomplet)") + ".",
+      "Outside Scopes 1 and 2: fuel upstream and grid losses (Scope 3, category 3), " + fmtCO2(B.amont) + (B.complet.amont ? "" : " (incomplete total)") + ".")),
+    h("p", { class: "cb-amont cb-convention" }, cbT("Les montants en CO₂e des dérives, à côté des euros (tableau des dérives en cours, page Dérives et sa tuile « Surconsommations à traiter », Veille), gardent le facteur de valorisation des écarts : un seul par énergie, amont compris. Ils ne s'additionnent pas aux Scopes 1 et 2 ci-dessus.",
+      "Drift CO₂e amounts, next to the euros (ongoing drifts table, Drifts page and its “Overconsumption to handle” tile, Watch), keep the drift valuation factor: one per energy, upstream included. They do not add up to Scopes 1 and 2 above.")),
+    B.avertissements.length ? h("ul", { class: "cb-avert" }, B.avertissements.map(t => h("li", null, t))) : null,
+    h("p", { class: "cb-pied" }, h("button", { class: "lien", type: "button", onclick: cbOuvrirHypotheses }, cbT("Voir et modifier les hypothèses carbone", "See and change the carbon assumptions"))));
+}
+/* Vue d'ensemble : la carte suit les trois chiffres de tête, sur la même fenêtre que l'écart à la référence (12 derniers mois, compteurs de niveau Site). */
+function cbDansEnsemble(r) {
+  const m = etat.modele, trois = (r || []).map(n => n && n.querySelector ? n.querySelector(".acc-trois") : null).find(Boolean);
+  if (!m || !trois) return;
+  const W = cbFenetre(m);
+  trois.after(cbCarteBilan(m, W.de, W.a, { cle: "ensemble", periode: Lg("12 derniers mois de données, du " + fmtDate(W.de) + " au " + fmtDate(W.a) + " · compteurs de niveau Site", "Last 12 months of data, from " + isoJour(W.de) + " to " + isoJour(W.a) + " · site-level meters") }));
+}
+if (typeof PAGES_MODULES !== "undefined" && typeof PAGES_MODULES.ensemble === "function") {
+  const cbEnsembleOrigine = PAGES_MODULES.ensemble;
+  PAGES_MODULES.ensemble = function () { const r = cbEnsembleOrigine.apply(this, arguments); try { cbDansEnsemble(r); } catch (e) { console.error(e); } return r; };
+}
+/* CO2e des dérives, à côté des euros : la convention des autres montants de dérive de la page (tuile « Surconsommations à traiter » de la page Dérives, Veille,
+   fiches) : co2De, le facteur de valorisation des écarts, un seul par énergie, amont compris. Les Scopes 1 et 2, sans l'amont, sont dans la carte. */
+const CB_TITRE_DERIVE = ["CO₂e : écart × facteur de valorisation des écarts (page Dérives), amont compris, comme les autres montants de dérive ; hors du découpage en Scopes 1 et 2",
+  "CO₂e: gap × drift valuation factor (Drifts page), upstream included, like the other drift amounts; outside the Scope 1 and 2 split"];
+/* Sous le coût mensuel d'une dérive en cours (tableau de la Vue d'ensemble) : son CO2e par mois (x.co2Mois, calculé par co2De). */
+function cbSousLigneCo2(x) {
+  const kg = x && x.ep ? x.co2Mois : null;
+  if (kg == null || !isFinite(kg)) return null;
+  return h("span", { class: "acc-sous-ligne cb-sous", title: cbT(CB_TITRE_DERIVE[0], CB_TITRE_DERIVE[1]) }, Lg(fmtCO2(kg) + " / mois", fmtCO2(kg) + " / month"));
+}
+/* Page Dérives : CO2e de l'écart d'un épisode, à côté des euros (le même co2De que la Veille et les fiches). */
+function cbDetailCo2(ep) {
+  const kg = ep ? co2De(ep.energie, ep.ecart) : null;
+  return kg == null || !isFinite(kg) ? null : h("span", { class: "vei-detail cb-detail", title: cbT(CB_TITRE_DERIVE[0], CB_TITRE_DERIVE[1]) }, fmtCO2(kg, true));
+}
+
+/* ---- 7. Revue : faits d'émissions (G1, G2…) dans le dossier, et la même carte sous la réponse de tête ---- */
+function cbFaitsRevue(D) {
+  const m = etat.modele;
+  if (!m || !D || !Array.isArray(D.faits)) return D;
+  const B = cbBilan(m, etat.de, etat.a), actives = B.parEnergie.filter(r => r.scope && r.kWh > 0);
+  if (!actives.length) return D;
+  const faits = D.faits.slice(), s2 = actives.filter(r => r.scope === 2), et = Lg(" et ", " and ");
+  let k = 0;
+  const fait = (plus, ...texte) => { k++; faits.push(Object.assign({ id: "G" + k, type: "emissions" }, plus, { fait: revF(...texte) })); };
+  const reste = ok => ok ? "" : Lg(", total incomplet", ", incomplete total");
+  if (B.scope1 != null) fait(null, "Émissions de Scope 1 (combustibles brûlés sur site) sur la période : {0} (GHG Protocol, estimation{1}).", "Scope 1 emissions (fuels burnt on site) over the period: {0} (GHG Protocol, estimate{1}).", fmtCO2(B.scope1), reste(B.complet.scope1));
+  if (s2.length) fait(null, "Scope 2 sur la période, approche localisation : {0}{1} ; approche marché : {2} ({3}).", "Scope 2 over the period, location-based: {0}{1}; market-based: {2} ({3}).",
+    fmtCO2(B.scope2lb), reste(B.complet.scope2lb), fmtCO2(B.scope2mb), [...new Set(s2.flatMap(r => [...r.motifs]))].map(cbMotif).join(" ; ") + reste(B.complet.scope2mb));
+  if (B.amont) fait(null, "Amont des combustibles et pertes en ligne (Scope 3, catégorie 3), hors Scopes 1 et 2 : {0}.", "Fuel upstream and grid losses (Scope 3, category 3), outside Scopes 1 and 2: {0}.", fmtCO2(B.amont));
+  for (const r of actives) {
+    const facteurs = [...r.parAn.keys()].sort((x, y) => x - y).map(y => { const F = cbFacteursAn(r.energie, y);
+      return !F.lb ? Lg("aucun facteur en " + y, "no factor in " + y) : nf(F.lb.valeur, 4) + Lg(" kgCO₂e/kWh en " + y, " kgCO₂e/kWh in " + y) + (F.lb.saisi ? Lg(" (saisi)", " (entered)") : F.lb.repli ? Lg(" (valeur " + F.lb.anneeSource + ")", " (" + F.lb.anneeSource + " value)") : ""); });
+    fait({ sujet: r.energie }, "{0} : {1} sur la période, Scope {2} ; facteur{3} : {4}.", "{0}: {1} over the period, Scope {2}; {3} factor: {4}.", revQ(r.energie), fmtEnergie(r.kWh * 1000), r.scope,
+      r.scope === 2 ? Lg(" de localisation", "location-based") : Lg(" de combustion", "combustion"), facteurs.join(et));
+  }
+  return Object.assign({}, D, revIndexer(faits));
+}
+if (typeof revDossier === "function") {
+  const cbRevDossierOrigine = revDossier;
+  revDossier = function () { const D = cbRevDossierOrigine.apply(this, arguments); try { return cbFaitsRevue(D); } catch (e) { console.error(e); return D; } };
+}
+if (typeof revPeindre === "function" && typeof revNoeud !== "undefined") {
+  const cbRevPeindreOrigine = revPeindre;
+  revPeindre = function () {
+    const r = cbRevPeindreOrigine.apply(this, arguments);
+    try { const m = etat.modele, rep = m ? revNoeud.querySelector(".rev-reponse") : null; if (rep) rep.after(cbCarteBilan(m, etat.de, etat.a, { cle: "revue" })); } catch (e) { console.error(e); }
+    return r;
+  };
+}
+/* Rédacteur de démonstration : il recopie aussi les faits d'émissions, dans la section des consommations. */
+if (typeof revTexteDemo === "function") {
+  const cbTexteDemoOrigine = revTexteDemo;
+  revTexteDemo = function (faits) {
+    const t = cbTexteDemoOrigine.apply(this, arguments), g = (faits || []).filter(f => f.type === "emissions");
+    if (g.length && t && typeof t.consommations === "string") t.consommations += "\n" + g.map(f => f.fait.replace(/[.\s]+$/, "") + " [" + f.id + "].").join(" ");
+    return t;
+  };
+}
+
+/* ---- 8. Travail gardé : par classeur (module Continuité), dans le fichier projet et dans la copie figée (coeur.py) ---- */
+function cbAGarder() { return cbEstDefaut() ? null : JSON.parse(JSON.stringify(cbSaisie)); }
+function cbReprendre(d) { const s = cbValider(d); if (!s) return false; cbSaisie = s; cbEcrire(); return true; }
+function cbOublier() { cbSaisie = cbDefaut(); cbEcrire(); }
+/* Au démarrage d'une copie figée : les hypothèses de l'auteur de la copie, ou les valeurs par défaut (jamais celles du navigateur qui l'ouvre). */
+function cbFigee(d) { cbSaisie = cbValider(d) || cbDefaut(); cbMemo.clear(); }
+if (typeof CNT_PARTIES !== "undefined" && Array.isArray(CNT_PARTIES) && !CNT_PARTIES.some(p => p.id === "cb")) {
+  CNT_PARTIES.push({ id: "cb", fr: "Hypothèses carbone", en: "Carbon assumptions", garder: cbAGarder, reprendre: cbReprendre, oublier: cbOublier });
+  /* Hypothèses par classeur : à l'ouverture d'un autre classeur (hors copie figée), une fois celles du classeur quitté écrites par Continuité,
+     retour aux valeurs par défaut ; Continuité reprend ensuite celles du nouveau classeur s'il en a. Sans cela, le pays et la part de garanties
+     du classeur A passeraient au classeur B et y seraient gardés. */
+  if (typeof cntAvantChargement === "function") {
+    const cbAvantChargementOrigine = cntAvantChargement;
+    cntAvantChargement = function (figee) { const r = cbAvantChargementOrigine.apply(this, arguments); if (!figee) { cbSaisie = cbDefaut(); cbEcrire(); } return r; };
+  }
+}
+
+/* ---- 9. Lexique et mode d'emploi ---- */
+if (typeof CNT_LEXIQUE !== "undefined" && Array.isArray(CNT_LEXIQUE) && !CNT_LEXIQUE.some(x => x[0] === "scope1")) {
+  CNT_LEXIQUE.push(
+    ["scope1", "Scope 1", "Scope 1", "émissions directes du site : les combustibles brûlés sur place (gaz, fioul, propane).", "the site's direct emissions: fuels burnt on site (gas, oil, propane).", "Scope 1", "Scope 1"],
+    ["scope2", "Scope 2", "Scope 2", "émissions de la production de l'électricité, de la chaleur ou de la vapeur achetées, comptées à la centrale (combustion seule).", "emissions from generating the electricity, heat or steam bought, counted at the power plant (combustion only).", "Scope 2", "Scope 2"],
+    ["cblocal", "Approche localisation", "Location-based method", "Scope 2 calculé avec le facteur moyen du réseau du pays et de l'année, quels que soient les contrats d'achat.", "Scope 2 computed with the grid average factor of the country and year, whatever the purchase contracts.", "[Aa]pproches? localisation", "[Ll]ocation-based(?: method)?"],
+    ["cbmarche", "Approche marché", "Market-based method", "Scope 2 calculé à partir des contrats : garanties d'origine, facteur du fournisseur, sinon mix résiduel.", "Scope 2 computed from the contracts: guarantees of origin, supplier factor, otherwise residual mix.", "[Aa]pproches? marché", "[Mm]arket-based(?: method)?"],
+    ["cbgo", "Garantie d'origine", "Guarantee of origin", "certificat qui atteste qu'un MWh a été produit à partir d'une source donnée, souvent renouvelable ; l'approche marché lui donne le facteur de cette production.", "certificate stating that a MWh was generated from a given source, often renewable; the market-based method gives it that generation's factor.", "[Gg]aranties? d'origine", "[Gg]uarantees? of origin"],
+    ["cbresiduel", "Mix résiduel", "Residual mix", "facteur du réseau une fois retirée l'électricité vendue avec des garanties d'origine ; en général plus élevé que le facteur moyen.", "grid factor once the electricity sold with guarantees of origin is taken out; usually higher than the average factor.", "[Mm]ix résiduels?", "[Rr]esidual mix(?:es)?"]);
+  const s = GUIDE.find(x => x.id === "lexique");
+  if (s) s.b = [["dl", CNT_LEXIQUE.map(x => [x[1], x[2], x[3], x[4]])]];
+}
+/* Section du mode d'emploi, après celle de la page Dérives (le module d'assemblage la range et la numérote). */
+(function cbGuide() {
+  if (GUIDE.some(s => s.id === "carbone")) return;
+  const k = GUIDE.findIndex(s => s.id === "mod-derives" || s.id === "derives"), u = GUIDE.findIndex(s => s.id === "ues");
+  GUIDE.splice(k >= 0 ? k + 1 : u >= 0 ? u + 1 : GUIDE.length, 0, { id: "carbone", t: ["5. Émissions de gaz à effet de serre (GHG Protocol)", "5. Greenhouse gas emissions (GHG Protocol)"], b: [
+    ["p", "La Vue d'ensemble et la Revue montrent côte à côte trois chiffres : le Scope 1 (combustibles brûlés sur site), le Scope 2 selon l'approche localisation (facteur moyen du réseau du pays, année par année) et le Scope 2 selon l'approche marché (garanties d'origine, facteur du fournisseur, sinon mix résiduel). L'amont des combustibles et les pertes en ligne sont donnés à part (Scope 3, catégorie 3). Les facteurs viennent de la Base Carbone de l'ADEME, avec leur identifiant et leur année ; une année non publiée prend la dernière valeur publiée, et la page le dit.",
+      "The Overview and the Review show three figures side by side: Scope 1 (fuels burnt on site), Scope 2 under the location-based method (the country's grid average factor, year by year) and Scope 2 under the market-based method (guarantees of origin, supplier factor, otherwise residual mix). Fuel upstream and grid losses are given separately (Scope 3, category 3). The factors come from ADEME's Base Carbone, with their identifier and year; a year not yet published takes the latest published value, and the page says so."],
+    ["p", "Les hypothèses se règlent sur la page Dérives, dans « Coût et carbone : hypothèses » : pays du site, gaz relevé en PCS ou en PCI, part de l'électricité couverte par des garanties d'origine et leur facteur, facteur du fournisseur, et, année par année, facteur de localisation et mix résiduel. Aucun mix résiduel n'est fourni par défaut : sans lui, l'approche marché reprend le facteur moyen du réseau, qui sous-estime, et la page le signale. Les montants en CO₂e des dérives, à côté des euros (Vue d'ensemble, page Dérives, Veille), gardent le facteur de valorisation des écarts, un seul par énergie, amont compris : ils ne s'additionnent pas aux Scopes 1 et 2, et une ligne de rapprochement relie les deux facteurs.",
+      "The assumptions are set on the Drifts page, under “Cost and carbon: assumptions”: site country, gas metered in GCV or NCV, share of electricity covered by guarantees of origin and their factor, supplier factor, and, year by year, location-based factor and residual mix. No residual mix is provided by default: without it, the market-based figure falls back on the grid average factor, which understates, and the page flags it. Drift CO₂e amounts, next to the euros (Overview, Drifts page, Watch), keep the drift valuation factor, one per energy, upstream included: they do not add up to Scopes 1 and 2, and a reconciliation line links the two factors."]] });
+})();
+
+
+/* ==== module : idee-18-meteo ==== */
+/* ============================================================================
+   Module « Degrés-jours automatiques » (préfixe met) : pour un fichier intégré sans degrés-jours,
+   la page demande à Open-Meteo les températures moyennes journalières du lieu (après un accord donné
+   sur un avis qui dit exactement ce qui part), calcule les degrés-jours de chauffage et de
+   refroidissement au pas du fichier et les propose comme facteurs dans l'intégration (idee-6).
+   Exception documentée à la règle 3 du contrat : un fetch hors des fonctions d'IA (NOTES.md).
+   ============================================================================ */
+const MET = { base: 18, baseFroid: 18, seuilFroid: 0.1, recul: 2, decimales: 2, maxLieux: 5,
+  geo: "https://geocoding-api.open-meteo.com/v1/search", archive: "https://archive-api.open-meteo.com/v1/archive",
+  variables: "temperature_2m_mean,temperature_2m_max,temperature_2m_min" };
+const met = { table: null, mode: "ville", ville: "", lat: "", lon: "", base: MET.base, baseFroid: MET.baseFroid, convention: "debut",
+  accord: null, lieux: null, lieu: null, jours: null, info: null, enCours: false, arret: null, erreur: null, delai: 20000 };
+const metVus = new Set();
+/* Texte fixe : écrit dans les deux langues, déclaré à la table de traduction au premier emploi (comme itgF). */
+const metT = (fr, en) => { if (!metVus.has(fr)) { metVus.add(fr); ajouterTraductions([[fr, en]]); } return fr; };
+const metJour = t => Math.floor(t / JOUR) * JOUR;                          // une date du fichier ramenée à minuit UTC
+
+/* ---- 1. Calculs purs ---- */
+/* Degrés-jours d'un jour : chauffage max(0, base − T), refroidissement max(0, T − base). */
+function metDjJour(T, base, sens) {
+  if (T == null || !isFinite(T)) return null;
+  return sens === "froid" ? Math.max(0, T - base) : Math.max(0, base - T);
+}
+/* Température du jour : la moyenne des 24 heures si l'API la donne, sinon (max + min) / 2, signalée. */
+function metTempJour(moy, max, min) {
+  if (moy != null && isFinite(moy)) return { t: moy, source: "moy" };
+  if (max != null && min != null && isFinite(max) && isFinite(min)) return { t: (max + min) / 2, source: "minmax" };
+  return null;
+}
+/* Période couverte par chaque ligne du fichier, [d0, d1[ en millisecondes. Jour : le jour même. Semaine : [t, t + 7 j[ si la date
+   marque le début, ]t − 7 j, t] si elle marque la fin. Mois : le mois civil qui contient la date. Longueur fixe : un trou ne l'allonge pas. */
+function metPeriodes(dates, pas, mode) {
+  return dates.map(t0 => {
+    const t = metJour(t0);
+    if (pas === "month") { const d = new Date(t); return { d0: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), d1: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) }; }
+    if (pas === "week") return mode === "fin" ? { d0: t - 6 * JOUR, d1: t + JOUR } : { d0: t, d1: t + 7 * JOUR };
+    return { d0: t, d1: t + JOUR };
+  });
+}
+/* Somme des degrés-jours par période. Une période dont un jour manque reste vide (null) et compte comme incomplète. */
+function metAgreger(jours, periodes, base, sens) {
+  let incompletes = 0;
+  const valeurs = periodes.map(p => {
+    let s = 0;
+    for (let d = p.d0; d < p.d1; d += JOUR) {
+      const v = metDjJour(jours.get(isoJour(d)), base, sens);
+      if (v == null) { incompletes++; return null; }
+      s += v;
+    }
+    return Math.round(s * 1e6) / 1e6;
+  });
+  return { valeurs, incompletes };
+}
+/* Dates à demander : du premier jour de la première période au dernier jour de la dernière, sans dépasser aujourd'hui − 2 jours
+   (délai de mise à jour des réanalyses ; les jours plus récents manqueraient). */
+function metBornes(dates, pas, mode, maintenant) {
+  const p = metPeriodes(dates, pas, mode), d0 = Math.min(...p.map(x => x.d0)), d1 = Math.max(...p.map(x => x.d1)) - JOUR, max = metJour(maintenant) - MET.recul * JOUR;
+  return { debut: isoJour(d0), fin: isoJour(Math.min(d1, max)), tronque: d1 > max, vide: d0 > max };
+}
+/* Latitude ou longitude saisie : virgule décimale et signe moins typographique acceptés ; null si illisible ou hors bornes. */
+function metLireCoord(texte, genre) {
+  const s = String(texte == null ? "" : texte).trim().replace(/[−–]/g, "-").replace(",", ".");
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+  const v = parseFloat(s), max = genre === "lon" ? 180 : 90;
+  return isFinite(v) && Math.abs(v) <= max ? v : null;
+}
+
+/* ---- 2. Réseau : adresses, appel avec délai et arrêt, lecture contrôlée des réponses ---- */
+/* Erreur affichable dans les deux langues ; brut : texte venu d'Open-Meteo, montré tel quel, jamais traduit. */
+const metErreur = (fr, en, brut, statut) => Object.assign(new Error(fr), { met: { fr, en, brut: brut == null ? null : String(brut).slice(0, 300), statut } });
+const MET_ERR = {
+  reseau: ["Open-Meteo injoignable (réseau coupé, proxy d'entreprise ou requête bloquée par le navigateur).", "Open-Meteo unreachable (network down, corporate proxy, or request blocked by the browser)."],
+  arret: ["Recherche arrêtée.", "Search stopped."],
+  refus: ["Open-Meteo a refusé la demande :", "Open-Meteo rejected the request:"],
+  quota: ["Quota d'Open-Meteo atteint pour votre adresse (trop de demandes) : réessayez dans une minute, ou demain si la limite du jour est atteinte.", "Open-Meteo quota reached for your address (too many requests): try again in a minute, or tomorrow if the daily limit is reached."],
+  forme: ["Réponse inattendue d'Open-Meteo : les données n'ont pas la forme prévue.", "Unexpected answer from Open-Meteo: the data does not have the expected shape."],
+  illisible: ["Réponse inattendue d'Open-Meteo : contenu illisible.", "Unexpected answer from Open-Meteo: unreadable content."],
+  aucun: ["Aucun lieu trouvé pour ce nom. Vérifiez l'orthographe, ajoutez le pays après une virgule, ou saisissez les coordonnées.", "No place found for this name. Check the spelling, add the country after a comma, or enter the coordinates."]
+};
+const metE = (code, brut, statut) => metErreur(MET_ERR[code][0], MET_ERR[code][1], brut, statut);
+function metUrlGeo(nom, langue) {
+  const p = new URLSearchParams({ name: String(nom).trim().slice(0, 100), count: String(MET.maxLieux), language: langue === "en" ? "en" : "fr", format: "json" });
+  return MET.geo + "?" + p;
+}
+/* Coordonnées arrondies à 0,01° (environ 1 km) : la grille de la réanalyse est bien plus large, rien n'est perdu. */
+function metUrlArchive(lat, lon, debut, fin, sansMoyenne) {
+  const p = new URLSearchParams({ latitude: (+lat).toFixed(MET.decimales), longitude: (+lon).toFixed(MET.decimales), start_date: debut, end_date: fin,
+    daily: sansMoyenne ? MET.variables.replace("temperature_2m_mean,", "") : MET.variables, timezone: "auto" });
+  return MET.archive + "?" + p;
+}
+/* GET sans corps, sans cookie ni page d'origine ; arrêt par la personne ou au bout de met.delai. Rend le JSON lu, ou lève une erreur classée. */
+async function metAppeler(url, signalPersonne) {
+  const ctl = new AbortController(); let depasse = false;
+  const minuteur = setTimeout(() => { depasse = true; ctl.abort(); }, met.delai), relayer = () => ctl.abort();
+  if (signalPersonne) { if (signalPersonne.aborted) ctl.abort(); else signalPersonne.addEventListener("abort", relayer); }
+  const s = Math.round(met.delai / 1000), classer = e => depasse ? metErreur("Open-Meteo n'a pas répondu en " + s + " s : délai dépassé. Réessayez plus tard.", "Open-Meteo did not answer within " + s + " s: timed out. Try again later.")
+    : (signalPersonne && signalPersonne.aborted) || (e && e.name === "AbortError") ? metE("arret") : metE("reseau");
+  try {
+    let rep, texte;
+    try { rep = await fetch(url, { method: "GET", credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal }); texte = await rep.text(); }
+    catch (e) { throw classer(e); }
+    let json = null; try { json = JSON.parse(texte); } catch (e) { json = null; }
+    if (rep.status === 429) throw metE("quota", null, 429);
+    if (rep.status >= 500) throw metErreur("Open-Meteo est indisponible (erreur " + rep.status + " du serveur) : réessayez plus tard.", "Open-Meteo is unavailable (server error " + rep.status + "): try again later.", null, rep.status);
+    if (json && json.error === true) throw metE("refus", typeof json.reason === "string" ? json.reason : "?", rep.status);
+    if (!rep.ok) throw metErreur("Réponse inattendue d'Open-Meteo (HTTP " + rep.status + ").", "Unexpected answer from Open-Meteo (HTTP " + rep.status + ").", null, rep.status);
+    if (!json || typeof json !== "object") throw metE("illisible");
+    return json;
+  } finally { clearTimeout(minuteur); if (signalPersonne) signalPersonne.removeEventListener("abort", relayer); }
+}
+const metNum = v => typeof v === "number" && isFinite(v);
+/* Géocodage : au plus 5 lieux complets ; aucun n'est choisi d'office (villes homonymes). */
+function metLireGeo(json) {
+  const r = json && Array.isArray(json.results) ? json.results.filter(x => x && metNum(x.latitude) && metNum(x.longitude) && Math.abs(x.latitude) <= 90 && Math.abs(x.longitude) <= 180) : [];
+  if (!r.length) throw metE("aucun");
+  const txt = v => typeof v === "string" ? v.slice(0, 80) : null;
+  return r.slice(0, MET.maxLieux).map(x => ({ nom: txt(x.name) || "?", admin1: txt(x.admin1), pays: txt(x.country), lat: x.latitude, lon: x.longitude, altitude: metNum(x.elevation) ? x.elevation : null, fuseau: txt(x.timezone) }));
+}
+/* Archive : daily.time et des tableaux de même longueur, nombres ou null, en °C. Rend Map(jour ISO → T) et la cellule de grille. */
+function metLireArchive(json) {
+  const d = json && json.daily, u = (json && json.daily_units) || {}, t = d && d.time;
+  if (!d || !Array.isArray(t) || !t.length || !t.every(x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x))) throw metE("forme");
+  const col = {};
+  for (const k of MET.variables.split(",")) {
+    if (d[k] == null) continue;
+    if (!Array.isArray(d[k]) || d[k].length !== t.length || !d[k].every(v => v === null || metNum(v))) throw metE("forme");
+    if (u[k] != null && u[k] !== "°C") throw metE("forme");
+    col[k] = d[k];
+  }
+  if (!col.temperature_2m_mean && !(col.temperature_2m_max && col.temperature_2m_min)) throw metE("forme");
+  const jours = new Map(), v = (k, i) => col[k] ? col[k][i] : null; let minmax = 0, pleins = 0;
+  t.forEach((j, i) => {
+    const r = metTempJour(v("temperature_2m_mean", i), v("temperature_2m_max", i), v("temperature_2m_min", i));
+    jours.set(j, r ? Math.round(r.t * 100) / 100 : null);
+    if (r) { pleins++; if (r.source === "minmax") minmax++; }
+  });
+  const n = x => metNum(x) ? x : null;
+  return { jours, info: { lat: n(json.latitude), lon: n(json.longitude), altitude: n(json.elevation), fuseau: typeof json.timezone === "string" ? json.timezone.slice(0, 60) : null,
+    nJours: t.length, pleins, partMinmax: pleins ? minmax / pleins : 0, premier: t[0], dernier: t[t.length - 1] } };
+}
+
+/* ---- 3. Carte de l'intégration : lieu, avis d'envoi, accord, recherche ---- */
+const metZone = h("div", { class: "met-zone" });                           // redessinée à la frappe : avis, boutons, état (les champs gardent le focus)
+const metBrut = t => document.createTextNode(String(t));                  // donnée (lieu, réponse d'Open-Meteo) : jamais traduite
+const MET_DEJA = /dju|degre|\bdj\d*\b|\bhdd\b|\bcdd\b|temp|meteo|weather/;
+const MET_DEFAUT = () => ({ table: null, mode: "ville", ville: "", lat: "", lon: "", base: MET.base, baseFroid: MET.baseFroid, convention: "debut", accord: null, lieux: null, lieu: null, jours: null, info: null, enCours: false, arret: null, erreur: null });
+/* Autre fichier, autre feuille, autre classeur : tout repart de zéro (une ville saisie est une donnée personnelle, rien n'est gardé ni enregistré). */
+function metVider() { if (met.arret) met.arret.abort(); Object.assign(met, MET_DEFAUT()); }
+/* Dates demandées : l'union des deux conventions (début ou fin de période), pour changer de convention sans nouvel envoi. */
+function metPlage() {
+  const T = itg.table, now = Date.now(), a = metBornes(T.dates, T.pas, "debut", now), b = T.pas === "week" ? metBornes(T.dates, T.pas, "fin", now) : a;
+  return { debut: a.debut < b.debut ? a.debut : b.debut, fin: a.fin > b.fin ? a.fin : b.fin, tronque: a.tronque || b.tronque };
+}
+const metR = (v, g) => { const x = metLireCoord(v, g); return x == null ? null : x.toFixed(MET.decimales); };
+function metCoord() {
+  if (met.mode === "ville") return met.lieu ? { lat: met.lieu.lat, lon: met.lieu.lon } : null;
+  const lat = metLireCoord(met.lat, "lat"), lon = metLireCoord(met.lon, "lon");
+  return lat == null || lon == null ? null : { lat, lon };
+}
+/* Signature de l'accord : ce qui part. Elle change, l'accord tombe. */
+const metSig = () => { const p = metPlage(); return JSON.stringify([met.mode, met.mode === "ville" ? met.ville.trim() : [metR(met.lat, "lat"), metR(met.lon, "lon")], p.debut, p.fin]); };
+const metAccordOk = () => met.accord != null && met.accord === metSig();
+const metMessage = e => e && e.met ? e.met : { fr: "Erreur : " + itgErr(e), en: "Error: " + itgErr(e) };
+const metFmtJour = iso => Lg(fmtDate(Date.parse(iso)), iso);
+const metNomLieu = l => l.nom + (l.admin1 && l.admin1 !== l.nom ? ", " + l.admin1 : "") + (l.pays ? ", " + l.pays : "");
+/* Raison pour laquelle rien ne peut encore être autorisé (null : l'avis peut être accepté). */
+function metManque() {
+  const p = metPlage();
+  if (p.debut > p.fin) return metT("Les dates du fichier sont trop récentes : Open-Meteo n'a pas encore ces jours.", "The file's dates are too recent: Open-Meteo does not have these days yet.");
+  if (met.mode === "ville" && !met.ville.trim()) return metT("Saisissez le nom d'une ville.", "Enter the name of a city.");
+  if (met.mode === "coord" && !metCoord()) return metT("Coordonnées invalides : latitude entre −90 et 90, longitude entre −180 et 180.", "Invalid coordinates: latitude between −90 and 90, longitude between −180 and 180.");
+  return null;
+}
+/* L'avis : exactement ce qui part, vers qui, et ce qui ne part pas. Rien ne part avant le clic sur « J'autorise ». */
+function metAvis() {
+  const p = metPlage(), c = metCoord(), ville = met.mode === "ville", manque = metManque(), dates = Lg(" et les dates du " + metFmtJour(p.debut) + " au " + metFmtJour(p.fin), " and the dates from " + p.debut + " to " + p.fin);
+  const xy = c ? Lg("latitude " + nf(c.lat, 2) + ", longitude " + nf(c.lon, 2), "latitude " + c.lat.toFixed(2) + ", longitude " + c.lon.toFixed(2)) : null;
+  return h("div", { class: "avis met-avis" },
+    h("p", null, h("b", null, metT("Avant l'envoi : ce qui quittera ce poste. ", "Before sending: what will leave this computer. ")), metT("Rien ne part avant votre accord ; ensuite, chaque demande part au clic sur son bouton.", "Nothing is sent before your consent; after it, each request is sent when you click its button.")),
+    h("ul", null,
+      ville ? h("li", null, metT("vers geocoding-api.open-meteo.com : le nom saisi, « ", "to geocoding-api.open-meteo.com: the name you typed, “"), metBrut(met.ville.trim() || "…"), Lg(" », et la langue de la page (" + LANGUE + ") ;", "”, and the page language (" + LANGUE + ");")) : null,
+      h("li", null, metT("vers archive-api.open-meteo.com : ", "to archive-api.open-meteo.com: "),
+        ville ? (c ? Lg("les coordonnées du lieu choisi dans la liste, arrondies à 0,01° (" + xy + ")", "the coordinates of the place chosen in the list, rounded to 0.01° (" + xy + ")") : metT("les coordonnées du lieu que vous choisirez dans la liste, arrondies à 0,01°", "the coordinates of the place you will choose in the list, rounded to 0.01°"))
+          : c ? Lg("les coordonnées saisies, arrondies à 0,01° (" + xy + ")", "the coordinates you entered, rounded to 0.01° (" + xy + ")") : metT("les coordonnées saisies, arrondies à 0,01°", "the coordinates you entered, rounded to 0.01°"),
+        dates, metT(", avec des paramètres fixes (températures moyenne, maximale et minimale du jour, fuseau horaire automatique) ;", ", with fixed parameters (daily mean, maximum and minimum temperatures, automatic time zone);")),
+      h("li", null, metT("votre adresse IP et les en-têtes ordinaires du navigateur, comme pour toute requête web ; ni cookie, ni adresse de cette page.", "your IP address and the browser's ordinary headers, as for any web request; no cookie, no address of this page."))),
+    h("p", null, metT("Ne part pas : rien du fichier, ni son nom, ni ses colonnes, ni ses valeurs.", "Not sent: nothing from the file, neither its name, nor its columns, nor its values.")),
+    h("details", null, h("summary", null, metT("Voir les adresses exactes", "See the exact addresses")),
+      h("ul", { class: "met-url" }, ville && met.ville.trim() ? h("li", null, h("code", null, metBrut(metUrlGeo(met.ville, LANGUE)))) : null,
+        h("li", null, c ? h("code", null, metBrut(metUrlArchive(c.lat, c.lon, p.debut, p.fin))) : metT("Adresse d'archive : connue quand le lieu sera choisi ou les coordonnées valides.", "Archive address: known once the place is chosen or the coordinates are valid.")))),
+    h("p", null, h("button", { class: "btn principal", disabled: !!manque || met.enCours, onclick: () => { if (!metManque()) { met.accord = metSig(); met.erreur = null; metRemplirZone(); } } }, metT("J'autorise ces envois à Open-Meteo", "I authorise these requests to Open-Meteo")),
+      manque ? h("span", { class: "note" }, " ", manque) : null));
+}
+const metBouton = (texte, raison, action) => [h("button", { class: "btn", disabled: !!raison, onclick: action }, texte), raison ? h("span", { class: "note" }, raison) : null];
+/* Partie vivante de la carte : avis ou accord, boutons avec la raison d'un blocage, liste des lieux, recherche en cours, erreur, constat. */
+function metRemplirZone() {
+  if (!itg.table) return metZone.replaceChildren();
+  if (met.accord && met.accord !== metSig()) met.accord = null;              // ce qui part a changé : l'accord tombe, et revenir en arrière ne le rétablit pas
+  const ok = metAccordOk(), c = metCoord(), p = metPlage(), ville = met.mode === "ville", manque = metManque(), pasAccord = metT("Autorisez d'abord les envois (encadré ci-dessus).", "First authorise the requests (box above).");
+  const parts = [ok ? h("p", { class: "note" }, metT("Envois à Open-Meteo autorisés pour ce lieu et ces dates. ", "Requests to Open-Meteo authorised for this place and these dates. "),
+    h("button", { class: "lien", disabled: met.enCours, onclick: () => { met.accord = null; metRemplirZone(); } }, metT("Retirer l'accord", "Withdraw consent"))) : metAvis()];
+  if (met.enCours) parts.push(itgActions(h("span", { class: "voyant actif" }), metT("Demande à Open-Meteo en cours…", "Request to Open-Meteo in progress…"), h("button", { class: "btn", onclick: () => met.arret && met.arret.abort() }, metT("Arrêter", "Stop"))));
+  else {
+    if (ville) {
+      parts.push(itgActions(...metBouton(metT("Chercher le lieu", "Find the place"), !met.ville.trim() ? metManque() : !ok ? pasAccord : null, metChercher)));
+      if (met.lieux) parts.push(h("p", null, metT("Choisissez le lieu (le premier n'est jamais pris d'office) :", "Choose the place (the first one is never taken by default):")),
+        h("div", { class: "met-lieux", role: "group" }, met.lieux.map(l => h("button", { type: "button", class: "btn", "aria-pressed": String(met.lieu === l), onclick: () => { met.lieu = l; met.erreur = null; metRemplirZone(); } },
+          h("b", null, metBrut(metNomLieu(l))), h("span", { class: "met-pli" }, metBrut(nf(l.lat, 2) + " ; " + nf(l.lon, 2) + (l.altitude != null ? " ; " + nf(l.altitude, 0) + " m" : "")))))));
+    }
+    const raison = manque || (ville && !c ? (met.lieux ? metT("Choisissez d'abord le lieu dans la liste.", "First choose the place in the list.") : metT("Cherchez d'abord le lieu, puis choisissez-le dans la liste.", "First find the place, then choose it in the list.")) : !ok ? pasAccord : null);
+    parts.push(itgActions(...metBouton(metT("Obtenir les degrés-jours", "Get the degree days"), raison, metObtenir)));
+    if (c && !manque) parts.push(h("div", { class: "note met-url" }, metT("Adresse demandée : ", "Address requested: "), h("code", null, metBrut(metUrlArchive(c.lat, c.lon, p.debut, p.fin)))));
+  }
+  if (met.erreur) parts.push(h("p", { class: "erreur" }, Lg(met.erreur.fr, met.erreur.en), met.erreur.brut ? [" « ", metBrut(met.erreur.brut), " »"] : null));
+  if (met.info) parts.push(metConstat());
+  metZone.replaceChildren(...parts.flat().filter(Boolean));
+}
+async function metChercher() {
+  if (met.enCours || met.mode !== "ville" || !met.ville.trim() || !metAccordOk()) return;
+  const table = met.table, sig = metSig();
+  Object.assign(met, { enCours: true, erreur: null, lieux: null, lieu: null, arret: new AbortController() }); metRemplirZone();
+  try { const l = metLireGeo(await metAppeler(metUrlGeo(met.ville, LANGUE), met.arret.signal)); if (met.table === table && metSig() === sig) met.lieux = l; }
+  catch (e) { if (met.table === table) met.erreur = metMessage(e); }
+  if (met.table === table) { met.enCours = false; met.arret = null; metRemplirZone(); }
+}
+/* Températures journalières du lieu, gardées en mémoire : changer une base ou la convention recalcule sans nouvel envoi. */
+async function metObtenir() {
+  const c = metCoord(), p = metPlage();
+  if (met.enCours || !c || metManque() || !metAccordOk()) return;
+  const table = met.table, sig = metSig(), lieu = met.mode === "ville" ? Object.assign({ type: "ville" }, met.lieu) : { type: "coord", lat: +c.lat.toFixed(2), lon: +c.lon.toFixed(2) };
+  Object.assign(met, { enCours: true, erreur: null, arret: new AbortController() }); metRemplirZone();
+  let nouveau = false;
+  try {
+    let json;
+    try { json = await metAppeler(metUrlArchive(c.lat, c.lon, p.debut, p.fin), met.arret.signal); }
+    catch (e) { // moyenne journalière refusée par l'API : même demande sans elle, la page prend (max + min) / 2 et le dit
+      if (!(e.met && e.met.statut === 400 && /temperature_2m_mean/.test(e.met.brut || ""))) throw e;
+      json = await metAppeler(metUrlArchive(c.lat, c.lon, p.debut, p.fin, true), met.arret.signal);
+    }
+    const r = metLireArchive(json);
+    if (met.table === table && metSig() === sig) { met.jours = r.jours; met.info = Object.assign(r.info, { lieu, debut: p.debut, fin: p.fin, tronque: p.tronque, quand: isoJour(Date.now()) }); nouveau = true; }
+  } catch (e) { if (met.table === table) met.erreur = metMessage(e); }
+  if (met.table !== table) return;
+  met.enCours = false; met.arret = null;
+  if (nouveau) metAjouter(); else metRemplirZone();
+}
+
+/* ---- 4. Facteurs proposés : deux colonnes ajoutées au fichier lu, jamais retirées (les index de itg.corr ne bougent pas) ---- */
+ITG_TEXTES.r_meteo = ["degrés-jours calculés par la page à partir des températures Open-Meteo", "degree days computed by the page from Open-Meteo temperatures"];
+/* Intitulé sans nom de lieu : itgCharge() l'enverrait à l'IA si la personne demande ensuite une proposition. */
+const metIntitule = (sens, base) => (sens === "froid" ? "DJU refroidissement base " : "DJU chauffage base ") + String(base).replace(".", ",") + " °C (Open-Meteo)";
+function metAjouter() {
+  const T = itg.table;
+  if (!T || !met.jours || !itg.corr) return;
+  const per = metPeriodes(T.dates, T.pas, met.convention), res = {};
+  for (const [sens, base] of [["chaud", met.base], ["froid", met.baseFroid]]) {
+    const a = metAgreger(met.jours, per, base, sens), intitule = metIntitule(sens, base), v = a.valeurs;
+    let k = T.colonnes.findIndex(c => c.met === sens);
+    const col = { intitule, nom: intitule, unite: "DJU", type: "nombre", valeurs: v, manquants: v.filter(x => x == null).length / v.length, stats: itgStats(v), met: sens }, avant = k < 0 ? null : T.colonnes[k].intitule;
+    if (k < 0) { k = T.colonnes.length; T.colonnes.push(col); } else T.colonnes[k] = col;                  // mise à jour en place
+    // refroidissement proposé en facteur seulement si au moins 10 % des périodes renseignées dépassent 0 ; la personne peut changer ce rôle
+    const pleins = v.filter(x => x != null), role = sens === "chaud" || (pleins.length && pleins.filter(x => x > 0).length >= MET.seuilFroid * pleins.length) ? "facteur" : "ignorer";
+    let x = itg.corr.find(e => e.index === k);
+    if (!x) itg.corr.push(x = { index: k, role, nom: intitule, origine: "meteo", raison: "meteo" });
+    else { if (x.origine === "meteo") x.role = role; if (x.nom === avant || !x.nom) x.nom = intitule; }
+    res[sens] = { incompletes: a.incompletes, total: somme(pleins), n: v.length, role: x.role };
+  }
+  met.info.resultat = res;
+  itg.modeles = null;
+  itgPeindre();
+}
+/* Retirer : les deux colonnes passent en « ignorer », par la personne. */
+function metRetirer() { for (const x of itg.corr || []) if (itg.table.colonnes[x.index] && itg.table.colonnes[x.index].met) Object.assign(x, { role: "ignorer", origine: "personne" }); itg.modeles = null; itgPeindre(); }
+const metRoleDe = sens => { const k = itg.table.colonnes.findIndex(c => c.met === sens), x = itg.corr && itg.corr.find(e => e.index === k); return x ? x.role : null; };
+function metConstat() {
+  const I = met.info, r = I.resultat, l = I.lieu, n = r ? r.chaud.n : 0, inc = r ? r.chaud.incompletes : 0;
+  const ou = l.type === "ville" ? [metBrut(metNomLieu(l)), Lg(" (lieu choisi)", " (chosen place)")] : Lg("point saisi " + nf(l.lat, 2) + " ; " + nf(l.lon, 2), "entered point " + l.lat + ", " + l.lon);
+  const cel = I.lat != null ? Lg("cellule de grille rendue par Open-Meteo : " + nf(I.lat, 2) + " ; " + nf(I.lon, 2) + (I.altitude != null ? ", altitude " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", fuseau " : ""), "grid cell returned by Open-Meteo: " + I.lat + ", " + I.lon + (I.altitude != null ? ", elevation " + nf(I.altitude, 0) + " m" : "") + (I.fuseau ? ", time zone " : "")) : "";
+  const froid = metRoleDe("froid");
+  return h("div", { class: "met-constat" },
+    h("p", null, h("b", null, metT("Degrés-jours ajoutés au tableau des rôles. ", "Degree days added to the roles table. ")), Lg("Températures de ", "Temperatures for "), ou, ". ", cel, I.fuseau ? metBrut(I.fuseau) : null, I.lat != null ? ". " : "",
+      Lg("Jours reçus : du " + metFmtJour(I.premier) + " au " + metFmtJour(I.dernier) + " (" + nf(I.nJours, 0) + " jours, obtenus le " + metFmtJour(I.quand) + ").", "Days received: from " + I.premier + " to " + I.dernier + " (" + nf(I.nJours, 0) + " days, obtained on " + I.quand + ").")),
+    r ? h("ul", { class: "itg-points" },
+      h("li", null, Lg("Chauffage, base " + nf(met.base, 1) + " °C : " + nf(r.chaud.total, 0) + " DJU sur " + nf(n - inc, 0) + " période(s) ; proposé comme facteur.", "Heating, base " + nf(met.base, 1) + " °C: " + nf(r.chaud.total, 0) + " DJU over " + nf(n - inc, 0) + " period(s); proposed as a variable.")),
+      h("li", null, Lg("Refroidissement, base " + nf(met.baseFroid, 1) + " °C : " + nf(r.froid.total, 0) + " DJU ; " + (froid === "facteur" ? "proposé comme facteur." : "ignoré (moins de 10 % des périodes au-dessus de zéro, ou votre choix)."),
+        "Cooling, base " + nf(met.baseFroid, 1) + " °C: " + nf(r.froid.total, 0) + " DJU; " + (froid === "facteur" ? "proposed as a variable." : "ignored (fewer than 10% of periods above zero, or your choice)."))),
+      inc ? h("li", null, Lg(inc + " période(s) incomplète(s) ou au-delà des données disponibles" + (I.tronque ? " (Open-Meteo a quelques jours de retard)" : "") + " : laissée(s) vide(s). Si le facteur est retenu, la page les interpole et les compte.", inc + " incomplete period(s) or beyond the available data" + (I.tronque ? " (Open-Meteo lags a few days)" : "") + ": left empty. If the variable is kept, the page interpolates and counts them.")) : null,
+      I.partMinmax > 0 ? h("li", null, Lg(fmtPct(I.partMinmax) + " des jours sans moyenne des 24 heures : reconstruits par (max + min) / 2.", fmtPct(I.partMinmax) + " of days without a 24-hour mean: rebuilt as (max + min) / 2.")) : null) : null,
+    itgActions(h("button", { class: "lien", onclick: metRetirer }, metT("Ne pas utiliser ces degrés-jours", "Do not use these degree days")),
+      h("span", { class: "note" }, metT("Changer une base ou la convention recalcule sans nouvel envoi. La décision de garder chaque facteur revient au calcul des modèles (étape 4).", "Changing a base or the convention recalculates without a new request. Whether each variable is kept is decided when the models are computed (step 4)."))));
+}
+/* La carte, juste avant « 3. Rôle de chaque colonne ». */
+function metVue() {
+  const T = itg.table;
+  if (!T || T.bloquants.length || T.dates.length < ITG.minDates || !itg.corr) return null;
+  if (met.table !== T) { metVider(); met.table = T; }
+  const champ = (cle, attrs) => h("input", Object.assign({ type: "text", value: met[cle], oninput: e => { met[cle] = e.target.value; if (cle === "ville") { met.lieux = null; met.lieu = null; } met.erreur = null; metRemplirZone(); } }, attrs));
+  const recalculer = () => { if (met.jours) metAjouter(); else itgPeindre(); };
+  const base = (cle, lib) => filtre(lib, h("input", { type: "number", step: "0.5", min: "-20", max: "35", value: String(met[cle]), class: "met-base",
+    onchange: e => { const v = parseFloat(String(e.target.value).replace(",", ".")); if (isFinite(v) && v >= -20 && v <= 35) met[cle] = v; recalculer(); } }));
+  const deja = T.colonnes.filter(c => !c.met && MET_DEJA.test(itgNorme(c.intitule)));
+  metRemplirZone();
+  return h("section", { class: "carte met" }, h("div", { class: "carte-tete" }, h("h2", null, metT("Degrés-jours (facultatif)", "Degree days (optional)"))),
+    h("p", null, metT("Votre fichier n'a pas de degrés-jours ? La page peut les calculer à partir des températures journalières d'Open-Meteo, un service météo en ligne, et les proposer comme facteur influent. C'est le seul envoi de cette page hors IA, et il attend votre accord.",
+      "Your file has no degree days? The page can compute them from Open-Meteo daily temperatures, an online weather service, and propose them as a relevant variable. This is the only request this page makes outside AI, and it waits for your consent.")),
+    deja.length ? h("p", { class: "note attention" }, metT("Une colonne du fichier ressemble déjà à des degrés-jours ou à une température : ", "A column of the file already looks like degree days or a temperature: "), metBrut(deja.map(c => c.intitule).join(", ")),
+      metT(". Ne mélangez pas deux conventions dans un même modèle : gardez l'une ou l'autre comme facteur.", ". Do not mix two conventions in one model: keep one or the other as a variable.")) : null,
+    h("div", { class: "filtres met-champs" },
+      filtre(metT("Lieu", "Place"), segments([{ v: "ville", t: metT("Ville", "City") }, { v: "coord", t: metT("Coordonnées", "Coordinates") }], met.mode, v => { if (!met.enCours && v !== met.mode) { Object.assign(met, { mode: v, erreur: null, lieux: null, lieu: null }); itgPeindre(); } })),
+      met.mode === "ville" ? filtre(metT("Ville (et pays)", "City (and country)"), champ("ville", { placeholder: "Lyon, France", autocomplete: "off", maxlength: "100" }))
+        : [filtre(metT("Latitude (°)", "Latitude (°)"), champ("lat", { inputmode: "decimal", placeholder: "45,76", class: "met-coord" })), filtre(metT("Longitude (°)", "Longitude (°)"), champ("lon", { inputmode: "decimal", placeholder: "4,84", class: "met-coord" }))],
+      base("base", metT("Base de chauffage (°C)", "Heating base (°C)"))),
+    repli("met-reglages", metT("Autres réglages", "Other settings"),
+      h("div", { class: "filtres" }, base("baseFroid", metT("Base de refroidissement (°C)", "Cooling base (°C)")),
+        T.pas === "week" ? filtre(metT("La date de chaque ligne marque", "Each row's date marks"), segments([{ v: "debut", t: metT("le début de la semaine", "the start of the week") }, { v: "fin", t: metT("la fin de la semaine", "the end of the week") }], met.convention, v => { met.convention = v; recalculer(); })) : null),
+      h("div", { class: "note" }, metT("Méthode : pour chaque jour, température moyenne des 24 heures au point de grille (heure locale) ; chauffage = max(0, base − T), refroidissement = max(0, T − base) ; somme sur la période de chaque ligne (jour, semaine de 7 jours, mois civil). Base 18 °C : convention des DJU français (COSTIC), pour le chauffage comme pour le refroidissement. Une période dont un jour manque reste vide.",
+        "Method: for each day, 24-hour mean temperature at the grid point (local time); heating = max(0, base − T), cooling = max(0, T − base); summed over each row's period (day, 7-day week, calendar month). Base 18 °C: the French DJU convention (COSTIC), for heating and cooling alike. A period missing a day is left empty.")),
+      h("div", { class: "note attention" }, metT("Limites : une réanalyse (maille de 9 à 25 km) n'est pas une station : relief, ville et littoral peuvent l'écarter de la mesure du site. La méthode par moyenne journalière compte moins de degrés-jours en mi-saison que l'intégration heure par heure. Ne mélangez pas ces degrés-jours avec ceux d'une autre source.",
+        "Limits: a reanalysis (9 to 25 km grid) is not a weather station: terrain, city and coast can set it apart from the site's measurement. The daily-mean method counts fewer degree days in mid-season than hour-by-hour integration. Do not mix these degree days with those from another source."))),
+    metZone, metSource());
+}
+const metSource = () => h("div", { class: "note met-source" }, h("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener noreferrer" }, "Weather data by Open-Meteo.com"), metT(", sous licence ", ", licensed under "),
+  h("a", { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"),
+  metT(" ; réanalyses du service Copernicus (C3S, ERA5) et prévisions ECMWF. L'offre gratuite d'Open-Meteo est réservée à un usage non commercial.", "; reanalyses from the Copernicus service (C3S, ERA5) and ECMWF forecasts. Open-Meteo's free tier is for non-commercial use only."));
+/* Accroches dans l'intégration (idee-6), sans modifier ses fichiers : la carte précède l'étape 3 ; un autre fichier remet tout à zéro. */
+if (typeof itgVueCorr === "function") itgVueCorr = (f => function () { return [metVue(), f.apply(this, arguments)]; })(itgVueCorr);
+if (typeof itgVider === "function") itgVider = (f => function () { metVider(); return f.apply(this, arguments); })(itgVider);
+
+/* ---- 5. Provenance : grille METEO (suit la copie figée), alerte au chargement, ligne du compte rendu ---- */
+let metProv = null;                                                       // provenance lue dans le classeur chargé, ou null
+/* Seulement pour le jeu de l'intégration en cours, et si une colonne Open-Meteo a le rôle de facteur. */
+function metProvenance(J) {
+  const T = itg.table;
+  if (!J || J !== itg.jeu || !T || met.table !== T || !met.info || !itg.corr) return null;
+  const cols = itg.corr.filter(x => x.role === "facteur" && T.colonnes[x.index] && T.colonnes[x.index].met);
+  if (!cols.length) return null;
+  const I = met.info;
+  return { source: "Open-Meteo Historical Weather API (best match : ERA5, ERA5-Land, ECMWF IFS)", attribution: "Weather data by Open-Meteo.com, CC BY 4.0", lieu: I.lieu,
+    cellule: { lat: I.lat, lon: I.lon, altitude: I.altitude }, fuseau: I.fuseau, bases: { chauffage: met.base, refroidissement: met.baseFroid },
+    methode: "T = moyenne des 24 h (repli (max + min) / 2) ; chauffage max(0, base − T), refroidissement max(0, T − base) ; somme par période", mode: met.convention, pas: T.pas,
+    debut: I.premier, fin: I.dernier, obtenu: I.quand, partMinmax: I.partMinmax, colonnes: cols.map(x => ({ nom: x.nom, sens: T.colonnes[x.index].met })) };
+}
+if (typeof itgGrilles === "function") itgGrilles = (f => function (J) { const g = f.apply(this, arguments), p = metProvenance(J); if (p && g) g.METEO = [null, [null, JSON.stringify(p)]]; return g; })(itgGrilles);
+function metVueProv(P) {
+  const l = P.lieu || {}, c = P.cellule || {}, b = P.bases || {}, ou = l.type === "ville" ? metNomLieu(l) : nf(l.lat, 2) + " ; " + nf(l.lon, 2), jour = iso => typeof iso === "string" ? metFmtJour(iso) : "?";
+  return h("div", { class: "met-prov" },
+    h("p", null, h("b", null, metT("Degrés-jours : ", "Degree days: ")), metT("calculés par la page à partir des températures journalières Open-Meteo (réanalyse, pas une station) pour ", "computed by the page from Open-Meteo daily temperatures (reanalysis, not a weather station) for "), metBrut(ou),
+      Lg(" ; cellule de grille " + (c.lat != null ? nf(c.lat, 2) + " ; " + nf(c.lon, 2) : "?") + (c.altitude != null ? ", altitude " + nf(c.altitude, 0) + " m" : "") + ", du " + jour(P.debut) + " au " + jour(P.fin) + ", obtenues le " + jour(P.obtenu)
+        + ". Bases : chauffage " + nf(b.chauffage, 1) + " °C, refroidissement " + nf(b.refroidissement, 1) + " °C ; date de chaque ligne : " + (P.mode === "fin" ? "fin" : "début") + " de période. Colonnes : ",
+        "; grid cell " + (c.lat != null ? c.lat + ", " + c.lon : "?") + (c.altitude != null ? ", elevation " + nf(c.altitude, 0) + " m" : "") + ", from " + P.debut + " to " + P.fin + ", obtained on " + P.obtenu
+        + ". Bases: heating " + nf(b.chauffage, 1) + " °C, cooling " + nf(b.refroidissement, 1) + " °C; each row's date: " + (P.mode === "fin" ? "end" : "start") + " of period. Columns: "),
+      metBrut((P.colonnes || []).map(x => x.nom).join(", ")), "."),
+    metSource());
+}
+if (typeof itgVueRapport === "function") itgVueRapport = (f => function () { const s = f.apply(this, arguments); if (metProv && s && s.append) s.append(metVueProv(metProv)); return s; })(itgVueRapport);
+AU_CHARGEMENT.push(m => {
+  metProv = null;
+  try { const g = grillesChargees && grillesChargees.METEO; if (g) metProv = JSON.parse(g[1][1]); } catch (e) { metProv = null; }
+  if (metProv) m.alertes.push(metT("Facteur degrés-jours calculé par la page à partir de températures Open-Meteo (réanalyse, pas une station) : lieu, base et méthode sur la page Intégration.",
+    "Degree-day variable computed by the page from Open-Meteo temperatures (reanalysis, not a weather station): place, base and method on the Integration page."));
+  if (met.table !== itg.table) metVider();                               // autre classeur : rien ne reste ; données intégrées par la page : le parcours est gardé
+});
+
+/* ---- 6. Confidentialité et mode d'emploi ---- */
+/* La phrase de l'accueil reçoit l'exception Open-Meteo par coeur.py ; voici sa traduction (celle d'idee-9 vise l'ancienne phrase). */
+ajouterTraductions([["le fichier est lu par votre navigateur et n'est envoyé nulle part. Exceptions, uniquement après votre accord explicite, donné dans les réglages d'IA (un accord, fonction par fonction) ou sur la page concernée, et vers l'API d'IA que vous choisissez (Google Gemini ou Anthropic) : l'instruction d'une dérive, la veille, la revue et l'évaluation envoient des valeurs du classeur ; le simulateur envoie la phrase que vous écrivez, avec les noms et les plages des facteurs ; l'intégration d'un fichier envoie les intitulés des colonnes et quelques valeurs. Hors IA, et après un accord donné sur la page Intégration : la recherche de degrés-jours envoie à Open-Meteo le nom de ville ou les coordonnées que vous saisissez et les dates de début et de fin, rien du fichier.",
+  "the file is read by your browser and is sent nowhere. Exceptions, only after your explicit consent, given in the AI settings (one consent, feature by feature) or on the page concerned, and to the AI API you choose (Google Gemini or Anthropic): investigating a drift, the watch, the review and the evaluation send values from the workbook; the simulator sends the sentence you write, with the names and ranges of the relevant variables; integrating a file sends the column headers and a few values. Outside AI, and after consent given on the Integration page: the degree-day search sends Open-Meteo the city name or coordinates you enter and the start and end dates, nothing from the file."]]);
+/* Section du mode d'emploi, avant « partager » ; idee-9 la numérote avec les autres. */
+(function metGuide() {
+  if (typeof GUIDE === "undefined" || GUIDE.some(s => s.id === "meteo")) return;
+  const rang = GUIDE.findIndex(s => s.id === "partager");
+  GUIDE.splice(rang < 0 ? GUIDE.length : rang, 0, { id: "meteo", t: ["1. Degrés-jours automatiques", "1. Automatic degree days"], b: [
+    ["p", "Si le fichier intégré n'a pas de degrés-jours, la page Intégration peut les calculer. Dans la carte « Degrés-jours (facultatif) », juste avant le tableau des rôles, saisissez une ville, puis choisissez-la parmi les homonymes, ou des coordonnées, et la base de chauffage (18 °C par défaut). Un encadré dit exactement ce qui partira vers Open-Meteo : le nom saisi ou les coordonnées arrondies à 0,01°, les dates de début et de fin, et votre adresse IP comme pour toute requête web ; rien du fichier. Rien ne part avant « J'autorise ces envois à Open-Meteo ».",
+      "If the integrated file has no degree days, the Integration page can compute them. In the “Degree days (optional)” card, just before the roles table, enter a city, then pick it among places with the same name, or coordinates, and the heating base (18 °C by default). A box states exactly what will be sent to Open-Meteo: the name you typed or the coordinates rounded to 0.01°, the start and end dates, and your IP address as for any web request; nothing from the file. Nothing is sent before “I authorise these requests to Open-Meteo”."],
+    ["p", "La page reçoit les températures moyennes journalières du point de grille, calcule les degrés-jours de chauffage max(0, base − T) et de refroidissement max(0, T − base), les additionne au pas du fichier et les propose comme facteurs ; le calcul des modèles décide s'ils sont retenus. Changer la base recalcule sans nouvel envoi. Ce sont des réanalyses, pas les mesures d'une station ; la provenance reste dans le compte rendu de la page Intégration, même dans une copie figée. Données : Open-Meteo.com, licence CC BY 4.0, offre gratuite réservée à un usage non commercial.",
+      "The page receives the grid point's daily mean temperatures, computes heating degree days max(0, base − T) and cooling degree days max(0, T − base), sums them at the file's time step and proposes them as variables; fitting the models decides whether they are kept. Changing the base recalculates without a new request. These are reanalyses, not a weather station's measurements; their origin stays in the Integration page's report, even in a frozen copy. Data: Open-Meteo.com, CC BY 4.0 licence, free tier for non-commercial use only."]] });
+})();
+
+
 
 /* ==== module : idee-15-design ==== */
 /* ============================================================================
@@ -9469,7 +10761,8 @@ function dsnCarteCorrige(ep, autres) {
   return h("section", { class: "acc-carte dsn-corrige" },
     h("div", { class: "dsn-tete-carte" }, h("h2", null, Lg("Si on corrige « " + ep.serie + " »", "If “" + ep.serie + "” is fixed")), choix),
     h("div", { class: "dsn-gains" },
-      h("div", null, h("div", { class: "dsn-lib" }, dsnT("Gain sur 12 mois", "Gain over 12 months")), h("div", { class: "dsn-chiffre dsn-vert" }, G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh))),
+      h("div", null, h("div", { class: "dsn-lib" }, dsnT("Gain sur 12 mois", "Gain over 12 months")), h("div", { class: "dsn-chiffre dsn-vert" }, G.euro != null ? fmtEuros(G.euro) : fmtEnergie(G.wh)),
+        typeof mvGainNoeud === "function" ? mvGainNoeud(G) : null),                                                 // incertitude ASHRAE G14 (module 16)
       h("div", null, h("div", { class: "dsn-lib" }, dsnT("Carbone évité", "Carbon avoided")), h("div", { class: "dsn-chiffre" }, G.co2 != null ? fmtCO2(G.co2) : "–")),
       h("div", null, h("div", { class: "dsn-lib" }, dsnT("Énergie", "Energy")), h("div", { class: "dsn-chiffre petit" }, fmtEnergie(G.wh)))),
     legende([{ type: "tirets", couleur: "var(--contexte)", nom: dsnT("si rien ne change", "if nothing changes") }, { couleur: "var(--s1)", nom: G.cumul ? dsnT("si l'écart cesse", "if the gap stops") : dsnT("si la dérive cesse", "if the drift stops") }, { type: "bloc", couleur: "color-mix(in srgb, var(--moins) 45%, transparent)", nom: dsnT("gain", "gain") }]),
@@ -9977,7 +11270,7 @@ AU_CHARGEMENT.push(() => {
   document.documentElement.lang = LANGUE; document.title = tr("Revue énergétique");
   const incluses = document.getElementById("donnees-figees").textContent.trim();
   if (incluses) {
-    try { const d = JSON.parse(incluses); if (d.valo && typeof d.valo === "object") valoSaisie = d.valo; if ((d.langue === "fr" || d.langue === "en") && !new URLSearchParams(location.hash.slice(1)).get("lang")) LANGUE = d.langue; charger(d.grilles, d.d1904, d.fichier, d.date); return; }
+    try { const d = JSON.parse(incluses); if (d.valo && typeof d.valo === "object") valoSaisie = d.valo; if (typeof cbFigee === "function") cbFigee(d.cb); if ((d.langue === "fr" || d.langue === "en") && !new URLSearchParams(location.hash.slice(1)).get("lang")) LANGUE = d.langue; charger(d.grilles, d.d1904, d.fichier, d.date); return; }
     catch (e) { console.error(e); etat.erreur = "Les données incluses dans cette copie sont illisibles."; }
   }
   const demande = new URLSearchParams(location.search).get("fichier");

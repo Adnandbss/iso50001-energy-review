@@ -131,3 +131,11 @@ Appliqués aux finitions (branche `finitions-textes`) :
 7. Visite guidée, étapes 2 et 3 : le constat est éclairé, puis la fiche sous sa ligne.
 8. À 390 px, en sombre : lignes sur deux colonnes, détail et fiche lisibles, aucun débordement.
 9. « Imprimer le point de situation » : ni filtres, ni boutons, ni liens dans l'aperçu.
+
+## Fiabilité mesurée de la détection (laboratoire, section 10)
+
+La règle de détection de cette page (`DERIVE`, `analyserSerie`, `derives()`) a été mesurée sur les 51 séries réelles de Drammen, avec le code de la page lui-même (`labo/scripts/derives.js`, résultats dans `labo/resultats/FIABILITE.md`, méthode dans `labo/RAPPORT.md`, section 10). Une hausse durable de 20 % est repérée en 3 semaines en médiane, une hausse de 10 % en 5 semaines ; 3 à 5 % se distinguent à peine du bruit. Sans dérive, la règle ouvre une surconsommation environ 1,5 fois par an et par série, donc dans la moitié des fenêtres de 26 semaines.
+
+**La page n'affiche aucune phrase de fiabilité** : les critères fixés avant la mesure (détection en 26 semaines d'au moins 50 % et d'au moins trois fois le témoin, intervalle du délai médian d'au plus 4 semaines) ne sont remplis pour aucune taille, puisque le témoin est déjà à 50 %. Rien n'a été changé dans ce module.
+
+Si une phrase est un jour décidée, elle doit tirer ses nombres d'une constante `DRV_FIABILITE` écrite en JSON littéral entre les commentaires `/* FIABILITE-DEBUT */` et `/* FIABILITE-FIN */` : `node labo/scripts/derives.js --verifier` la compare à `FIABILITE.json` (aujourd'hui, il vérifie qu'aucune constante n'est présente, puisqu'aucune phrase n'est attendue). Toute modification de `DERIVE`, de l'erreur du modèle (`sr.err`) ou du calage (`itgModele`, `prevRecaler`) rend ces mesures caduques : relancer `node labo/scripts/derives.js`, puis `--verifier`.
