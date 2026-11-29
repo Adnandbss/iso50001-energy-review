@@ -145,4 +145,21 @@ LANGUE = "en"; CACHE_TR.clear();
 verifierTuiles("en");
 LANGUE = "fr"; CACHE_TR.clear();
 
+/* ---- 6. Vue d'ensemble : carte « Modèles de référence fiables » et tableau par modèle ---- */
+function verifierVue(jeu) {
+  aller("ensemble");
+  const B = mvBilan(), carte = trouver(app, n => n.classList.contains("acc-qual"))[0], tc = carte ? texteDe(carte) : "", Q = accCalcul().qualite;
+  verifier(carte && tc.includes(tr(Lg("ASHRAE G14 : " + B.conformes + " / " + B.total + " conformes", "ASHRAE G14: " + B.conformes + " / " + B.total + " compliant"))) && tc.includes(Q.fiables + " / " + Q.total),
+    jeu + " : carte « modèles fiables » avec « ASHRAE G14 : " + B.conformes + " / " + B.total + " conformes », le compte au R² inchangé (" + Q.fiables + " / " + Q.total + ")");
+  const p = trouver(carte, n => n.classList.contains("mv-pastille"))[0];
+  verifier(p && p.classList.contains(B.nonConformes ? "ko" : B.nonCalculables ? "nc" : "ok"), jeu + " : pastille rouge si au moins une série est non conforme");
+  const tab = trouver(app, n => n.classList.contains("mv-table"))[0], lignes = tab ? trouver(tab, n => n.tagName === "TR").length - 1 : 0;
+  verifier(tab && lignes === B.total && trouver(tab, n => n.classList.contains("mv-pastille")).length === B.total && texteDe(tab).includes("CV(RMSE)"), jeu + " : tableau par modèle dans le repli de méthode, une ligne et une pastille par série");
+  return B;
+}
+{
+  const B = verifierVue("classeur");
+  verifier(B.conformes === 6 && B.total === 9, "classeur : 6 / 9 conformes sur la Vue d'ensemble");
+}
+
 verifier(__reseau.length === 0, "aucun appel réseau");

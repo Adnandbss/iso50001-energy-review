@@ -387,6 +387,7 @@ function accPage() {
   const cQual = accCarteChiffre("acc-qual", accT("Modèles de référence fiables", "Reliable baseline models"), Q.fiables + " / " + Q.total, "R² ≥ " + nf(ACC_R2, 2),
     Q.faibles.length ? accPastille("rouge", Lg(Q.faibles.length + " à revoir", Q.faibles.length + " to review")) : accPastille("vert", accT("● tous fiables", "● all reliable")),
     (Q.r2Median != null ? Lg("R² médian ", "median R² ") + nf(Q.r2Median, 2) : "") + (Q.errMediane != null ? Lg(" · erreur ± ", " · error ± ") + fmtPct(Q.errMediane) : ""));
+  if (typeof mvVueEnsemble === "function") { const x = mvVueEnsemble(); if (x) cQual.append(x); }                // critères ASHRAE G14 (module 16)
   // dérives qui coûtent le plus, et ce que rapporte la correction de la plus coûteuse (ou de celle choisie dans le tableau)
   const sujet = d.liste.length && typeof dsnCarteCorrige === "function" ? (d.liste.find(x => dsnCleEp(x.ep) === dsn.sujet) || d.liste[0]).ep : null;
   const corrige = sujet ? dsnCarteCorrige(sujet, d.liste.map(x => x.ep)) : null;
@@ -398,6 +399,7 @@ function accPage() {
       h("button", { class: "btn petit" + (x === K.actions[0] ? " principal" : ""), type: "button", onclick: x.faire }, x.bouton)))));
   const note = repli("acc-methode", null, accT("Méthode (chaque chiffre vient des pages Dérives et Prévision) : écart = réel − référence sur les 12 derniers mois des compteurs de niveau Site (à défaut, des UES) ; coût et CO₂e avec les hypothèses de la page Dérives. Coût par mois d'une dérive en cours = projection sur 3 mois de la page Dérives ÷ 3 : ce n'est pas une prévision. Atterrissage = page Prévision, réglages par défaut (dérive non prolongée), fourchette à 80 %. Modèle fiable : erreur renseignée et R² d'au moins 0,75.",
     "Method (every figure comes from the Drifts and Forecast pages): gap = actual − baseline over the last 12 months of the site-level meters (otherwise the SEUs); cost and CO₂e use the Drifts page's assumptions. Monthly cost of an ongoing drift = the Drifts page's 3-month projection ÷ 3: it is not a forecast. Landing = Forecast page, default settings (drift not extended), 80% range. Reliable model: error filled in and R² of at least 0.75."));
+  if (typeof mvTableau === "function") { const x = mvTableau(); if (x) note.lastChild.append(x); }               // tableau ASHRAE G14 par modèle (module 16)
   return [h("div", { class: "acc-vue" }, titre, barre,                // la réponse d'abord dans le document ; la barre s'affiche au-dessus (CSS)
     h("div", { class: "acc-trois" }, cEcart, cAtt, cQual),
     // deux colonnes qui remplissent la largeur : à gauche les dérives et la suite à donner, à droite « si on corrige »

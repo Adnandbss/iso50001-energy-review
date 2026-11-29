@@ -289,3 +289,29 @@ function mvTuile(sr) {
   if (!R.ok) return tuile("ASHRAE G14", "–", h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvTexteMotif(R), methode));
   return tuile("ASHRAE G14", "CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true), h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvDetail(R), methode));
 }
+/* Vue d'ensemble, carte « Modèles de référence fiables » (module 10) : « ASHRAE G14 : 6 / 9 conformes ». Le compte au R² ne change pas. */
+function mvVueEnsemble() {
+  let B;
+  try { B = mvBilan(); } catch (e) { console.error(e); return null; }
+  if (!B.total) return null;
+  const etatG = B.nonConformes ? "ko" : B.nonCalculables ? "nc" : "ok", noms = B.aRevoir.slice(0, 3).map(R => R.sr.nom).join(", ") + (B.aRevoir.length > 3 ? "…" : "");
+  return h("div", { class: "mv-vue" },
+    h("span", { class: "mv-pastille " + etatG, title: mvT("Critères de calage de l'ASHRAE Guideline 14 appliqués aux modèles de référence, en mensuel : CV(RMSE) ≤ 15 % et |NMBE| ≤ 5 %. Le R² dit quelle part des variations le modèle explique ; le CV dit l'erreur rapportée à la consommation moyenne : un modèle peut passer l'un et pas l'autre.",
+      "ASHRAE Guideline 14 calibration criteria applied to the baseline models, monthly: CV(RMSE) ≤ 15% and |NMBE| ≤ 5%. R² tells how much of the variation the model explains; CV tells the error relative to mean consumption: a model can pass one and fail the other.") },
+      Lg("ASHRAE G14 : " + B.conformes + " / " + B.total + " conformes", "ASHRAE G14: " + B.conformes + " / " + B.total + " compliant")),
+    B.aRevoir.length ? h("span", null, Lg("à revoir : ", "to review: "), noms) : null);
+}
+/* Tableau par modèle, dans le repli de méthode de la Vue d'ensemble. */
+function mvTableau() {
+  let B;
+  try { B = mvBilan(); } catch (e) { console.error(e); return null; }
+  if (!B.total) return null;
+  const lignes = B.series.map(R => {
+    const st = R.ref;
+    return [R.sr.nom, Lg(MV_PAS_NOM.fr[R.sr.pas] || R.sr.pas, MV_PAS_NOM.en[R.sr.pas] || R.sr.pas) + (R.seuils.agrege ? Lg(" → mois", " → months") : ""), R.libDe ? R.libDe + " – " + R.libA : "–", R.n ? String(R.n) : "–", R.p != null ? String(R.p) : "–",
+      st ? fmtPct(st.cv) : "–", st ? fmtPct(st.nmbe, true) : "–", st ? nf(st.rho, 2) : "–", h("span", { title: R.ok ? null : mvTexteMotif(R) }, mvPastille(R), R.court && R.ok ? Lg(" période courte", " short period") : "")];
+  });
+  return h("div", { class: "mv-table" }, h("h3", null, mvT("Critères ASHRAE G14 par modèle de référence", "ASHRAE G14 criteria per baseline model")),
+    tableau([mvT("Série", "Series"), mvT("Pas", "Step"), mvT("Période de référence", "Baseline period"), "n", "p", "CV(RMSE)", "NMBE", "ρ", mvT("Verdict", "Verdict")], lignes),
+    h("p", { class: "mv-note" }, mvNoteCritere()), h("p", { class: "mv-note" }, mvNoteIncertitude()));
+}
