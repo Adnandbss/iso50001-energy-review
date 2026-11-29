@@ -143,6 +143,15 @@ for (const l of ["fr", "en"]) {
   verifier(etat.onglet === "derives" && REPLIS_OUVERTS.has("drv-valo"), "vue d'ensemble (" + l + ") : le lien ouvre les hypothèses (page Dérives, repli ouvert)");
 }
 rendu("ensemble", "fr");
+/* ---- 8b. Page Dérives : CO2e de chaque écart à côté des euros ---- */
+if (typeof drvLignes === "function") for (const l of ["fr", "en"]) {
+  const app_ = rendu("derives", l), items = trouver(app_, n => n.tagName === "LI" && n.classList.contains("drv-item")), lignes = drvLignes();
+  const ok = items.length > 0 && items.every(li => { const x = lignes.find(y => y.cle === li.getAttribute("data-cle")), sp = trouver(li, n => n.classList.contains("cb-detail"))[0];
+    return x && sp && sp.textContent === fmtCO2(cbEcartCo2(x.ep), true) && sp.classList.contains("vei-detail"); });
+  verifier(ok, "page Dérives (" + l + ") : CO₂e de l'écart (Scope 1 ou 2, facteur de chaque année) sous les euros des " + items.length + " lignes");
+}
+rendu("ensemble", "fr");
+
 /* ---- Compatibilité : les calculs d'origine ne bougent pas ---- */
 verifier(co2De("Gaz", 1e6) === 215 && Math.abs(co2De("Electricité", 1e6) - 46.1) < 1e-9 && valoDe("Gaz").fe === 0.215, "co2De et valoDe inchangés (0,215 et 0,0461)");
 verifier(__reseau.length === 0, "aucun appel réseau");

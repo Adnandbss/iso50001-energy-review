@@ -159,7 +159,7 @@ function drvLigne(l) {
       h("span", { class: "drv-periode" }, veiLib(ep), ep.ouvert ? [" ", h("span", { class: "en-cours" }, "en cours")] : null),
       h("span", { class: "drv-nb" }, h("span", { class: "fleche " + (ep.ecart > 0 ? "plus" : "moins") }, ep.ecart > 0 ? "▲" : "▼"), fmtEnergie(ep.ecart, true), h("span", { class: "drv-pct" }, " " + fmtPct(ep.pct, true))),
       h("span", { class: "drv-nb" }, e.cout == null ? "–" : fmtEuros(e.cout, true),
-        e.cout3 != null ? h("span", { class: "vei-detail" }, Lg("+ 3 mois : ", "+ 3 months: ") + fmtEuros(e.cout3, true)) : null),
+        e.cout3 != null ? h("span", { class: "vei-detail" }, Lg("+ 3 mois : ", "+ 3 months: ") + fmtEuros(e.cout3, true)) : null, typeof cbDetailCo2 === "function" ? cbDetailCo2(ep) : null),
       h("span", { class: "drv-statut drv-" + E.c }, E.t),
       h("span", { class: "drv-action" }, action)),
     ouverte ? drvDetail(l) : null);
