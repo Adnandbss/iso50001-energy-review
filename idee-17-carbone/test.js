@@ -155,6 +155,28 @@ for (const l of ["fr", "en"]) {
   verifier(etat.onglet === "derives" && REPLIS_OUVERTS.has("drv-valo"), "vue d'ensemble (" + l + ") : le lien ouvre les hypothèses (page Dérives, repli ouvert)");
 }
 rendu("ensemble", "fr");
+/* ---- 8a. Autre pays : amont électricité inconnu, total amont marqué incomplet ---- */
+cbSaisie = cbDefaut(); cbSaisie.pays = "autre"; cbEcrire();
+{ const m = etat.modele, W = cbFenetre(m), B = cbBilan(m, W.de, W.a), am = trouver(rendu("ensemble", "fr"), n => n.classList.contains("cb-amont"))[0];
+  verifier(B.amont != null && B.complet.amont === false && am && /\(total incomplet\)\.$/.test(am.textContent), "autre pays : amont de l'électricité inconnu, « (total incomplet) » après l'amont et les pertes");
+  const ame = trouver(rendu("ensemble", "en"), n => n.classList.contains("cb-amont"))[0];
+  verifier(ame && /\(incomplete total\)\.$/.test(ame.textContent), "autre pays (en) : « (incomplete total) » après l'amont et les pertes"); }
+cbSaisie = cbDefaut(); cbEcrire();
+{ const am = trouver(rendu("ensemble", "fr"), n => n.classList.contains("cb-amont"))[0];
+  verifier(am && !/incomplet/.test(am.textContent), "France : amont complet, sans marque « incomplet »"); }
+/* Garanties d'origine : le 0 par défaut est cité sur la page ; un repli « Facteurs par année » par énergie. */
+{ const b = trouver(rendu("derives", "fr"), n => n.classList.contains("cb-hypotheses"))[0], t = texteDe(b);
+  verifier(/Facteur des garanties d'origine par défaut : 0 kgCO₂e\/kWh \(GHG Protocol, Scope 2 Guidance \(2015\), approche marché/.test(t) && !/chapitre/.test(t + CB_GO_DEFAUT.source), "garanties d'origine : facteur 0 par défaut cité sur la page, sans numéro de chapitre non vérifié");
+  const te = texteDe(trouver(rendu("derives", "en"), n => n.classList.contains("cb-hypotheses"))[0]);
+  verifier(/Default guarantee of origin factor: 0 kgCO₂e\/kWh \(GHG Protocol, Scope 2 Guidance \(2015\), market-based method/.test(te), "garanties d'origine (en) : facteur par défaut cité");
+  const ds = trouver(b, n => n.tagName === "DETAILS" && /Facteurs par année/.test(n.textContent));
+  verifier(ds.length >= 1 && ds.length === etat.modele.energies.filter(e => cbClasser(e) && cbClasser(e).scope === 2).length, "un repli « Facteurs par année » par énergie de Scope 2");
+  const ouvert = d => d.open === true || (d.attrs.open != null && d.attrs.open !== false && d.attrs.open !== "false");
+  const repliEl = () => trouver(rendu("derives", "fr"), n => n.tagName === "DETAILS" && n.children[0] && n.children[0].textContent === "Facteurs par année")[0];
+  REPLIS_OUVERTS.add("cb-annees-Chaleur"); const fermeEl = repliEl(); REPLIS_OUVERTS.delete("cb-annees-Chaleur");
+  REPLIS_OUVERTS.add("cb-annees-Electricité"); const ouvertEl = repliEl(); REPLIS_OUVERTS.delete("cb-annees-Electricité");
+  verifier(fermeEl && !ouvert(fermeEl) && ouvertEl && ouvert(ouvertEl), "repli « Facteurs par année » propre à chaque énergie : celui de la chaleur n'ouvre pas celui de l'électricité"); }
+rendu("ensemble", "fr");
 /* ---- 8b. Page Dérives : CO2e de chaque écart à côté des euros ---- */
 if (typeof drvLignes === "function") for (const l of ["fr", "en"]) {
   const app_ = rendu("derives", l), items = trouver(app_, n => n.tagName === "LI" && n.classList.contains("drv-item")), lignes = drvLignes();
@@ -221,6 +243,17 @@ async function suite() {
   localStorage.setItem(CB_CLE, JSON.stringify({ pays: "autre" }));
   cbFigee(d.cb); verifier(cbSaisie.gazBase === "PCI" && cbSaisie.energies["Electricité"].partGo === 35, "copie figée : à l'ouverture, les hypothèses de la copie");
   cbFigee(null); verifier(cbEstDefaut(), "copie figée sans hypothèses carbone : valeurs par défaut, pas celles du navigateur");
+  // par classeur : ouvrir un autre classeur écrit les hypothèses du classeur quitté, puis repart des valeurs par défaut
+  cbSaisie = cbDefaut(); cbPoser("Electricité", "partGo", "35"); cbSaisie.pays = "autre"; cbEcrire();
+  cntAvantChargement(false);
+  const E = cntEntree(cnt.empreinte);
+  verifier(cbEstDefaut() && E && E.parties.cb && E.parties.cb.d.energies["Electricité"].partGo === 35 && E.parties.cb.d.pays === "autre", "par classeur : à l'ouverture d'un autre classeur, celles du classeur quitté sont gardées pour lui, puis valeurs par défaut");
+  cntAuChargement(etat.modele);
+  verifier(cbSaisie.pays === "autre" && cbSaisie.energies["Electricité"].partGo === 35, "par classeur : en rouvrant le même classeur, ses hypothèses reviennent");
+  cntAvantChargement("01/01/2026");
+  verifier(cbSaisie.pays === "autre", "par classeur : l'ouverture d'une copie figée ne remet rien à zéro (cbFigee s'en charge)");
+  cbOublier(); cntEnregistrer();
+  verifier(!(cntEntree(cnt.empreinte) && cntEntree(cnt.empreinte).parties.cb), "par classeur : hypothèses par défaut, plus rien de gardé pour ce classeur");
   cbOublier();
   verifier(localStorage.getItem(CB_CLE) === null, "continuité : clé effacée aux valeurs par défaut");
 

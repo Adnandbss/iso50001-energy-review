@@ -27,7 +27,7 @@ Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consen
 
 ### Carbon accounting (GHG Protocol)
 
-Next to the single "upstream included" CO₂e factor used to value drifts, the Overview and the Review show Scope 1 (fuels burnt on site), Scope 2 location-based and Scope 2 market-based side by side. Factors come from ADEME's Base Carbone (open data, version V23.6), one per year and per post, each with its identifier, unit and reading date; Scope 2 counts power-plant combustion only, and upstream and grid losses are reported apart as Scope 3 category 3. The market-based figure follows the Scope 2 hierarchy (guarantees of origin, supplier factor, residual mix). No residual mix ships by default, because no readable web page publishes country values: without one, the page falls back on the grid average and says it understates. Country, GCV/NCV, guarantees, supplier factor and factors by year can be edited in "Cost and carbon: assumptions" (module `idee-17-carbone`).
+Next to the single "upstream included" CO₂e factor used to value drifts, the Overview and the Review show Scope 1 (fuels burnt on site), Scope 2 location-based and Scope 2 market-based side by side. Factors come from ADEME's Base Carbone (open data, version V23.6), one per year and per post, each with its identifier, unit and reading date; Scope 2 counts power-plant combustion only, and upstream and grid losses are reported apart as Scope 3 category 3. The market-based figure follows the Scope 2 hierarchy (guarantees of origin, supplier factor, residual mix). No residual mix ships by default, because no readable web page publishes country values: without one, the page falls back on the grid average and says it understates. Country, GCV/NCV, guarantees, supplier factor and factors by year can be edited in "Cost and carbon: assumptions" and are kept per workbook (module `idee-17-carbone`). The tCO₂e shown next to the euros of a drift keep the single upstream-included valuation factor, like every other drift amount, and the page says they do not add up to Scopes 1 and 2.
 
 ## Results with a real model
 
@@ -71,7 +71,7 @@ CONTRAT.md            the contract every module follows (hooks, rules, tests)
 outillage/tout-tester.sh .     # assemble everything and run every test suite (Node, no browser)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 2,105 checks across 15 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope: 2,123 checks across 15 suites, no network allowed.
 
 ## Notes
 

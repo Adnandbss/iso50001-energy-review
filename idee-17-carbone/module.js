@@ -37,8 +37,8 @@ const CB_FACTEURS = CB_FICHES.flatMap(([energie, annee, id, base, combustion, am
 /* Source d'un facteur, dans la langue de la page. */
 const cbSourceTexte = d => Lg(d.source + ", " + d.millesime, "ADEME Base Carbone V23.6, identifier " + d.id + ", post “" + cbPoste(d.energie, d.poste)[1] + "”" + (d.base ? ", kWh " + (d.base === "PCS" ? "GCV" : "NCV") : "") + ", " + d.millesimeEn);
 /* Garantie d'origine renouvelable : le facteur de la production qu'elle certifie (0 pour l'éolien, le solaire, l'hydraulique). */
-const CB_GO_DEFAUT = { valeur: 0, unite: "kgCO2e/kWh", source: "GHG Protocol, Scope 2 Guidance (2015), chapitres 6 et 7 : approche marché, certificats d'origine renouvelable",
-  url: "https://ghgprotocol.org/scope-2-guidance", lu: CB_LU };
+const CB_GO_DEFAUT = { valeur: 0, unite: "kgCO2e/kWh", source: "GHG Protocol, Scope 2 Guidance (2015), approche marché : certificats d'origine renouvelable",
+  sourceEn: "GHG Protocol, Scope 2 Guidance (2015), market-based method: renewable energy certificates", url: "https://ghgprotocol.org/scope-2-guidance", lu: CB_LU };
 const CB_PAYS = [["FR", "France continentale (ADEME)", "Mainland France (ADEME)"], ["autre", "Autre pays : facteurs à saisir", "Other country: enter the factors"]];
 
 /* ---- 2. Classement des énergies et facteur daté ---- */
@@ -273,7 +273,7 @@ function cbBlocHypotheses(m) {
         cbChamp(cbT("Part couverte par des garanties d'origine (%)", "Share covered by guarantees of origin (%)"), Lg("Part couverte par des garanties d'origine " + e, "Share covered by guarantees of origin " + e), E.partGo, v => cbPoser(e, "partGo", v), { max: "100", placeholder: "0" }),
         cbChamp(cbT("Facteur des garanties (kgCO₂e/kWh)", "Guarantee factor (kgCO₂e/kWh)"), Lg("Facteur des garanties d'origine " + e, "Guarantee of origin factor " + e), E.feGo, v => cbPoser(e, "feGo", v), { placeholder: "0" }),
         cbChamp(cbT("Facteur fournisseur (kgCO₂e/kWh, facultatif)", "Supplier factor (kgCO₂e/kWh, optional)"), Lg("Facteur fournisseur " + e, "Supplier factor " + e), E.feFournisseur, v => cbPoser(e, "feFournisseur", v), { placeholder: cbT("non renseigné", "not provided") })),
-      repli("cb-annees", cbT("Facteurs par année", "Factors by year"), cbTableAnnees(m, e, cl, annees)));
+      repli("cb-annees-" + e, cbT("Facteurs par année", "Factors by year"), cbTableAnnees(m, e, cl, annees)));
   });
   return h("div", { class: "cb-hypotheses" },
     h("h3", null, cbT("Carbone au sens du GHG Protocol", "Carbon under the GHG Protocol")),
@@ -281,7 +281,8 @@ function cbBlocHypotheses(m) {
       "Drift CO₂e amounts (next to the euros, tiles, Watch, reports) multiply the gap by the valuation factor above, upstream included, one per energy: they do not compare with Scopes 1 and 2. The GHG Protocol totals of the Overview and the Review split Scope 1 (fuels), Scope 2 (purchased electricity, heat or steam, power-plant combustion only, each year's factor) and upstream and losses (Scope 3, category 3).")),
     tete, energies,
     h("ul", { class: "cb-rapprochement" }, cbRapprochement(m, an)),
-    h("p", { class: "note cb-note" }, cbT("Approche marché : la part couverte par des garanties d'origine prend leur facteur (0 pour une production renouvelable) ; le reste prend le facteur du fournisseur s'il est donné, sinon le mix résiduel de l'année, sinon le facteur moyen du réseau, qui sous-estime, et la page le signale. Aucun mix résiduel par défaut : les valeurs par pays (AIB) ne sont publiées qu'en PDF ou en tableur, pas en page web lisible.",
+    h("p", { class: "note cb-note" }, Lg("Facteur des garanties d'origine par défaut : " + nf(CB_GO_DEFAUT.valeur, 0) + " kgCO₂e/kWh (" + CB_GO_DEFAUT.source + ").", "Default guarantee of origin factor: " + nf(CB_GO_DEFAUT.valeur, 0) + " kgCO₂e/kWh (" + CB_GO_DEFAUT.sourceEn + ")."), " ",
+      cbT("Approche marché : la part couverte par des garanties d'origine prend leur facteur (0 pour une production renouvelable) ; le reste prend le facteur du fournisseur s'il est donné, sinon le mix résiduel de l'année, sinon le facteur moyen du réseau, qui sous-estime, et la page le signale. Aucun mix résiduel par défaut : les valeurs par pays (AIB) ne sont publiées qu'en PDF ou en tableur, pas en page web lisible.",
       "Market-based method: the share covered by guarantees of origin takes their factor (0 for renewable generation); the rest takes the supplier factor if given, otherwise the year's residual mix, otherwise the grid average factor, which understates, and the page says so. No default residual mix: country values (AIB) are only published as PDF or spreadsheet, not as a readable web page.")),
     cbEstDefaut() ? null : h("button", { class: "lien", type: "button", onclick: () => { cbSaisie = cbDefaut(); cbEcrire(); rendre(); } }, cbT("Rétablir les valeurs carbone par défaut", "Restore the default carbon values")),
     h("p", { class: "note cb-note" }, etat.figee ? cbT("Dans une copie figée, vos modifications carbone ne sont pas conservées.", "In a frozen copy, your carbon changes are not kept.")
@@ -400,8 +401,16 @@ function cbReprendre(d) { const s = cbValider(d); if (!s) return false; cbSaisie
 function cbOublier() { cbSaisie = cbDefaut(); cbEcrire(); }
 /* Au démarrage d'une copie figée : les hypothèses de l'auteur de la copie, ou les valeurs par défaut (jamais celles du navigateur qui l'ouvre). */
 function cbFigee(d) { cbSaisie = cbValider(d) || cbDefaut(); cbMemo.clear(); }
-if (typeof CNT_PARTIES !== "undefined" && Array.isArray(CNT_PARTIES) && !CNT_PARTIES.some(p => p.id === "cb"))
+if (typeof CNT_PARTIES !== "undefined" && Array.isArray(CNT_PARTIES) && !CNT_PARTIES.some(p => p.id === "cb")) {
   CNT_PARTIES.push({ id: "cb", fr: "Hypothèses carbone", en: "Carbon assumptions", garder: cbAGarder, reprendre: cbReprendre, oublier: cbOublier });
+  /* Hypothèses par classeur : à l'ouverture d'un autre classeur (hors copie figée), une fois celles du classeur quitté écrites par Continuité,
+     retour aux valeurs par défaut ; Continuité reprend ensuite celles du nouveau classeur s'il en a. Sans cela, le pays et la part de garanties
+     du classeur A passeraient au classeur B et y seraient gardés. */
+  if (typeof cntAvantChargement === "function") {
+    const cbAvantChargementOrigine = cntAvantChargement;
+    cntAvantChargement = function (figee) { const r = cbAvantChargementOrigine.apply(this, arguments); if (!figee) { cbSaisie = cbDefaut(); cbEcrire(); } return r; };
+  }
+}
 
 /* ---- 9. Lexique et mode d'emploi ---- */
 if (typeof CNT_LEXIQUE !== "undefined" && Array.isArray(CNT_LEXIQUE) && !CNT_LEXIQUE.some(x => x[0] === "scope1")) {
