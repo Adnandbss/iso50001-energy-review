@@ -1,1 +1,22 @@
-/* Module « Mesure et vérification » (idee-16-mesure) */
+/* Module « Mesure et vérification » (idee-16-mesure) : pastilles ASHRAE G14, incertitude des économies, tableau par modèle.
+   Couleurs du thème seulement (--moins : ce qui va bien, --plus : ce qui coûte) ; le texte reste à l'encre, la couleur est portée par la puce et le filet. */
+.mv-pastille { display: inline-flex; align-items: center; gap: .4em; padding: .05em .65em; border-radius: 999px; border: 1px solid var(--bord); color: var(--encre); font-size: .85em; line-height: 1.55; white-space: nowrap; vertical-align: baseline; }
+.mv-pastille::before { content: ""; flex: none; width: .55em; height: .55em; border-radius: 50%; background: var(--encre2); }
+.mv-pastille.ok { border-color: color-mix(in srgb, var(--moins) 55%, transparent); background: color-mix(in srgb, var(--moins) 12%, transparent); }
+.mv-pastille.ok::before { background: var(--moins); }
+.mv-pastille.ko { border-color: color-mix(in srgb, var(--plus) 55%, transparent); background: color-mix(in srgb, var(--plus) 12%, transparent); }
+.mv-pastille.ko::before { background: var(--plus); }
+.mv-pastille.nc::before { background: transparent; box-shadow: inset 0 0 0 1px var(--encre2); }
+.mv-tuile-det { display: block; white-space: normal; overflow-wrap: anywhere; }
+.mv-details { margin-top: 4px; }
+.mv-details > summary { cursor: pointer; color: var(--encre2); font-size: .9em; }
+.mv-details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+.mv-details p, .mv-note { margin: .4em 0 0; color: var(--encre2); font-size: .85em; line-height: 1.45; max-width: 70ch; }
+.mv-incertitude { display: block; margin-top: 2px; color: var(--encre2); font-size: .85em; font-variant-numeric: tabular-nums; font-weight: 400; letter-spacing: 0; }
+.mv-incertitude.mv-nc { font-style: italic; }
+.mv-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; color: var(--encre2); font-size: .9em; }
+.mv-vue .mv-pastille { white-space: normal; }
+.mv-table { margin-top: 14px; }
+.mv-table h3 { margin: 0 0 6px; font-size: 1em; }
+.mv-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) { .mv-pastille { white-space: normal; } }

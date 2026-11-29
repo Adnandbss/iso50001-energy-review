@@ -119,4 +119,30 @@ LANGUE = "en"; CACHE_TR.clear();
 verifier(mvTexte(85512, 12345, fmtEuros) === "€85.5k ± €12k (90%)", "texte en anglais : « €85.5k ± €12k (90%) » (obtenu « " + mvTexte(85512, 12345, fmtEuros) + " »)");
 LANGUE = "fr"; CACHE_TR.clear();
 
+/* ---- 5. Pages Site et UES : tuile ASHRAE G14 ---- */
+const tuileG14 = () => trouver(app, n => n.classList.contains("tuile") && n.textContent.startsWith("ASHRAE G14"))[0];
+function verifierTuiles(langue) {
+  for (const groupe of ["site", "ues"]) {
+    const dispo = m.series.filter(x => x.groupe === groupe);
+    for (const sr of dispo) {
+      etat[groupe === "site" ? "nomSite" : "nomUES"] = sr.nom; etat.onglet = groupe; rendre();
+      const t = tuileG14(), R = mvSerie(sr), tt = t ? texteDe(t) : "";
+      const attendu = R.verdict.conforme ? tr("conforme") : tr("non conforme");
+      verifier(t && tt.includes(tr("CV " + fmtPct(R.ref.cv) + " · NMBE " + fmtPct(R.ref.nmbe, true))) && tt.includes("n = " + R.n) && tt.includes("p = " + R.p) && trouver(t, n => n.classList.contains("mv-pastille") && n.textContent === attendu).length === 1,
+        langue + " · " + groupe + " · " + sr.nom + " : tuile ASHRAE G14 avec CV, NMBE, n, p et la pastille « " + attendu + " »");
+    }
+  }
+}
+verifierTuiles("fr");
+{
+  etat.nomUES = m.series[7].nom; etat.onglet = "ues"; rendre();
+  const tt = texteDe(tuileG14()), tuiles = trouver(app, n => n.classList.contains("tuile")).map(n => n.textContent);
+  verifier(tt.includes("période courte : 11 mois complets") && tt.includes("12 premiers mois (avr. 2023 – mars 2024)") && tt.includes("Au pas hebdomadaire d'origine") && tt.includes("critère d'adéquation"), "tuile : période de référence nommée, période courte signalée, CV au pas d'origine et nature du critère dans la méthode");
+  const iR2 = tuiles.findIndex(x => x.startsWith("R² du modèle")), iG = tuiles.findIndex(x => x.startsWith("ASHRAE G14"));
+  verifier(iR2 >= 0 && iG === iR2 + 1, "la tuile ASHRAE G14 suit la tuile « R² du modèle »");
+}
+LANGUE = "en"; CACHE_TR.clear();
+verifierTuiles("en");
+LANGUE = "fr"; CACHE_TR.clear();
+
 verifier(__reseau.length === 0, "aucun appel réseau");
