@@ -35,3 +35,12 @@
 .itg-fiche .table-defile { margin: 8px 0 6px; }
 .itg-fiche td:nth-child(n+2), .itg-fiche th:nth-child(n+2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .itg-perf { margin: 4px 0; font-variant-numeric: tabular-nums; }
+/* Verdict d'une référence : le texte reste à l'encre, la couleur est portée par le filet. */
+.itg-verdict { margin: 8px 0 4px; padding: 6px 10px; border-left: 3px solid var(--bord); border-radius: 4px; background: var(--creux); }
+.itg-verdict.ok { border-left-color: var(--moins); }
+.itg-verdict.faible { border-left-color: var(--signal); }
+.itg-verdict.nul { border-left-color: var(--plus); }
+.itg-ecartes { margin-top: 4px; color: var(--encre2); font-size: 12px; }
+.itg-ecartes ul { margin: 2px 0 0; padding-left: 18px; }
+.itg-ecartes li { margin: 1px 0; }
+.itg-fiche .itg-pli { max-width: none; }
