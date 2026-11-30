@@ -78,7 +78,7 @@ async function test() {
   verifier(ah(8760) == null && ah(8736) === 11, "historique : 8 760 relevés horaires = un an (pas d'avertissement contradictoire) ; 8 736 = court");
   // cas inutilisables : message clair, pas d'exception
   const TI = itgAnalyser(itgLireCsv(E.inutilisable).lignes, ";");
-  verifier(codes(TI.bloquants) === "date" && /Aucune colonne de dates/.test(itgMessage(TI.bloquants[0])), "inutilisable : fichier sans date refusé avec un message clair");
+  verifier(codes(TI.bloquants) === "date" && /Aucune date reconnue/.test(itgMessage(TI.bloquants[0])), "inutilisable : fichier sans date refusé avec un message clair");
   verifier(codes(itgAnalyser(itgLireCsv("Bonjour,\nvoici le compte rendu de la réunion.\nCordialement\n").lignes, ",").bloquants) === "entete", "inutilisable : un texte sans tableau est refusé (pas d'en-tête)");
   verifier(codes(itgAnalyser(itgLireCsv("date;kWh\n01/01/2024;10\n02/01/2024;12\n03/01/2024;11\n").lignes, ";").bloquants) === "lignes", "inutilisable : trois dates, c'est trop peu");
   verifier(codes(itgAnalyser(itgLireCsv("date;note\n" + Array.from({ length: 12 }, (x, i) => "2024-01-" + String(i + 1).padStart(2, "0") + ";ras" + i).join("\n")).lignes, ";").bloquants) === "nombres", "inutilisable : des dates mais aucun nombre");
@@ -131,6 +131,61 @@ async function test() {
     "jour ouvré ajouté à un fichier journalier : 1er janvier 2024 (lundi) = 1, vendredi 5 = 1, samedi 6 et dimanche 7 = 0, lundi 8 = 1 (jours fériés non comptés)");
   itg.table = TJ; verifier(itgRegles(itgCharge()).find(x => /Jour ouvré/.test(x.nom)).role === "facteur", "règles : le jour ouvré est proposé comme facteur"); itg.table = tableAvant;
   verifier(!itgAnalyser(itgLireCsv(E.large).lignes, ";").colonnes.some(c => c.calendrier), "jour ouvré : jamais ajouté à un fichier hebdomadaire");
+  /* ---- Lecture des dates : écritures, colonnes séparées, en-têtes, feuilles par mois ---- */
+  {
+    const iso = t => t == null ? null : new Date(t).toISOString().slice(0, 16).replace("T", " ");
+    const cas = [ // écriture, lecture attendue (AAAA-MM-JJ hh:mm)
+      ["2024-01-31", "2024-01-31 00:00"], ["2024/01/31", "2024-01-31 00:00"], ["2024.01.31", "2024-01-31 00:00"], ["31/01/2024", "2024-01-31 00:00"], ["31.01.24", "2024-01-31 00:00"], ["31-01-2024", "2024-01-31 00:00"],
+      ["20240131", "2024-01-31 00:00"], ["2024-01", "2024-01-01 00:00"], ["01/2024", "2024-01-01 00:00"],
+      ["2024-01-31T13:30:00Z", "2024-01-31 13:30"], ["2024-01-31 13:30:05.250", "2024-01-31 13:30"], ["2024-01-31T13:30:00+01:00", "2024-01-31 13:30"], ["31/01/2024 13h30", "2024-01-31 13:30"], ["31/01/2024 1:30 PM", "2024-01-31 13:30"], ["31/01/2024 12:05 am", "2024-01-31 00:05"], ["31/01/2024 à 7h", "2024-01-31 07:00"],
+      ["31 janv. 2024", "2024-01-31 00:00"], ["1er mars 2024", "2024-03-01 00:00"], ["31 janvier 2024", "2024-01-31 00:00"], ["lundi 5 février 2024", "2024-02-05 00:00"], ["Monday, 5 February 2024", "2024-02-05 00:00"], ["Jan 31, 2024", "2024-01-31 00:00"], ["January 31st, 2024", "2024-01-31 00:00"],
+      ["31-Jan-24", "2024-01-31 00:00"], ["janv-24", "2024-01-01 00:00"], ["Jan 2024", "2024-01-01 00:00"], ["2024 Januar", "2024-01-01 00:00"], ["août 2024", "2024-08-01 00:00"], ["déc. 2024", "2024-12-01 00:00"],
+      ["31 de enero de 2024", "2024-01-31 00:00"], ["5 März 2024", "2024-03-05 00:00"], ["5 maggio 2024", "2024-05-05 00:00"], ["5 outubro 2024", "2024-10-05 00:00"], ["5 mei 2024", "2024-05-05 00:00"],
+      ["2024-W05", "2024-01-29 00:00"], ["2024W01", "2024-01-01 00:00"], ["S05 2024", "2024-01-29 00:00"], ["Semaine 5 2024", "2024-01-29 00:00"], ["2021-W01", "2021-01-04 00:00"]];
+    const rates = cas.filter(([e, a]) => iso(itgDate(e)) !== a).map(([e, a]) => e + " → " + iso(itgDate(e)) + " (attendu " + a + ")");
+    verifier(!rates.length, cas.length + " écritures de date lues (français, anglais, espagnol, allemand, italien, portugais, néerlandais ; heures ; semaines)" + (rates.length ? " — ratées : " + rates.join(" ; ") : ""));
+    const faux = ["30/02/2024", "2024-13-01", "32 janv. 2024", "12345678", "maison 2024", "marge 24", "1 234,5", "TGBT 2024", "12:30", "2024", "janvier", "5 janvier", "25:00 31/01/2024"].filter(e => itgDate(e) != null);
+    verifier(!faux.length, "ne sont pas des dates : 30 février, mois 13, un nombre, « maison 2024 », « marge 24 », une heure seule, une année seule, un mois sans année" + (faux.length ? " — lus à tort : " + faux.join(", ") : ""));
+    verifier(iso(itgDate("03/04/2024")) === "2024-04-03 00:00" && iso(itgDate("03/04/2024", true)) === "2024-03-04 00:00", "« 03/04/2024 » : 3 avril par défaut, 4 mars quand le mois vient d'abord");
+    // mois d'abord : décidé par la colonne
+    const usa = ["DateTime,Zone (kWh),Temp (°C)"]; for (let k = 0; k < 40; k++) { const d = new Date(Date.UTC(2017, 0, 1) + k * JOUR); usa.push((d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "/2017 0:00," + (100 + k) + "," + (10 + k % 5)); }
+    const TU = itgAnalyser(itgLireCsv(usa.join("\n")).lignes, ",");
+    verifier(!TU.bloquants.length && TU.dates.length === 40 && isoJour(TU.dates[0]) === "2017-01-01" && isoJour(TU.dates[39]) === "2017-02-09" && codes(TU.avert).includes("moisdabord"), "dates américaines « 1/13/2017 0:00 » : lues le mois d'abord (40 jours du 01/01 au 09/02/2017), et signalé");
+    // nombres qui sont des dates
+    const nb = (entete, f) => { const L = [entete + ";Conso (kWh)"]; for (let k = 0; k < 30; k++) L.push(f(k) + ";" + (500 + 7 * (k % 6))); return itgAnalyser(itgLireCsv(L.join("\n")).lignes, ";"); };
+    const p2 = v => String(v).padStart(2, "0"), jour = k => new Date(Date.UTC(2024, 0, 15) + k * JOUR);
+    const TS = nb("Date", k => 45306 + k), TC = nb("Jour", k => jour(k).getUTCFullYear() + p2(jour(k).getUTCMonth() + 1) + p2(jour(k).getUTCDate())), TX = nb("timestamp", k => 1705276800 + k * 86400), TM = nb("Mois", k => 202201 + (k % 12) + 100 * Math.floor(k / 12));
+    verifier([TS, TC, TX].every(T => !T.bloquants.length && T.dates.length === 30 && isoJour(T.dates[0]) === "2024-01-15" && isoJour(T.dates[29]) === "2024-02-13") && codes(TS.avert).includes("datenombre") && codes(TX.avert).includes("datenombre") && !TM.bloquants.length && isoJour(TM.dates[0]) === "2022-01-01" && isoJour(TM.dates[29]) === "2024-06-01" && TM.pas === "month",
+      "nombres lus comme des dates : numéro de série Excel 45306, 20240115, horodatage Unix 1705276800 (tous le 15/01/2024) ; 202201 = janvier 2022 (" + [TS, TC, TX, TM].map(T => T.dates.length ? isoJour(T.dates[0]) : codes(T.bloquants)).join(", ") + ")");
+    const TN = nb("Compteur A", k => 45000 + k * k);
+    verifier(codes(TN.bloquants) === "date", "un index de compteur autour de 45 000 n'est pas pris pour des dates (pas d'en-tête de date, progression irrégulière)");
+    // date répartie sur plusieurs colonnes
+    const comp = (entete, f, n) => { const L = [entete]; for (let k = 0; k < (n || 60); k++) L.push(f(k)); return itgAnalyser(itgLireCsv(L.join("\n")).lignes, ";"); };
+    const TA = comp("Year;Month;Day;Electricity (kWh);ORD", k => { const d = new Date(Date.UTC(2023, 11, 20) + k * JOUR); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 900 + k, 50 + k % 9].join(";"); });
+    verifier(!TA.bloquants.length && TA.dates.length === 60 && isoJour(TA.dates[0]) === "2023-12-20" && isoJour(TA.dates[59]) === "2024-02-17" && TA.colonnes.length === 4 && TA.colonnes[0].type === "date" && !TA.colonnes.some(c => /Year|Month|Day/.test(c.intitule)) && /Year \+ Month \+ Day/.test(itgMessage(TA.avert.find(a => a[0] === "composee"))),
+      "Année, Mois et Jour dans trois colonnes : date reconstituée (60 jours du 20/12/2023 au 17/02/2024), les trois colonnes retirées, et c'est dit");
+    const moisFr = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+    const TB = comp("Année;Mois;Gaz (MWh);DJU", k => [k % 12 ? "" : 2022 + Math.floor(k / 12), moisFr[k % 12], 100 + k, 300 - k].join(";"), 36);
+    verifier(!TB.bloquants.length && TB.dates.length === 36 && isoJour(TB.dates[0]) === "2022-01-01" && isoJour(TB.dates[35]) === "2024-12-01" && TB.pas === "month", "année écrite une fois par bloc et mois en lettres : l'année du dessus est reprise (36 mois de janvier 2022 à décembre 2024)");
+    const TW = comp("Année;Semaine;Élec (kWh)", k => [2024, k + 1, 1000 + k].join(";"), 30);
+    verifier(!TW.bloquants.length && TW.dates.length === 30 && isoJour(TW.dates[0]) === "2024-01-01" && isoJour(TW.dates[4]) === "2024-01-29" && TW.pas === "week", "année et numéro de semaine : lundi de la semaine ISO (semaine 1 de 2024 = 01/01, semaine 5 = 29/01)");
+    const TY = comp("Year;Day;Elec (kWh)", k => [2024, k + 1, 1000 + k].join(";"), 70);
+    verifier(!TY.bloquants.length && isoJour(TY.dates[0]) === "2024-01-01" && isoJour(TY.dates[59]) === "2024-02-29" && isoJour(TY.dates[69]) === "2024-03-10", "année et jour de l'année (1 à 366), sans colonne de mois : le jour 60 de 2024 est le 29 février");
+    const TH2 = comp("Année;Mois;Jour;Heure;Élec (kWh)", k => [2024, 3, 1 + Math.floor(k / 24), k % 24, 10 + k % 24].join(";"), 24 * 12);
+    verifier(!TH2.bloquants.length && TH2.dates.length === 12 && TH2.parJour && TH2.parJour.attendus === 24 && TH2.colonnes.find(c => c.nom === "Élec").valeurs[0] === 516, "année, mois, jour et heure : relevés horaires reconstitués puis regroupés par jour (Σ 10 à 33 = 516)");
+    // dates en en-tête de colonnes
+    const ent = ["Compteur;" + Array.from({ length: 14 }, (x, k) => "janv févr mars avr mai juin juil août sept oct nov déc".split(" ")[k % 12] + "-" + (23 + Math.floor(k / 12))).join(";"), "Élec général (kWh);" + Array.from({ length: 14 }, (x, k) => 1000 + k).join(";"), "Gaz (kWh);" + Array.from({ length: 14 }, (x, k) => 2000 - k).join(";")];
+    const TR = itgAnalyser(itgLireCsv(["Suivi annuel", ""].concat(ent).join("\n")).lignes, ";");
+    verifier(!TR.bloquants.length && TR.dates.length === 14 && isoJour(TR.dates[0]) === "2023-01-01" && isoJour(TR.dates[13]) === "2024-02-01" && TR.colonnes.find(c => /Gaz/.test(c.intitule)).valeurs[13] === 1987 && codes(TR.avert).includes("retourne"),
+      "dates en en-tête de colonnes (« janv-23 », « févr-23 »…), une ligne par compteur : tableau retourné, 14 mois, valeurs à leur place (" + (TR.bloquants.length ? codes(TR.bloquants) : TR.dates.length) + ")");
+    // une feuille par mois
+    const feuilles = ["Enero", "Febrero", "Marzo", "Summary"].map((nom, k) => ({ nom, lignes: nom === "Summary" ? [["Total", 1]] : [["Year", "Day", "ORD", "Electricity (kWh)"]].concat([2011, 2012].flatMap(a => Array.from({ length: 28 }, (x, j) => [a, j + 1, 100 + j, 2000 + 10 * k + j]))) }));
+    const RM = itgReunirMois(feuilles), TF = itgAnalyser(RM.lignes, null);
+    verifier(RM.reunies === 3 && RM.lignes.length === 1 + 3 * 56 && !TF.bloquants.length && TF.dates.length === 168 && isoJour(TF.dates[0]) === "2011-01-01" && isoJour(TF.dates[28]) === "2011-02-01" && isoJour(TF.dates[167]) === "2012-03-28" && TF.colonnes.find(c => c.nom === "Electricity").valeurs[28] === 2010,
+      "une feuille par mois (« Enero », « Febrero », « Marzo »), année et jour en colonnes : 3 feuilles réunies, 168 dates du 01/01/2011 au 28/03/2012, la feuille « Summary » laissée de côté");
+    verifier(itgReunirMois(feuilles.slice(0, 2).concat(feuilles[3])) === null && itgReunirMois([{ nom: "Données", lignes: feuilles[0].lignes }, { nom: "Notes", lignes: [["a"]] }]) === null && JSON.stringify(itgFeuilleMois("Feb 2024")) === '{"mois":2,"an":2024}' && JSON.stringify(itgFeuilleMois("2024-03")) === '{"mois":3,"an":2024}' && itgFeuilleMois("Summary") === null && itgFeuilleMois("Marge") === null,
+      "feuilles par mois : pas de réunion sous 3 feuilles de mois ; « Feb 2024 » et « 2024-03 » donnent le mois et l'année ; « Summary » et « Marge » ne sont pas des mois");
+  }
   /* ---- Recherche exhaustive des facteurs, validée sur des mois non vus ---- */
   {
     const alea = (g => () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; })(11), gauss = () => { let t = 0; for (let k = 0; k < 6; k++) t += alea(); return (t - 3) * Math.SQRT2; };
@@ -375,7 +430,7 @@ async function test() {
   etat.modele = null; rendre();
   await itgRecevoir(fichier("essai-inutilisable.csv", utf8(E.inutilisable)));
   txt = texteDe(document.getElementById("app"));
-  verifier(etat.modele === null && txt.includes("Ce fichier ne peut pas être intégré tel quel") && txt.includes("Aucune colonne de dates reconnue") && !txt.includes("3. Rôle") && !bouton(itgNoeud, "Calculer"), "inutilisable : message clair à l'écran, le parcours s'arrête à l'étape 2");
+  verifier(etat.modele === null && txt.includes("Ce fichier ne peut pas être intégré tel quel") && txt.includes("Aucune date reconnue") && !txt.includes("3. Rôle") && !bouton(itgNoeud, "Calculer"), "inutilisable : message clair à l'écran, le parcours s'arrête à l'étape 2");
   await itgRecevoir(fichier("photo.png", Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 13, 0, 0, 1, 0]).buffer));
   txt = texteDe(document.getElementById("app"));
   verifier(itg.fichier === null && txt.includes("Fichier illisible"), "inutilisable : un fichier binaire est refusé avec un message clair");
@@ -383,7 +438,7 @@ async function test() {
   verifier(itg.fichier === null && /n'est pas un classeur Excel/.test(itg.erreur), "inutilisable : un faux .xlsx donne le message d'origine du lecteur");
   LANGUE = "en"; CACHE_TR.clear(); await itgRecevoir(fichier("essai-inutilisable.csv", utf8(E.inutilisable)));
   txt = texteDe(document.getElementById("app"));
-  verifier(txt.includes("This file cannot be integrated as it is") && txt.includes("No date column recognised") && txt.includes("Integrate a raw file"), "inutilisable : message clair en anglais aussi");
+  verifier(txt.includes("This file cannot be integrated as it is") && txt.includes("No date recognised") && txt.includes("Integrate a raw file"), "inutilisable : message clair en anglais aussi");
   LANGUE = "fr"; CACHE_TR.clear(); console.error = journalErreurs;
   // accueil : le bouton « Choisir un fichier » et « Changer de fichier » acceptent CSV, TSV et TXT, et les envoient à l'intégration
   verifier(["csv", "tsv", "txt", "xlsx", "xlsm"].every(x => selecteur.accept.split(",").includes("." + x)), "sélecteur de l'accueil : CSV, TSV, TXT et Excel acceptés (" + selecteur.accept + ")");

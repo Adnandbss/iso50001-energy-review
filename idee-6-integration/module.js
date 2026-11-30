@@ -78,22 +78,67 @@ async function itgLireExcel(buf) {
 }
 
 /* ---- Dates et nombres ---- */
-const ITG_MOIS = "jan,f[eé],mar,a[vp]r,ma[iy],jui?n,jui?l,ao|aug,sep,oct,nov,d[eé]c".split(",").map(m => new RegExp("^(" + m + ")", "i"));
-const itgUtc = (a, m, j, hh, mn) => { const t = Date.UTC(a, m - 1, j, +hh || 0, +mn || 0), d = new Date(t); return a > 1990 && a < 2100 && d.getUTCMonth() === m - 1 && d.getUTCDate() === +j ? t : null; };
+/* Noms et abréviations des mois en français, anglais, espagnol, allemand, italien, portugais et néerlandais (sans accents). */
+const ITG_MOIS = new Map("janvier janv jan january januar januari enero ene gennaio gen janeiro|fevrier fevr fev feb february februar februari febrero febbraio fevereiro|mars mar march marz maart mrt marzo marco|avril avr apr april abril abr aprile|mai may mayo maggio mag maio mei|juin jun june juni junio giugno giu junho|juillet juil jul july juli julio luglio lug julho|aout aug august augustus agosto ago|septembre sept sep september septiembre setiembre settembre set setembro|octobre oct october oktober okt octubre ottobre ott outubro out|novembre nov november noviembre novembro|decembre dec december dezember dez diciembre dic dicembre dezembro"
+  .split("|").flatMap((l, k) => l.split(" ").map(n => [n, k + 1])));
+const itgSansAccent = t => itgTexte(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/* Numéro du mois (1 à 12) d'un nom ou d'une abréviation, sinon 0. */
+const itgMois = t => ITG_MOIS.get(itgSansAccent(t).replace(/\.$/, "")) || 0;
+const ITG_JOURS = /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|lun|mer|jeu|ven|sam|dim|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|lunes|martes|miercoles|jueves|viernes|sabado|domingo|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\.?,?\s+/;
+const itgUtc = (a, m, j, hh, mn) => { const t = Date.UTC(a, m - 1, j, +hh || 0, +mn || 0), d = new Date(t); return a > 1990 && a < 2100 && (+hh || 0) < 25 && d.getUTCMonth() === m - 1 && d.getUTCDate() === +j ? t : null; };
 const itgAn = a => +a + (a.length === 2 ? 2000 : 0);
-/* JJ/MM/AAAA, AAAA-MM-JJ, MM/AAAA, « janv. 2024 », « 1er mars 2024 » -> millisecondes UTC, ou null. */
-function itgDate(v) {
+/* Lundi de la semaine ISO s de l'année a. */
+function itgSemaine(a, sem) { if (!(sem >= 1 && sem <= 53 && a > 1990 && a < 2100)) return null; const j4 = Date.UTC(a, 0, 4), js = (new Date(j4).getUTCDay() + 6) % 7; return j4 - js * JOUR + (sem - 1) * 7 * JOUR; }
+/* Heure en fin de texte : « 13:30 », « 13:30:05.250 », « 13h30 », « 1:30 PM », avec ou sans fuseau (ignoré : la date est lue telle qu'écrite). */
+const ITG_HEURE = /(?:[t\s,]+|\s+(?:à|a|at|um)\s+)(\d{1,2})(?:[:h](\d{2})?(?::(\d{2})(?:[.,]\d+)?)?\s*([ap])?\.?m?\.?|\s*([ap])\.?m\.?)\s*(?:z|utc|gmt|[+-]\d{2}(?::?\d{2})?)?$/;
+/* Une date écrite -> millisecondes UTC, ou null. us : le mois d'abord dans « 03/04/2024 » (usage américain).
+   Lus : 2024-01-31, 2024/01/31, 31/01/2024, 31.01.24, 01/31/2024, 20240131, 2024-01, 01/2024, « 31 janv. 2024 », « 31 de enero de 2024 », « Jan 31, 2024 »,
+   « janv-24 », « 2024 Januar », « lundi 31 janvier 2024 », semaines « 2024-W05 », « S05 2024 », le tout avec ou sans heure. */
+function itgDate(v, us) {
   if (typeof v !== "string") return null;
-  const t = itgTexte(v); let m;
-  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/.exec(t))) return itgUtc(+m[1], +m[2], +m[3], m[4], m[5]);
-  if ((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})(?:\D+(\d{1,2}):(\d{2}))?/.exec(t))) return itgUtc(itgAn(m[3]), +m[2], +m[1], m[4], m[5]);
-  if ((m = /^(\d{4})[\/\-](\d{1,2})$/.exec(t))) return itgUtc(+m[1], +m[2], 1);
-  if ((m = /^(\d{1,2})[\/\-](\d{4})$/.exec(t))) return itgUtc(+m[2], +m[1], 1);
-  if ((m = /^(?:(\d{1,2})(?:er)?[\s\-\/.])?([a-zÀ-ÿ]{3,9})\.?[\s\-\/.,]*(\d{4}|\d{2})$/i.exec(t)) || ((m = /^(\d{4})[\s\-\/.]([a-zÀ-ÿ]{3,9})\.?$/i.exec(t)) && (m = [0, 1, m[2], m[1]]))) {
-    const k = ITG_MOIS.findIndex(r => r.test(m[2]));
-    return k < 0 ? null : itgUtc(itgAn(m[3]), k + 1, +(m[1] || 1));
-  }
-  return null;
+  let t = itgSansAccent(v), m, hh = 0, mn = 0;
+  if (!t || t.length > 44) return null;
+  if (ITG_JOURS.test(t)) t = t.replace(ITG_JOURS, "");
+  if ((m = ITG_HEURE.exec(t))) { hh = +m[1]; mn = +m[2] || 0; const ap = m[4] || m[5]; if (ap === "p" && hh < 12) hh += 12; if (ap === "a" && hh === 12) hh = 0; if (mn > 59) return null; t = t.slice(0, m.index).replace(/[,\s]+$/, ""); }
+  const fin = (a, mo, j) => itgUtc(a, mo, j, hh, mn);
+  if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(t))) return fin(+m[1], +m[2], +m[3]);
+  if ((m = /^(\d{1,2})[-\/.\s](\d{1,2})[-\/.\s](\d{4}|\d{2})$/.exec(t))) return us ? fin(itgAn(m[3]), +m[1], +m[2]) : fin(itgAn(m[3]), +m[2], +m[1]);
+  if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) return fin(+m[1], +m[2], +m[3]);
+  if ((m = /^(\d{4})[\/\-](\d{1,2})$/.exec(t))) return fin(+m[1], +m[2], 1);
+  if ((m = /^(\d{1,2})[\/\-](\d{4})$/.exec(t))) return fin(+m[2], +m[1], 1);
+  if ((m = /^(\d{4})[-\s\/]?(?:w|s|kw|sem)\.?\s?(\d{1,2})$/.exec(t)) || ((m = /^(?:w|s|kw|wk|sem|semaine|week|semana|woche)\.?\s?(\d{1,2})[-\s\/,]+(\d{4})$/.exec(t)) && (m = [0, m[2], m[1]]))) return itgSemaine(+m[1], +m[2]);
+  let a, mo, j = 1;
+  if ((m = /^(\d{1,2})(?:er|e|st|nd|rd|th)?[\s\-\/.,]+(?:de\s+|of\s+)?([a-z]{3,10})\.?[\s\-\/.,']+(?:de\s+)?(\d{4}|\d{2})$/.exec(t))) { j = +m[1]; mo = itgMois(m[2]); a = itgAn(m[3]); }
+  else if ((m = /^([a-z]{3,10})\.?[\s\-\/.]+(\d{1,2})(?:st|nd|rd|th)?[\s,]+(\d{4})$/.exec(t))) { mo = itgMois(m[1]); j = +m[2]; a = +m[3]; }
+  else if ((m = /^([a-z]{3,10})\.?[\s\-\/.,']*(\d{4}|\d{2})$/.exec(t))) { mo = itgMois(m[1]); a = itgAn(m[2]); }
+  else if ((m = /^(\d{4})[\s\-\/.,]+([a-z]{3,10})\.?(?:[\s\-\/.,]+(\d{1,2}))?$/.exec(t))) { a = +m[1]; mo = itgMois(m[2]); j = +(m[3] || 1); }
+  return mo ? fin(a, mo, j) : null;
+}
+/* Part des écarts entre dates voisines égaux à l'écart le plus fréquent : départage « 03/04 » (3 avril ou 4 mars ?) par la régularité de la suite. */
+function itgRegularite(d) {
+  const e = new Map(); let n = 0;
+  for (let i = 1; i < d.length; i++) if (d[i] != null && d[i - 1] != null) { const k = Math.round((d[i] - d[i - 1]) / 36e5); e.set(k, (e.get(k) || 0) + 1); n++; }
+  return n ? Math.max(...e.values()) / n : 0;
+}
+/* En-tête qui annonce une date. */
+const ITG_EN_DATE = /date|\bjour|\bday\b|time|horodat|period|\bmois\b|month|semaine|week|fecha|datum|\bdia\b|timestamp|releve/;
+/* Colonne de nombres qui sont des dates : 20240131, 202401, numéro de série Excel (45322 = 31/01/2024), horodatage Unix en secondes ou en millisecondes.
+   strict : sans en-tête qui annonce une date, il faut une suite strictement croissante. */
+function itgDatesNombres(c) {
+  const v = c.brut.map(x => itgManque(x) ? null : typeof x === "number" ? x : /^\d+([.,]\d+)?$/.test(itgTexte(x)) ? +itgTexte(x).replace(",", ".") : NaN), ok = v.filter(x => x != null);
+  if (ok.length < ITG.minDates || ok.some(x => isNaN(x))) return null;
+  const tous = f => ok.every(f), entier = x => x === Math.floor(x), jr = Date.UTC(1899, 11, 30);
+  let lire = null;
+  if (tous(x => entier(x) && x >= 19900101 && x <= 21001231)) lire = x => itgUtc(Math.floor(x / 1e4), Math.floor(x / 100) % 100, x % 100);
+  else if (tous(x => entier(x) && x >= 199001 && x <= 210012)) lire = x => itgUtc(Math.floor(x / 100), x % 100, 1);
+  else if (tous(x => x >= 32874 && x <= 73051)) lire = x => jr + Math.round(x * 1440) * 60000;
+  else if (tous(x => x >= 631152000 && x <= 4102444800)) lire = x => Math.round(x / 60) * 60000;
+  else if (tous(x => x >= 631152000000 && x <= 4102444800000)) lire = x => Math.round(x / 60000) * 60000;
+  if (!lire) return null;
+  const d = v.map(x => x == null ? null : lire(x)), pl = d.filter(x => x != null);
+  if (pl.length < 0.9 * ok.length) return null;
+  const croissante = pl.every((x, i) => !i || x > pl[i - 1]);
+  return ITG_EN_DATE.test(itgNorme(c.intitule)) || (croissante && itgRegularite(d) >= 0.6) ? d : null;
 }
 /* Décimales : votes pour la virgule (v) ou le point (p) ; « 1,234 » est indécidable (amb). */
 function itgVotes(brut) {
@@ -135,8 +180,70 @@ function itgStats(v) {
   return { n, min: a[0], max: a[n - 1], moy: somme(a) / n, bas, haut, aberrants: iqr > 0 ? a.filter(x => x < bas || x > haut).length : 0 };
 }
 function itgEnDates(brut) {
-  const pleins = brut.filter(v => !itgManque(v)).length, d = brut.map(v => itgManque(v) ? null : itgDate(v));
-  return !pleins ? { type: "vide" } : d.filter(v => v != null).length < 0.9 * pleins ? {} : { type: "date", valeurs: d };
+  const pleins = brut.filter(v => !itgManque(v)).length;
+  if (!pleins) return { type: "vide" };
+  const lire = us => brut.map(v => itgManque(v) ? null : itgDate(v, us)), nb = d => d.filter(v => v != null).length;
+  let d = lire(false), n = nb(d);
+  if (n < pleins) { // « 01/31/2024 » : le mois d'abord, si cela lit plus de lignes ; à égalité (rien au-delà de 12), la suite la plus régulière
+    const u = lire(true), nu = nb(u);
+    if (nu > n || (nu === n && n && itgRegularite(u) > itgRegularite(d))) return nu < 0.9 * pleins ? {} : { type: "date", valeurs: u, moisDabord: true };
+  } else if (n && brut.some(v => typeof v === "string" && /^\s*\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}/.test(v))) {
+    const u = lire(true);
+    if (nb(u) === n && itgRegularite(u) > itgRegularite(d) + 0.2) return { type: "date", valeurs: u, moisDabord: true };
+  }
+  return n < 0.9 * pleins ? {} : { type: "date", valeurs: d };
+}
+/* Date répartie sur plusieurs colonnes : Année, Mois (numéro ou nom), Jour, Heure, Semaine, ou jour de l'année. Une case vide reprend l'année ou le mois du dessus
+   (cellules fusionnées). Rend la colonne de dates et retire les colonnes utilisées, ou null. */
+const ITG_PARTS = { an: /^(year|annee|an|ano|jahr|anno|yr|aaaa|yyyy)$/, mois: /^(month|mois|mes|monat|mese|mm|mois \(feuille\))$/, jour: /^(day|jour|dia|tag|giorno|dd|jj|j|day of month|jour du mois)$/, heure: /^(hour|heure|hora|hh|h|stunde|ora)$/, sem: /^(week|semaine|sem|wk|kw|semana|woche|n° semaine|week number|weeknum)$/, joan: /^(doy|day of year|jour de l annee|julian day|yday)$/ };
+function itgDatesComposees(cols, annee) {
+  const de = (cle, test) => cols.find(c => ITG_PARTS[cle].test(itgNorme(c.intitule).replace(/\s*[\[(].*$/, "").trim()) && c.valeurs && test(c.valeurs.filter(v => v != null)));
+  const entre = (a, b) => v => v.length > 0 && v.every(x => typeof x === "number" && x === Math.floor(x) && x >= a && x <= b);
+  const an = de("an", entre(1991, 2099)), mois = de("mois", v => entre(1, 12)(v) || (v.length > 0 && v.every(x => typeof x === "string" && itgMois(x)))), sem = de("sem", entre(1, 53));
+  let jour = de("jour", entre(1, 31)), joan = de("joan", entre(1, 366));
+  if (!joan && !mois && an) { joan = de("jour", entre(1, 366)); if (joan) jour = null; }
+  const heure = de("heure", v => v.length > 0 && v.every(x => typeof x === "number" && x >= 0 && x <= 24));
+  if (!(an || annee) || !(mois || sem || joan)) return null;
+  const n = (an || mois || sem || joan).valeurs.length, d = new Array(n).fill(null), parts = [an, mois, jour && mois ? jour : null, sem && !mois ? sem : null, joan && !mois ? joan : null, heure && (jour || joan) ? heure : null].filter(Boolean);
+  let a = annee || null, m = null;
+  for (let r = 0; r < n; r++) {
+    if (an && an.valeurs[r] != null) a = an.valeurs[r];
+    if (mois && mois.valeurs[r] != null) m = typeof mois.valeurs[r] === "number" ? mois.valeurs[r] : itgMois(mois.valeurs[r]);
+    if (a == null) continue;
+    const hh = heure && parts.includes(heure) && heure.valeurs[r] != null ? heure.valeurs[r] : 0;
+    if (mois) { const j = jour ? jour.valeurs[r] : 1; if (m && j != null) d[r] = itgUtc(a, m, j, Math.floor(hh), Math.round((hh % 1) * 60)); }
+    else if (sem && sem.valeurs[r] != null) d[r] = itgSemaine(a, sem.valeurs[r]);
+    else if (joan && joan.valeurs[r] != null) d[r] = Date.UTC(a, 0, joan.valeurs[r]) + Math.round(hh * 60) * 60000;
+  }
+  if (d.filter(v => v != null).length < Math.max(ITG.minDates, 0.9 * n)) return null;
+  return { col: { intitule: "Date", nom: "Date", unite: null, type: "date", valeurs: d }, parts, noms: (annee && !an ? [String(annee)] : []).concat(parts.map(c => c.intitule)) };
+}
+/* Dates en en-tête de colonnes (une ligne par compteur, une colonne par mois) : le tableau est retourné. */
+function itgRetourner(lignes) {
+  const dates = l => l.filter(v => typeof v === "string" && itgDate(v) != null).length;
+  const k = lignes.slice(0, 40).findIndex(l => l && dates(l) >= 6 && dates(l) >= 0.6 * l.filter(v => !itgManque(v)).length);
+  if (k < 0) return null;
+  const bloc = lignes.slice(k).filter(l => l && l.some(v => !itgManque(v))), nc = Math.max(...bloc.map(l => l.length)), out = [[itgTexte(bloc[0][0]) && itgDate(bloc[0][0]) == null ? bloc[0][0] : "Date"].concat(bloc.slice(1).map((l, i) => itgTexte(l[0]) || "Série " + (i + 1)))];
+  for (let c = 1; c < nc; c++) if (!itgManque(bloc[0][c])) out.push([bloc[0][c]].concat(bloc.slice(1).map(l => l[c])));
+  return bloc.length > 1 ? out : null;
+}
+/* Une feuille par mois (« Janvier », « Feb 2024 », « 2024-03 ») : si au moins 3 feuilles portent un nom de mois et le même en-tête, elles sont réunies en une seule,
+   avec une colonne « Mois (feuille) », et « Année (feuille) » quand le nom de la feuille la donne. */
+function itgFeuilleMois(nom) {
+  const t = itgSansAccent(nom), m = /^([a-z]{3,10})\.?(?:[\s\-_\/.']*(\d{4}|\d{2}))?$/.exec(t) || ((x => x && [0, x[2], x[1]])(/^(\d{4})[\s\-_\/.]+([a-z]{3,10})\.?$/.exec(t)));
+  if (m && itgMois(m[1])) return { mois: itgMois(m[1]), an: m[2] ? itgAn(m[2]) : null };
+  const d = /^(\d{4})[-_\/.](\d{1,2})$/.exec(t) || ((x => x && [0, x[2], x[1]])(/^(\d{1,2})[-_\/.](\d{4})$/.exec(t)));
+  return d && +d[2] >= 1 && +d[2] <= 12 ? { mois: +d[2], an: +d[1] } : null;
+}
+function itgReunirMois(feuilles) {
+  const F = feuilles.map(x => ({ x, m: itgFeuilleMois(x.nom), ie: itgEntete(x.lignes.map(l => l || [])) })).filter(o => o.m && o.ie >= 0);
+  if (F.length < 3) return null;
+  const sig = o => o.x.lignes[o.ie].map(itgNorme).join("|"), ref = sig(F[0]), memes = F.filter(o => sig(o) === ref);
+  if (memes.length < 3) return null;
+  const avecAn = memes.every(o => o.m.an), noms = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+  const lignes = [["Mois (feuille)"].concat(avecAn ? ["Année"] : [], memes[0].x.lignes[memes[0].ie])];
+  for (const o of memes) for (const l of o.x.lignes.slice(o.ie + 1)) if (l && l.some(v => !itgManque(v))) lignes.push([noms[o.m.mois - 1]].concat(avecAn ? [o.m.an] : [], l));
+  return { nom: Lg(memes.length + " feuilles de mois réunies", memes.length + " month sheets combined"), lignes, reunies: memes.length };
 }
 /* En-tête : première ligne assez remplie faite de textes. Les lignes au-dessus sont ignorées. */
 const itgPleines = l => l.filter(v => !itgManque(v)), itgValeur = v => typeof v === "number" || /^[+\-−]?[\d\s.,]+$/.test(itgTexte(v)) || itgDate(v) != null;
@@ -245,6 +352,8 @@ function itgCalendrier(T) {
 function itgAnalyser(lignes, sep) {
   const T = { bloquants: [], avert: [], colonnes: [], dates: [], iDate: -1, pas: "day", long: false };
   lignes = lignes.map(l => l || []);
+  const retourne = itgRetourner(lignes);
+  if (retourne) { lignes = retourne; T.avert.push(["retourne"]); }
   const ie = itgEntete(lignes);
   if (ie < 0) { T.bloquants.push(["entete"]); return T; }
   let fe = ie; const large = itgLarge(lignes);
@@ -271,8 +380,18 @@ function itgAnalyser(lignes, sep) {
     for (const c of cols) { delete c.brut; c.manquants = c.valeurs && c.valeurs.length ? c.valeurs.filter(v => v == null).length / c.valeurs.length : 1; if (c.type === "nombre") c.stats = itgStats(c.valeurs); }
     T.colonnes = cols; return T;
   };
+  // pas de colonne de dates écrites : des nombres qui en sont (20240131, numéro de série Excel, horodatage Unix), puis une date répartie sur plusieurs colonnes
+  if (!cols.some(c => c.type === "date")) for (const c of cols) {
+    const d = c.type === "nombre" ? itgDatesNombres(c) : null;
+    if (d) { Object.assign(c, { type: "date", valeurs: d, decAmbigue: false }); T.avert.push(["datenombre", c.intitule]); break; }
+  }
+  if (!cols.some(c => c.type === "date")) {
+    const ans = [...new Set(lignes.slice(0, ie).flat().flatMap(v => (itgTexte(v).match(/\b(19[9]\d|20\d\d)\b/g) || [])))], C = itgDatesComposees(cols, ans.length === 1 ? +ans[0] : null);
+    if (C) { cols = [C.col].concat(cols.filter(c => !C.parts.includes(c))); T.avert.push(["composee", C.noms.join(" + ")]); }
+  }
   const cd = cols.find(c => c.type === "date");
   if (!cd) { T.bloquants.push(["date"]); return finir(); }
+  if (cd.moisDabord) T.avert.push(["moisdabord", cd.intitule]);
   // une colonne d'heures à part (« 00:30 », comme dans éCO2mix) complète une date sans heure ; elle n'est ni une catégorie ni une valeur
   const hr = cd.valeurs.every(t => t == null || t % JOUR === 0) && cols.find(c => c.type === "texte" && (x => x.length >= 24 && x.filter(v => itgHeure(v) != null).length >= 0.9 * x.length)(c.valeurs.filter(v => v != null)));
   if (hr) {
@@ -643,7 +762,7 @@ async function itgChoisirFeuille(i) {
 async function itgOuvrir(nom, buf) {
   itgVider();
   const u = new Uint8Array(buf, 0, Math.min(2, buf.byteLength)), f = { nom };
-  if (u[0] === 0x50 && u[1] === 0x4B) f.feuilles = await itgLireExcel(buf);
+  if (u[0] === 0x50 && u[1] === 0x4B) { f.feuilles = await itgLireExcel(buf); const R = itgReunirMois(f.feuilles); if (R) f.feuilles.push(R); }
   else {
     const d = itgDecoder(buf), c = itgLireCsv(d.texte);
     if (/\u0000/.test(d.texte.slice(0, 4000))) throw new Error(itgMessage(["binaire"]));
@@ -693,7 +812,12 @@ const ITG_TEXTES = {
   binaire: ["Fichier illisible : il faut un CSV (texte) ou un classeur .xlsx, pas un ancien .xls.", "Unreadable file: a CSV (text) or an .xlsx workbook is needed, not an old .xls."],
   vide: ["Ce fichier ne contient aucune ligne.", "This file contains no rows."],
   entete: ["Aucune ligne d'en-tête reconnue : il faut une ligne de titres, puis des lignes de valeurs.", "No header row recognised: a row of titles is needed, then rows of values."],
-  date: ["Aucune colonne de dates reconnue (JJ/MM/AAAA, AAAA-MM-JJ, ou mois en lettres comme « janv. 2024 »).", "No date column recognised (DD/MM/YYYY, YYYY-MM-DD, or month names such as “Jan 2024”)."],
+  date: ["Aucune date reconnue. La page lit une colonne de dates dans la plupart des écritures (31/01/2024, 01/31/2024, 2024-01-31, 20240131, « 31 janv. 2024 », « Jan 31, 2024 », « 2024-S05 », numéro de série Excel, horodatage Unix), une date répartie sur des colonnes Année, Mois, Jour, des dates en en-tête de colonnes, et un classeur à une feuille par mois. Ici, rien de tout cela : ajoutez une colonne de dates.",
+    "No date recognised. The page reads a date column in most notations (31/01/2024, 01/31/2024, 2024-01-31, 20240131, “31 Jan 2024”, “Jan 31, 2024”, “2024-W05”, Excel serial number, Unix timestamp), a date spread over Year, Month, Day columns, dates as column headers, and a workbook with one sheet per month. None of these here: add a date column."],
+  retourne: ["Dates lues dans une ligne d'en-tête : le tableau a été retourné (une ligne par date).", "Dates read from a header row: the table was turned around (one row per date)."],
+  datenombre: ["Dates lues dans la colonne de nombres « % » (date en chiffres, numéro de série Excel ou horodatage).", "Dates read from the numeric column “%” (date in digits, Excel serial number or timestamp)."],
+  composee: ["Date reconstituée à partir de : %.", "Date rebuilt from: %."],
+  moisdabord: ["Colonne « % » lue avec le mois d'abord (MM/JJ/AAAA).", "Column “%” read month first (MM/DD/YYYY)."],
   lignes: ["Moins de " + ITG.minDates + " dates lisibles : trop peu pour un suivi.", "Fewer than " + ITG.minDates + " readable dates: too few to monitor."],
   nombres: ["Aucune colonne de nombres : rien à suivre.", "No numeric column: nothing to monitor."],
   parasites: ["% ligne(s) ignorée(s) au-dessus de l'en-tête.", "% row(s) ignored above the header."],
