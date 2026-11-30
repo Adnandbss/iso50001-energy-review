@@ -548,6 +548,15 @@ details.repli .sim-facteur:first-child { border-top: 0; }
 .itg-fiche .table-defile { margin: 8px 0 6px; }
 .itg-fiche td:nth-child(n+2), .itg-fiche th:nth-child(n+2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .itg-perf { margin: 4px 0; font-variant-numeric: tabular-nums; }
+/* Verdict d'une référence : le texte reste à l'encre, la couleur est portée par le filet. */
+.itg-verdict { margin: 8px 0 4px; padding: 6px 10px; border-left: 3px solid var(--bord); border-radius: 4px; background: var(--creux); }
+.itg-verdict.ok { border-left-color: var(--moins); }
+.itg-verdict.faible { border-left-color: var(--signal); }
+.itg-verdict.nul { border-left-color: var(--plus); }
+.itg-ecartes { margin-top: 4px; color: var(--encre2); font-size: 12px; }
+.itg-ecartes ul { margin: 2px 0 0; padding-left: 18px; }
+.itg-ecartes li { margin: 1px 0; }
+.itg-fiche .itg-pli { max-width: none; }
 
 
 /* ==== module : idee-10-accueil ==== */
@@ -6615,7 +6624,9 @@ const ITG = { unites: { Wh: 0.001, kWh: 1, MWh: 1000, GWh: 1e6 }, roles: ["date"
   exemples: 5, minDates: 8, // lignes montrées à l'IA ; dates minimales
   minPoints: 8, parFacteur: 8, maxFacteurs: 6, // garde-fou : un facteur pour 8 points, 6 au plus
   maxCandidats: 12, tolerance: 0.03, // recherche exhaustive : 12 candidats au plus ; à 3 % près de la meilleure erreur hors calage, le modèle le plus simple
-  t: 2, colin: 0.9, dispo: 0.8 }; // seuils : |t| corrigé, corrélation entre deux facteurs, part de valeurs présentes
+  t: 2, colin: 0.9, dispo: 0.8, // seuils : |t| corrigé, corrélation entre deux facteurs, part de valeurs présentes
+  glissement: 0.08, // écart entre les années, au-delà duquel la référence est dite glisser
+  verdict: { r2: 0.75, gain: 0.8, utile: 0.95 } }; // référence solide : R² ≥ 0,75 et erreur hors calage ≤ 80 % de celle de la moyenne ; au-delà de 95 %, pas mieux que la moyenne
 const itg = { fichier: null, feuille: 0, table: null, corr: null, sig: [], refus: null, moteur: null, jeu: null, modeles: null, rapport: null, erreur: null, accord: false, enCours: false, arret: null, garder: false };
 const itgNoeud = h("div"), itgVus = new Set();
 /* Texte fixe : écrit dans les deux langues, déclaré à la table de traduction au premier emploi. */
@@ -7062,7 +7073,7 @@ function itgCharge() {
       c.indice ? { energie_indiquee: c.indice } : null, c.regroupement ? { regroupement: c.regroupement } : null, c.binaire ? { binaire: c.binaire.un + " = 1, " + c.binaire.zero + " = 0" } : null, c.calendrier ? { calendrier: c.calendrier } : null, c.type === "nombre" ? { min: r(c.stats.min), max: r(c.stats.max), moyenne: r(c.stats.moy) } : null,
       { exemples: (c.valeurs || []).slice(0, ITG.exemples).map(v => v == null ? null : c.type === "date" ? isoJour(v) : c.type === "nombre" ? r(v) : v) })) };
 }
-const ITG_ENERGIES = [[/elec|enedis|\bedf\b|tgbt|\bprm\b|\bpdl\b|power/, "Électricité"], [/gaz|\bgas\b|grdf|\bpce\b/, "Gaz"], [/vapeur|steam/, "Vapeur"]];
+const ITG_ENERGIES = [[/elec|enedis|\bedf\b|tgbt|\bprm\b|\bpdl\b|power|\bgrid\b|soutir/, "Électricité"], [/gaz|\bgas\b|grdf|\bpce\b/, "Gaz"], [/vapeur|steam/, "Vapeur"]];
 const ITG_FACTEUR = /activ|dju|degre|\bdj\d*\b|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|quantit|piece|volume|occup|heure|ouvr|effectif|surface|humid|ensoleil|debit|nuitee|repas|weather|output/;
 const ITG_SITE = /site|total|general|\bpdl\b|\bpce\b|\bprm\b|tgbt|\bmain\b/;
 /* Règles du module, sans IA. Chaque proposition porte un code de raison, traduit à l'affichage. */
@@ -7084,7 +7095,7 @@ function itgRegles(ch) {
     if (ue) return conso("unite", ue);
     if (/^[kM](W|VA)$/.test(c.unite_detectee || "")) return R("ignorer", "puissance");
     if (ITG_FACTEUR.test(n) || c.unite_detectee) return R("facteur", "facteur");
-    if (en || /conso|consum|compteur|\bcpt\b|meter|energ/.test(n)) return conso("supposee", "kWh");
+    if (en || /conso|consum|compteur|\bcpt\b|meter|energ|\bgrid\b|soutir/.test(n)) return conso("supposee", "kWh");
     // un numéro ou un repère de calendrier (n°, code, semaine, mois, année) suivrait la saison ou une dérive sans rien expliquer
     if (/^(n°|no|num|numero|id|code|ref|semaine|week|mois|month|annee|year|jour|day|trimestre|quarter)(?![a-z])/.test(n)) return R("ignorer", "repere");
     // une colonne de nombres non reconnue est essayée comme facteur : la recherche ne la garde que si elle améliore la prévision
@@ -7313,7 +7324,12 @@ function itgModele(s, J) {
     else err[r] = N >= 6 ? e : natif != null && N ? natif / Math.sqrt(nNatif / N) : null; // trop peu de périodes : erreur du pas d'origine ÷ racine(périodes regroupées)
   }
   const D = M.diag;
-  return { nom: s.nom, energie: s.energie, niveau: s.niveau, n: F2.n, c: F2.c, pas, err, aberrants: base.filter((b, i) => b && !ok[i]).length, r2: k ? F2.r2 : 0, r2a: k ? F2.r2a : null, q2: k ? F2.q2 : null,
+  // La référence glisse-t-elle d'une année à l'autre ? Écart moyen (réel − référence) ÷ référence, par année civile d'au moins 90 points.
+  const parAn = new Map();
+  J.dates.forEach((t, i) => { if (!ok[i] || M.ref[i] == null) return; const a = new Date(t).getUTCFullYear(), g = parAn.get(a) || [0, 0, 0]; g[0] += s.y[i] - M.ref[i]; g[1] += M.ref[i]; g[2]++; parAn.set(a, g); });
+  const ans = [...parAn].filter(([a, g]) => g[2] >= 90 && g[1] > 0).map(([a, g]) => ({ an: a, ecart: g[0] / g[1] })).sort((x, y) => x.an - y.an);
+  const glisse = ans.length >= 2 && Math.max(...ans.map(x => x.ecart)) - Math.min(...ans.map(x => x.ecart)) >= ITG.glissement ? ans : null;
+  return { nom: s.nom, glisse, energie: s.energie, niveau: s.niveau, n: F2.n, c: F2.c, pas, err, aberrants: base.filter((b, i) => b && !ok[i]).length, r2: k ? F2.r2 : 0, r2a: k ? F2.r2a : null, q2: k ? F2.q2 : null,
     rmse: F2.s, cvrmse: F2.moy ? F2.s / Math.abs(F2.moy) : null, hors: D.E, horsNul: D.Enul, testes: D.testes, plis: D.plis, rho: D.rho, dw: D.dw, debut: D.debut, fin: D.fin,
     coefs: M.choisis.map((c, j) => ({ nom: c.nom, b: F2.b[j], t: F2.t[j], tc: F2.t[j] * D.k, r: c.r })), ecartes: M.cands.filter(c => !M.choisis.includes(c)).map(c => ({ nom: c.nom, r: c.r, motif: c.motif })) };
 }
@@ -7556,13 +7572,29 @@ function itgVueCorr() {
       h("span", { class: "note" }, nc ? Lg(nc + " consommation(s), " + nfa + " facteur(s).", nc + " consumption(s), " + nfa + " variable(s).") : itgF("Impossible : aucune colonne n'a le rôle de consommation.", "Not possible: no column has the consumption role."))));
 }
 /* Résultat des modèles : étape 4, puis compte rendu après chargement. */
+/* Verdict d'une référence, d'après le R² et le gain sur la moyenne seule en prévision de mois non vus (ISO 50006 : la référence doit être statistiquement valable).
+   null pour un modèle enregistré avant cette version (sans erreur hors calage). */
+function itgVerdict(m) {
+  if (m.hors == null || !m.horsNul) return null;
+  const V = ITG.verdict, gain = m.hors / m.horsNul, gainTxt = nf(100 * (1 - gain), 0) + " %";
+  if (!m.coefs.length || gain > V.utile) return { cle: "nul", titre: ["Référence inutilisable.", "Unusable baseline."],
+    texte: ["Sur des mois non vus, elle ne prévoit pas mieux que la consommation moyenne. Il manque sans doute le facteur principal (production, activité, changement du site) : ajoutez-le au fichier, ou suivez un indicateur simple (consommation par unité produite) plutôt qu'un modèle.",
+      "On unseen months it forecasts no better than mean consumption. The main variable is probably missing (production, activity, a change on the site): add it to the file, or track a simple indicator (consumption per unit produced) rather than a model."] };
+  if (m.r2 >= V.r2 && gain <= V.gain) return { cle: "ok", titre: ["Référence solide.", "Sound baseline."],
+    texte: ["R² ≥ " + nf(V.r2, 2) + ", et sur des mois non vus elle réduit l'erreur de " + gainTxt + " par rapport à la consommation moyenne.", "R² ≥ " + nf(V.r2, 2) + ", and on unseen months it cuts the error by " + gainTxt + " compared with mean consumption."] };
+  return { cle: "faible", titre: ["Référence faible.", "Weak baseline."],
+    texte: ["Elle explique une partie des variations (R² " + nf(m.r2, 2) + ", erreur réduite de " + gainTxt + " sur des mois non vus), mais l'essentiel reste inexpliqué : un facteur manque peut-être. Les dérives seront détectées tard, avec un tunnel large.",
+      "It explains part of the variation (R² " + nf(m.r2, 2) + ", error cut by " + gainTxt + " on unseen months), but most of it remains unexplained: a variable may be missing. Drifts will be detected late, with a wide band."] };
+}
 /* Fiche « Situation énergétique de référence » d'une consommation : équation, paramètres et leur t, performance, validation, période.
    Un modèle enregistré avant cette fiche (sans erreur hors calage) garde l'ancien affichage, plus court. */
 function itgFiche(m) {
   const r = v => v == null ? "–" : nf(v, 2), pasDe = NOM_PAS[Object.keys(RANG)[m.pas]], al = [];
-  const pourquoi = c => "« " + c.nom + " » (r = " + r(c.r) + Lg(" : ", ": ") + itgMessage(["m_" + c.motif]) + ")";
   if (!m.coefs.length) al.push(Lg("aucun facteur retenu : la référence est la moyenne des consommations", "no variable kept: the baseline is the mean consumption"));
   if (m.aberrants) al.push(Lg(m.aberrants + " valeur(s) aberrante(s) par rapport au modèle, hors calage", m.aberrants + " outlier(s) against the model, left out of the fit"));
+  const v = itgVerdict(m), verdict = v ? h("div", { class: "itg-verdict " + v.cle }, h("b", null, Lg(...v.titre)), " ", Lg(...v.texte)) : null;
+  if (m.glisse) al.push(Lg("la référence glisse d'une année à l'autre (" + m.glisse.map(x => x.an + " : " + fmtPct(x.ecart, true)).join(", ") + ") : un changement du site, un facteur statique au sens de l'ISO 50006, ou un facteur manquant ? Une période de référence de 12 mois représentatifs vaut mieux",
+    "the baseline drifts from one year to the next (" + m.glisse.map(x => x.an + ": " + fmtPct(x.ecart, true)).join(", ") + "): a change on the site, a static factor in the ISO 50006 sense, or a missing variable? A baseline period of 12 representative months is better"));
   if (m.rho > 0.3) al.push(Lg("les écarts se suivent d'une période à l'autre (ρ = " + r(m.rho) + ") : les t sont corrigés, et l'incertitude d'un total est plus large que pour des écarts indépendants", "gaps carry over from one period to the next (ρ = " + r(m.rho) + "): the t values are corrected, and the uncertainty of a total is wider than for independent gaps"));
   const plis = m.plis ? Lg(...({ mois: ["un mois", "a month"], bloc: ["un bloc de dates", "a block of dates"], point: ["une période", "a period"] })[m.plis.genre]) : null;
   const perf = m.hors == null ? null : h("div", { class: "itg-perf" },
@@ -7574,9 +7606,10 @@ function itgFiche(m) {
   const params = m.coefs.length ? itgTable(["Paramètre", "Coefficient", h("span", { class: "itg-min" }, "t"), h("span", { class: "itg-min" }, itgF("t corrigé", "corrected t")), h("span", { class: "itg-min" }, "r")],
     [[itgF("Constante", "Constant"), itgNb(m.c), "", "", ""]].concat(m.coefs.map(c => [itgBrut(c.nom), itgNb(c.b), nf(c.t, 1), c.tc == null ? "–" : nf(c.tc, 1), r(c.r)]))) : null;
   return h("li", { class: "itg-fiche" }, h("b", null, itgBrut(m.nom)), h("span", { class: "itg-eq" }, Lg(" (kWh par " + pasDe + ") = ", " (kWh per " + M(pasDe) + ") = ") + itgNb(m.c) + m.coefs.map(c => (c.b < 0 ? " − " : " + ") + itgNb(Math.abs(c.b)) + " × « " + c.nom + " »").join("")),
-    params, perf, cadre,
+    verdict, params, perf, cadre,
     m.coefs.length ? h("div", { class: "itg-pli" }, Lg("Retenus : ", "Kept: ") + m.coefs.map(c => "« " + c.nom + " »").join(" ; ")) : null,
-    m.ecartes.length ? h("div", { class: "itg-pli" }, Lg("Écartés : ", "Left out: ") + m.ecartes.map(pourquoi).join(" ; ")) : null,
+    m.ecartes.length ? h("div", { class: "itg-ecartes" }, h("div", null, Lg("Écartés :", "Left out:")), h("ul", null, [...new Set(m.ecartes.map(c => c.motif))].map(mo =>
+      h("li", null, itgMessage(["m_" + mo]) + Lg(" : ", ": "), itgBrut(m.ecartes.filter(c => c.motif === mo).map(c => c.nom).join(", ")))))) : null,
     al.length ? h("div", { class: "note attention" }, al.join(" ; ") + ".") : null);
 }
 function itgVueModeles(ms) {
