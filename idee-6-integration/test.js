@@ -132,6 +132,23 @@ async function test() {
     "jour ouvré ajouté à un fichier journalier : 1er janvier 2024 (lundi) = 1, vendredi 5 = 1, samedi 6 et dimanche 7 = 0, lundi 8 = 1 (jours fériés non comptés)");
   itg.table = TJ; verifier(itgRegles(itgCharge()).find(x => /Jour ouvré/.test(x.nom)).role === "facteur", "règles : le jour ouvré est proposé comme facteur"); itg.table = tableAvant;
   verifier(!itgAnalyser(itgLireCsv(E.large).lignes, ";").colonnes.some(c => c.calendrier), "jour ouvré : jamais ajouté à un fichier hebdomadaire");
+  /* ---- Validité de la référence : verdict, glissement d'une année à l'autre, électricité du réseau ---- */
+  {
+    const base = { coefs: [{ nom: "Prod" }], r2: 0.9, hors: 0.05, horsNul: 0.2 };
+    const v1 = itgVerdict(base), v2 = itgVerdict(Object.assign({}, base, { r2: 0.4, hors: 0.15 })), v3 = itgVerdict(Object.assign({}, base, { r2: 0.07, hors: 0.158, horsNul: 0.163 })), v4 = itgVerdict(Object.assign({}, base, { coefs: [] })), v5 = itgVerdict({ coefs: [], r2: 0 });
+    verifier(v1.cle === "ok" && /75 %/.test(Lg(...v1.texte)) && v2.cle === "faible" && /25 %/.test(Lg(...v2.texte)) && v3.cle === "nul" && v4.cle === "nul" && v5 === null,
+      "verdict : R² 0,9 et erreur hors calage 4 fois plus petite que la moyenne = solide ; R² 0,4 = faible ; à peine mieux que la moyenne (15,8 % contre 16,3 %) ou sans facteur = inutilisable ; ancien modèle = pas de verdict");
+    // trois ans de jours : la consommation monte de 10 % la troisième année sans que les facteurs le disent
+    const alea = (g => () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; })(7), dates = [], prod = [], y = [];
+    for (let k = 0; k < 3 * 365; k++) { const t = Date.UTC(2021, 0, 1) + k * JOUR, p = 50 + 30 * alea(); dates.push(t); prod.push(p); y.push((1000 + 20 * p) * (new Date(t).getUTCFullYear() === 2023 ? 1.1 : 1) * (1 + 0.02 * (alea() - 0.5))); }
+    const mg = itgModele({ nom: "Usine", energie: "Électricité", niveau: "Site", y }, { dates, consos: [], facteurs: [{ nom: "Prod", v: prod }] });
+    verifier(!!mg.glisse && mg.glisse.length === 3 && mg.glisse[2].ecart - mg.glisse[0].ecart > 0.08 && /glisse d'une année à l'autre \(2021 : /.test(texteDe(itgFiche(mg))),
+      "glissement : +10 % la troisième année, que la production n'explique pas, est signalé sur la fiche avec l'écart de chaque année (" + (mg.glisse ? mg.glisse.map(x => x.an + " " + (100 * x.ecart).toFixed(1) + " %").join(", ") : "rien") + ")");
+    const y2 = prod.map(p => (1000 + 20 * p) * (1 + 0.02 * (alea() - 0.5))), ms = itgModele({ nom: "Usine", energie: "Électricité", niveau: "Site", y: y2 }, { dates, consos: [], facteurs: [{ nom: "Prod", v: prod }] });
+    verifier(ms.glisse === null && itgVerdict(ms).cle === "ok" && /Référence solide/.test(texteDe(itgFiche(ms))), "sans changement d'une année à l'autre : pas d'alerte de glissement, référence solide affichée");
+    const RG = itgRegles({ date: 0, colonnes: [["date", "date"], ["total_grid", "nombre"], ["avg_inflow", "nombre"]].map(([intitule, type], index) => ({ index, intitule, type, unite_detectee: null, min: 0, max: 1 })) });
+    verifier(RG[1].role === "consommation" && RG[1].energie === "Électricité" && RG[1].niveau === "Site" && RG[2].role === "facteur", "règles : « total_grid » (électricité prise au réseau) est la consommation d'électricité du site ; « avg_inflow » un facteur candidat");
+  }
   /* ---- Lecture des dates : écritures, colonnes séparées, en-têtes, feuilles par mois ---- */
   {
     const iso = t => t == null ? null : new Date(t).toISOString().slice(0, 16).replace("T", " ");
