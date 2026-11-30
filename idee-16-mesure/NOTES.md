@@ -94,3 +94,10 @@ Et, pour l'incertitude :
 - Tuile « ASHRAE G14 » : la pastille est lisible en clair et en sombre, le repli « Méthode » ne déborde pas de la tuile à 390 px.
 - Carte « Modèles de référence fiables » : la pastille G14 sous la pastille R² ne donne pas l'impression d'une contradiction sans explication (l'infobulle l'explique).
 - « Si on corrige » : la ligne « ± … (90 %) » reste discrète sous le grand chiffre vert ; dans le tableau des dérives, sous 640 px (lignes en cartes), les lignes « ± » restent sous leur montant.
+
+## Mois partiels au pas journalier (30 novembre 2026)
+
+Déclencheur : la station d'épuration de Melbourne Est (relevés journaliers sans les week-ends, environ 70 % des jours) était « non calculable » : aucun de ses mois n'avait tous ses jours. Désormais, au pas journalier seulement, un mois pris entre le premier et le dernier mois de la série est gardé s'il porte au moins 60 % de ses jours (`MV.couverture`) ; le réel et la référence sont sommés sur les mêmes jours, la comparaison reste juste. Un mois entamé au début ou à la fin du fichier, et tout mois incomplet au pas hebdomadaire (une semaine manquante sur quatre ou cinq est un vrai trou), restent exclus : les résultats des classeurs hebdomadaires ne changent pas. Le détail le dit : « dont 61 mois partiel(s), 70 % des périodes en moyenne ».
+
+Mise en garde : au pas mensuel, les écarts journaliers se compensent, et même la consommation moyenne seule peut passer les critères de G14 (Melbourne : CV mensuel 8,9 %, conforme, alors que le modèle ne prévoit pas mieux que la moyenne). Quand le verdict de l'intégration est « inutilisable », le détail G14 l'écrit : critères remplis, mais référence pas meilleure que la moyenne.
+
