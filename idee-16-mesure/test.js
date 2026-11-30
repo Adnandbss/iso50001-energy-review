@@ -272,4 +272,23 @@ if (typeof accCharger === "function") {
   verifier(!erreurs.length, "site fictif : aucune erreur de console" + (erreurs.length ? " — " + erreurs[0] : ""));
 }
 
+// Mois partiels au pas journalier : un site sans relevé le week-end (environ 70 % des jours) garde ses mois ; au pas hebdomadaire, une semaine manquante exclut le mois.
+{
+  const m0 = etat.modele, dates = [], conso = [], ref = [];
+  for (let k = 0; k < 120; k++) { const t = Date.UTC(2024, 0, 1) + k * JOUR, js = new Date(t).getUTCDay(); dates.push(t); const ouvert = js !== 0 && js !== 6; conso.push(ouvert ? 1000 + (k % 5) : null); ref.push(ouvert ? 1000 : null); }
+  etat.modele = Object.assign({}, m0, { dates });
+  const sr = { nom: "Sans week-end", pas: "day", conso, ref }, M = mvMensuel(sr);
+  // recalcul à part : jours ouvrés de chaque mois, somme des écarts
+  const ouvres = mo => dates.filter((t, k) => new Date(t).getUTCMonth() === mo && conso[k] != null).length, jours = mo => new Date(Date.UTC(2024, mo + 1, 0)).getUTCDate();
+  verifier(M.libs.join() === "févr. 2024,mars 2024" && M.partiels.every(Boolean) && Math.abs(M.couvertures[0] - ouvres(1) / jours(1)) < 1e-12 && M.y[0] === dates.reduce((a, t, k) => a + (new Date(t).getUTCMonth() === 1 && conso[k] != null ? conso[k] : 0), 0),
+    "pas journalier sans week-ends : février et mars gardés comme mois partiels (" + M.couvertures.map(c => (100 * c).toFixed(0) + " %").join(", ") + " des jours) ; janvier (premier mois) et avril (dernier) exclus ; sommes sur les jours présents");
+  const W = Object.assign({}, sr, { pas: "week" }), datesS = [], cS = [], rS = [];
+  for (let k = 0; k < 26; k++) { if (k === 9) continue; datesS.push(Date.UTC(2024, 0, 1) + 7 * k * JOUR); cS.push(7000); rS.push(7000); }
+  etat.modele = Object.assign({}, m0, { dates: datesS });
+  const MS = mvMensuel(Object.assign(W, { conso: cS, ref: rS }));
+  verifier(!MS.libs.includes("mars 2024") && MS.partiels.every(p => !p), "pas hebdomadaire : une semaine manquante exclut son mois (mars), pas de mois partiel");
+  etat.modele = m0; mvMemo = { modele: null, series: new Map() };
+  verifier(/critères remplis, mais la référence ne prévoit pas mieux que la consommation moyenne/.test(mvDetail({ libDe: "févr. 2014", libA: "mai 2019", n: 61, p: 2, inutile: true, court: false })) && !/attention/.test(mvDetail({ libDe: "févr. 2014", libA: "mai 2019", n: 61, p: 2, court: false })), "G14 conforme mais référence inutilisable : la contradiction apparente est expliquée");
+  verifier((d => /dont 2 mois partiel\(s\), 71 % des périodes en moyenne/.test(d) && /période courte : 2 mois$/.test(d))(mvDetail({ libDe: "févr. 2024", libA: "mars 2024", n: 2, p: 1, partiels: 2, couverture: 0.71, court: true })), "détail G14 : le nombre de mois partiels et leur couverture moyenne sont dits");
+}
 verifier(__reseau.length === 0, "aucun appel réseau");
