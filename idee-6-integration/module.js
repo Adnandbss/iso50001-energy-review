@@ -220,6 +220,26 @@ function itgParJour(T, cols, med) {
 }
 const ITG_REGROUPEMENT = { somme: ["somme par jour", "daily sum"], moyenne: ["moyenne par jour", "daily mean"],
   puissance: ["puissance moyenne × durée du jour, en énergie par jour", "mean power × length of the day, as energy per day"], index: ["index cumulé : écart d'un jour à l'autre", "cumulative index: day-to-day difference"] };
+/* Colonne de texte à deux valeurs (« Weekday / Weekend », « marche / arrêt ») : devient un facteur 0/1, 1 pour la valeur la plus rare.
+   Il faut 90 % de cases remplies et au moins 3 occurrences de chaque valeur. */
+function itgBinaire(c) {
+  const v = c.valeurs, pleins = v.filter(x => x != null), compte = new Map();
+  for (const x of pleins) compte.set(x, (compte.get(x) || 0) + 1);
+  if (compte.size !== 2 || pleins.length < 0.9 * v.length) return;
+  const [[a], [b, nb]] = [...compte].sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0])));
+  if (nb < 3) return;
+  Object.assign(c, { type: "nombre", valeurs: v.map(x => x == null ? null : x === b ? 1 : 0), binaire: { un: b, zero: a }, intitule: c.intitule + " (" + b + " = 1)" });
+}
+/* Fichier journalier : la page ajoute un facteur « jour ouvré » (lundi à vendredi = 1 ; jours fériés non comptés, le pays n'est pas connu),
+   sauf si une colonne du fichier dit déjà la même chose. Le calcul des modèles le garde seulement s'il améliore la prévision. */
+function itgCalendrier(T) {
+  const v = T.dates.map(t => { const j = new Date(t).getUTCDay(); return j >= 1 && j <= 5 ? 1 : 0; });
+  const meme = c => c.type === "nombre" && c.valeurs.every((x, i) => x == null || x === v[i]) || c.type === "nombre" && c.valeurs.every((x, i) => x == null || x === 1 - v[i]);
+  if (T.colonnes.some(c => c.binaire && meme(c))) return;
+  const c = { intitule: Lg("Jour ouvré (lun.–ven. = 1)", "Working day (Mon–Fri = 1)"), type: "nombre", valeurs: v, calendrier: "lun-ven", manquants: 0, stats: itgStats(v) };
+  Object.assign(c, itgIntitule(c.intitule), { unite: null });
+  T.colonnes.push(c); T.avert.push(["calendrier"]);
+}
 /* Lignes -> table { dates, colonnes, iDate, pas, bloquants, avert }. Un tableau long est remis en colonnes. */
 function itgAnalyser(lignes, sep) {
   const T = { bloquants: [], avert: [], colonnes: [], dates: [], iDate: -1, pas: "day", long: false };
@@ -289,6 +309,7 @@ function itgAnalyser(lignes, sep) {
     const e = T.dates.slice(1).map((t, i) => (t - T.dates[i]) / JOUR).sort((x, y) => x - y), m = e[e.length >> 1];
     if (m > 0 && m < 0.9) itgParJour(T, cols, m);
   }
+  for (const c of cols) if (c.type === "texte") itgBinaire(c);
   finir();
   const d = T.dates, n = d.length;
   if (n < ITG.minDates) T.bloquants.push(["lignes"]);
@@ -300,6 +321,7 @@ function itgAnalyser(lignes, sep) {
     const duree = (d[n - 1] - d[0]) / JOUR + med; // durée couverte, dernière période comprise : 365 jours du 1er janvier au 31 décembre
     if (duree < 365 - med / 2) T.avert.push(["court", Math.max(1, Math.floor(duree / 30.4375))]);
   }
+  if (T.pas === "day" && n >= 28 && !T.bloquants.length) itgCalendrier(T);
   return T;
 }
 
@@ -309,7 +331,7 @@ function itgCharge() {
   const T = itg.table, r = v => v == null ? null : +v.toPrecision(6), n = T.dates.length;
   return { format: T.long ? "long" : "large", lignes: n, pas: NOM_PAS[T.pas], debut: isoJour(T.dates[0]), fin: isoJour(T.dates[n - 1]), date: T.iDate,
     colonnes: T.colonnes.map((c, i) => Object.assign({ index: i, intitule: c.intitule, type: c.type, unite_detectee: c.unite || null, manquants_pct: Math.round(c.manquants * 100) },
-      c.indice ? { energie_indiquee: c.indice } : null, c.regroupement ? { regroupement: c.regroupement } : null, c.type === "nombre" ? { min: r(c.stats.min), max: r(c.stats.max), moyenne: r(c.stats.moy) } : null,
+      c.indice ? { energie_indiquee: c.indice } : null, c.regroupement ? { regroupement: c.regroupement } : null, c.binaire ? { binaire: c.binaire.un + " = 1, " + c.binaire.zero + " = 0" } : null, c.calendrier ? { calendrier: c.calendrier } : null, c.type === "nombre" ? { min: r(c.stats.min), max: r(c.stats.max), moyenne: r(c.stats.moy) } : null,
       { exemples: (c.valeurs || []).slice(0, ITG.exemples).map(v => v == null ? null : c.type === "date" ? isoJour(v) : c.type === "nombre" ? r(v) : v) })) };
 }
 const ITG_ENERGIES = [[/elec|enedis|\bedf\b|tgbt|\bprm\b|\bpdl\b|power/, "Électricité"], [/gaz|\bgas\b|grdf|\bpce\b/, "Gaz"], [/vapeur|steam/, "Vapeur"]];
@@ -317,13 +339,17 @@ const ITG_FACTEUR = /dju|degre|\bdj\d*\b|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|qu
 const ITG_SITE = /site|total|general|\bpdl\b|\bpce\b|\bprm\b|tgbt|\bmain\b/;
 /* Règles du module, sans IA. Chaque proposition porte un code de raison, traduit à l'affichage. */
 function itgRegles(ch) {
+  // un fichier qui porte de l'énergie réactive ou un facteur de puissance parle d'électricité
+  const elec = ch.colonnes.some(c => /reacti|kvar|power ?factor|facteur de puissance|cos ?phi/.test(itgNorme(c.intitule)));
   const out = ch.colonnes.map(c => {
     const n = itgNorme(c.intitule), ue = itgUniteEnergie(c.unite_detectee), en = ITG_ENERGIES.find(e => e[0].test(n + " " + itgNorme(c.energie_indiquee)));
     const R = (role, raison, plus) => Object.assign({ index: c.index, role, nom: itgIntitule(c.intitule).nom, raison }, plus);
-    const conso = (raison, unite) => R("consommation", raison, { unite, energie: en ? en[1] : ITG.aPreciser, niveau: ITG_SITE.test(n) ? "Site" : "UES" });
+    const conso = (raison, unite) => R("consommation", raison, { unite, energie: en ? en[1] : elec ? "Électricité" : ITG.aPreciser, niveau: ITG_SITE.test(n) ? "Site" : "UES" });
     if (c.type === "date") return c.index === ch.date ? R("date", "date") : R("ignorer", "date");
     if (c.type !== "nombre") return R("ignorer", "texte");
     if (c.min === c.max) return R("ignorer", "constante");
+    if (c.calendrier) return R("facteur", "calendrier");
+    if (c.binaire) return R("facteur", "binaire");
     if (/\bindex\b|cumul/.test(n) && c.regroupement !== "index") return R("ignorer", "index");
     if (/reacti|kvar|power ?factor|facteur de puissance|cos ?phi/.test(n) || /var/i.test(c.unite_detectee || "")) return R("ignorer", "reactif");
     if (/\bco2|carbone|carbon|emission|\bges\b/.test(n)) return R("ignorer", "emissions");
@@ -333,8 +359,9 @@ function itgRegles(ch) {
     if (en || /conso|compteur|\bcpt\b|meter|energ/.test(n)) return conso("supposee", "kWh");
     return R("ignorer", "inconnu");
   });
-  // à défaut de nom reconnu, la seule consommation d'une énergie connue est le Site
+  // à défaut de nom reconnu, la seule consommation d'une énergie connue est le Site ; la seule consommation du fichier aussi
   const consos = out.filter(x => x.role === "consommation");
+  if (consos.length === 1) consos[0].niveau = "Site";
   for (const x of consos) if (x.energie !== ITG.aPreciser && consos.filter(y => y.energie === x.energie).length === 1) x.niveau = "Site";
   return out;
 }
@@ -598,6 +625,7 @@ const ITG_TEXTES = {
   parjour: ["Un relevé par pas de % : la page les a regroupés par jour (somme pour une consommation, moyenne pour une température ou une autre grandeur d'état, puissance moyenne × durée du jour pour une puissance, écart d'un jour à l'autre pour un index cumulé). Le détail est dans la colonne Remarques.",
     "One reading every %: the page grouped them by day (sum for a consumption, mean for a temperature or another state variable, mean power × length of the day for a power, day-to-day difference for a cumulative index). Details are in the Remarks column."],
   incomplets: ["% jour(s) à moins de 90 % des relevés attendus : laissé(s) vide(s) pour les consommations.", "% day(s) with under 90% of the expected readings: left empty for consumptions."],
+  calendrier: ["Facteur « jour ouvré » ajouté par la page (lundi à vendredi = 1 ; jours fériés non comptés) : le calcul des modèles le garde s'il améliore la prévision.", "“Working day” variable added by the page (Monday to Friday = 1; public holidays not counted): model fitting keeps it if it improves the forecast."],
   heures: ["Heures lues dans la colonne « % » et ajoutées aux dates.", "Times read from the “%” column and added to the dates."],
   multientete: ["En-tête sur % lignes (catégorie, unité, description…) : lues ensemble pour nommer chaque colonne et trouver son unité.", "Header over % rows (category, unit, description…): read together to name each column and find its unit."],
   infra: ["Un relevé toutes les % minutes : la page ne regroupe pas. Fournissez un total par jour, par semaine ou par mois.", "One reading every % minutes: the page does not group them. Provide a total per day, week or month."],
@@ -616,6 +644,8 @@ const ITG_TEXTES = {
   r_index: ["index de compteur : à convertir en consommations avant", "meter index: convert it into consumptions first"],
   r_reactif: ["énergie réactive ou facteur de puissance : pas une consommation active", "reactive energy or power factor: not an active consumption"],
   r_emissions: ["émissions calculées d'après la consommation : ni consommation ni facteur", "emissions derived from consumption: neither a consumption nor a variable"],
+  r_binaire: ["deux valeurs seulement : 1 pour la plus rare, 0 pour l'autre", "two values only: 1 for the rarer, 0 for the other"],
+  r_calendrier: ["calendrier ajouté par la page", "calendar added by the page"],
   r_unite: ["unité d'énergie dans l'intitulé", "energy unit in the header"], r_puissance: ["puissance, pas énergie", "power, not energy"], r_facteur: ["intitulé ou unité d'un facteur", "header or unit of a variable"],
   r_supposee: ["ressemble à une consommation ; kWh supposé", "looks like a consumption; kWh assumed"], r_inconnu: ["rôle non reconnu : à vous de décider", "role not recognised: your call"],
   m_manque: ["trop de valeurs manquantes", "too many missing values"], m_redondant: ["double un facteur retenu", "duplicates a kept variable"],
@@ -758,9 +788,9 @@ function itgPeindre() {
     dans ? itgReponse() : null,
     dans && itg.rapport ? itgVueRapport() : null,
     h("h2", { class: "itg-titre" }, dans ? itgF("Intégrer un autre fichier", "Integrate another file") : itgF("Vous n'avez pas ce classeur ? Intégrez un fichier brut", "No such workbook? Integrate a raw file")),
-    h("p", null, itgF("Un export de compteurs ou un tableau de suivi, en CSV ou en Excel, tel qu'il est. La page le lit, contrôle sa qualité, propose le rôle de chaque colonne, calcule les modèles de référence et charge le tableau de bord. Le fichier reste sur ce poste.", "A meter export or a tracking table, CSV or Excel, as it is. The page reads it, checks its quality, proposes the role of each column, computes the baseline models and loads the dashboard. The file stays on this computer.")),
+    h("p", null, itgF("Un export de compteurs ou un tableau de suivi, en CSV, TXT ou Excel, tel qu'il est. La page le lit, contrôle sa qualité, propose le rôle de chaque colonne, calcule les modèles de référence et charge le tableau de bord. Le fichier reste sur ce poste.", "A meter export or a tracking table, CSV, TXT or Excel, as it is. The page reads it, checks its quality, proposes the role of each column, computes the baseline models and loads the dashboard. The file stays on this computer.")),
     itgActions(h("button", { class: "btn", onclick: () => itgChoix.click() }, itg.fichier ? itgF("Choisir un autre fichier", "Choose another file") : itgF("Choisir un fichier de données", "Choose a data file")),
-      h("span", { class: "note" }, itgF("CSV ou Excel ; ou déposez-le sur la page.", "CSV or Excel; or drop it on the page."))),
+      h("span", { class: "note" }, itgF("CSV, TXT ou Excel ; ou déposez-le sur la page.", "CSV, TXT or Excel; or drop it on the page."))),
     itg.erreur && !itg.corr ? h("p", { class: "erreur" }, itg.erreur) : null,
     itg.fichier ? itgVueLecture() : null, T ? itgVueQualite() : null, T && itg.corr ? itgVueCorr() : null,
     itg.modeles ? itgSection(itgF("4. Modèles de référence", "4. Baseline models"), itgVueModeles(itg.modeles),

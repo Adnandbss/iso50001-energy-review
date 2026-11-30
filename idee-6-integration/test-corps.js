@@ -60,7 +60,7 @@ async function test() {
   verifier(col(TL, "Froid").valeurs.filter(v => v == null).length === 1 && col(TL, "Froid").type === "nombre", "large : « n.d. » compté comme manquant");
 
   const TG = itgAnalyser(csvLong.lignes, ",");
-  verifier(!TG.bloquants.length && TG.long === true && TG.dates.length === 140 && TG.pas === "day" && TG.colonnes.length === 6, "long : tableau long reconnu, 5 points de mesure remis en colonnes sur 140 jours");
+  verifier(!TG.bloquants.length && TG.long === true && TG.dates.length === 140 && TG.pas === "day" && TG.colonnes.length === 7 && TG.colonnes[6].calendrier === "lun-ven", "long : tableau long reconnu, 5 points de mesure remis en colonnes sur 140 jours, plus le facteur « jour ouvré » ajouté par la page");
   const ag = Object.fromEntries(TG.avert);
   verifier(ag.long === 5 && ag.doublons === 1 && ag.court >= 4, "long : 1 relevé en double, historique court signalé (" + JSON.stringify(TG.avert) + ")");
   verifier(col(TG, "Chaudiere").unite === "kWh" && col(TG, "Chaudiere").indice === "Gaz" && col(TG, "Chaudiere").valeurs.filter(v => v == null).length === 2 && col(TG, "Temperature").unite === "°C", "long : unité et énergie reprises des colonnes voisines, 2 relevés absents");
@@ -115,6 +115,22 @@ async function test() {
   joursDst.forEach((j, k) => { for (let hh = 0; hh < 24; hh++) if (!(k === 3 && hh === 2)) dst.push(j + " " + String(hh).padStart(2, "0") + ":00;1"); });
   const TD = itgAnalyser(itgLireCsv(dst.join("\n")).lignes, ";"), cdst = TD.colonnes.find(c => c.nom === "Conso");
   verifier(TD.dates.length === 9 && cdst.valeurs[3] === 23 && cdst.valeurs.filter((v, i) => i !== 3).every(v => v === 24), "changement d'heure : le 30 mars à 23 relevés compte 23 kWh, pas 24 (aucune extrapolation)");
+  // calendrier : colonne texte à deux valeurs → facteur 0/1 ; « jour ouvré » ajouté à un fichier journalier, sauf s'il existe déjà
+  const cal = ["date;Usage_kWh;Lagging_Current_Power_Factor;WeekStatus"];
+  for (let k = 0; k < 35; k++) { const t = Date.UTC(2024, 0, 1) + k * JOUR, js = new Date(t).getUTCDay(), we = js === 0 || js === 6; cal.push(isoJour(t) + ";" + (we ? 900 + k : 3000 + k) + ";" + (80 + k % 5) + ";" + (we ? "Weekend" : "Weekday")); }
+  const TC = itgAnalyser(itgLireCsv(cal.join("\n")).lignes, ";"), ws = TC.colonnes.find(c => /WeekStatus/.test(c.intitule));
+  verifier(ws.type === "nombre" && ws.intitule === "WeekStatus (Weekend = 1)" && ws.valeurs[0] === 0 && ws.valeurs[5] === 1 && ws.valeurs[6] === 1 && ws.valeurs.filter(v => v === 1).length === 10,
+    "texte à deux valeurs : WeekStatus devient un facteur 0/1, « Weekend = 1 » (la valeur la plus rare ; 6 et 7 janvier 2024 = samedi et dimanche)");
+  verifier(!TC.colonnes.some(c => c.calendrier) && !codes(TC.avert).includes("calendrier"), "jour ouvré : pas ajouté quand une colonne du fichier dit déjà la même chose (WeekStatus)");
+  itg.table = TC; const RC = itgRegles(itgCharge()); itg.table = tableAvant;
+  const uc = RC.find(x => x.nom === "Usage");
+  verifier(uc.role === "consommation" && uc.energie === "Électricité" && uc.niveau === "Site" && RC.find(x => /WeekStatus/.test(x.nom)).role === "facteur" && RC.find(x => /Power Factor/.test(x.nom)).role === "ignorer",
+    "règles : seule consommation → Site ; facteur de puissance dans le fichier → Électricité ; WeekStatus → facteur ; facteur de puissance écarté (" + RC.map(x => x.nom + " : " + x.role + (x.energie ? "/" + x.energie + "/" + x.niveau : "")).join(", ") + ")");
+  const TJ = itgAnalyser(itgLireCsv(cal.map(l => l.split(";").slice(0, 2).join(";")).join("\n")).lignes, ";"), jo = TJ.colonnes.find(c => c.calendrier);
+  verifier(!!jo && jo.intitule === "Jour ouvré (lun.–ven. = 1)" && jo.valeurs[0] === 1 && jo.valeurs[4] === 1 && jo.valeurs[5] === 0 && jo.valeurs[6] === 0 && jo.valeurs[7] === 1 && codes(TJ.avert).includes("calendrier"),
+    "jour ouvré ajouté à un fichier journalier : 1er janvier 2024 (lundi) = 1, vendredi 5 = 1, samedi 6 et dimanche 7 = 0, lundi 8 = 1 (jours fériés non comptés)");
+  itg.table = TJ; verifier(itgRegles(itgCharge()).find(x => /Jour ouvré/.test(x.nom)).role === "facteur", "règles : le jour ouvré est proposé comme facteur"); itg.table = tableAvant;
+  verifier(!itgAnalyser(itgLireCsv(E.large).lignes, ";").colonnes.some(c => c.calendrier), "jour ouvré : jamais ajouté à un fichier hebdomadaire");
   // date et heure dans deux colonnes (comme éCO2mix, demi-heure, MW)
   const eco = ["Date;Heures;Consommation (MW)"];
   for (let j = 1; j <= 9; j++) for (let k = 0; k < 48; k++) eco.push("2024-06-0" + j + ";" + String(k >> 1).padStart(2, "0") + ":" + (k % 2 ? "30" : "00") + ";" + 50000);
@@ -278,7 +294,7 @@ async function test() {
   /* ---- Les autres fichiers, de bout en bout par l'interface ---- */
   const parcours = async (nom, buf) => { etat.modele = null; rendre(); await itgRecevoir(fichier(nom, buf)); if (itg.table && !itg.table.bloquants.length && itg.corr.some(x => x.role === "consommation")) { cliquer(bouton(itgNoeud, "Calculer les modèles de référence")); const ms = itg.modeles; cliquer(bouton(itgNoeud, "Charger le tableau de bord")); return ms; } return null; };
   let ms = await parcours("essai-long.csv", utf8(E.long)); m = etat.modele;
-  verifier(!!ms && !!m && m.series.length === 3 && m.facteurs.length === 2 && m.pasFin === "day" && m.series.map(x => x.groupe).join() === "site,site,ues" && m.energies.join() === "Électricité,Gaz" && m.alertes.length === 1, "long : chargé par les seules règles (3 séries journalières, 2 facteurs, niveaux et énergies reconnus)");
+  verifier(!!ms && !!m && m.series.length === 3 && m.facteurs.length === 3 && m.facteurs.some(f => /Jour ouvré/.test(f.nom || f)) && m.pasFin === "day" && m.series.map(x => x.groupe).join() === "site,site,ues" && m.energies.join() === "Électricité,Gaz" && m.alertes.length === 1, "long : chargé par les seules règles (3 séries journalières, 2 facteurs du fichier plus le jour ouvré, niveaux et énergies reconnus)");
   if (ms) { retrouve(ms, V.long, "long"); verifier(ms[1].coefs[0].b < 0 && ms[1].n === 138, "long : coefficient négatif de la température retrouvé pour le chauffage, 138 points (2 relevés absents)"); }
   pages("fr, long");
   ms = await parcours("essai-mensuel.tsv", utf8(E.mois)); m = etat.modele;
