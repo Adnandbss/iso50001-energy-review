@@ -132,6 +132,22 @@ async function test() {
     "jour ouvré ajouté à un fichier journalier : 1er janvier 2024 (lundi) = 1, vendredi 5 = 1, samedi 6 et dimanche 7 = 0, lundi 8 = 1 (jours fériés non comptés)");
   itg.table = TJ; verifier(itgRegles(itgCharge()).find(x => /Jour ouvré/.test(x.nom)).role === "facteur", "règles : le jour ouvré est proposé comme facteur"); itg.table = tableAvant;
   verifier(!itgAnalyser(itgLireCsv(E.large).lignes, ";").colonnes.some(c => c.calendrier), "jour ouvré : jamais ajouté à un fichier hebdomadaire");
+  /* ---- Période de référence choisie : calage sur la période, suivi sur tout le fichier ---- */
+  {
+    const alea = (g => () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; })(23), dates = [], prod = [], y = [];
+    for (let k = 0; k < 3 * 365; k++) { const t = Date.UTC(2021, 0, 1) + k * JOUR, p = 50 + 30 * alea(), an = new Date(t).getUTCFullYear(); dates.push(t); prod.push(p); y.push((1000 + 20 * p) * (an === 2023 ? 1.1 : 1) * (1 + 0.02 * (alea() - 0.5))); }
+    const O = itgPeriodes({ dates, pas: "day" });
+    verifier(O.map(o => o.v).join() === "tout,premiers,derniers,an2021,an2022,an2023,dates" && isoJour(O[1].fin) === "2021-12-31" && isoJour(O[2].debut) === "2023-01-01" && isoJour(O[4].debut) === "2022-01-01" && isoJour(O[4].fin) === "2022-12-31",
+      "périodes proposées pour 3 ans de jours : tout le fichier, 12 premiers mois, 12 derniers mois, chaque année civile, dates choisies (" + O.map(o => o.v).join(", ") + ")");
+    verifier(itgPeriodes({ dates: dates.slice(0, 200), pas: "day" }).map(o => o.v).join() === "tout,dates", "moins de 13 mois : ni années ni 12 premiers ou derniers mois, seulement tout le fichier ou des dates");
+    const J = { dates, consos: [], facteurs: [{ nom: "Prod", v: prod }] }, S = { nom: "Usine", energie: "Électricité", niveau: "Site", y };
+    const tout = itgModele(S, J, null), m21 = itgModele(S, J, { debut: Date.UTC(2021, 0, 1), fin: Date.UTC(2021, 11, 31) });
+    verifier(m21.n === 365 && isoJour(m21.debut) === "2021-01-01" && isoJour(m21.fin) === "2021-12-31" && pres(m21.coefs[0].b, 20, 0.5) && pres(m21.c, 1000, 30) && tout.n === 1095 && !pres(tout.c, 1000, 30),
+      "calage sur 2021 seule : 365 points, modèle vrai retrouvé (1 000 + 20 × Prod : " + Math.round(m21.c) + " + " + m21.coefs[0].b.toFixed(2) + " × Prod) ; sur tout le fichier, la hausse de 2023 fausse la constante (" + Math.round(tout.c) + ")");
+    verifier(m21.suivi && isoJour(m21.suivi.fin) === "2023-12-31" && m21.glisse && pres(m21.glisse[0].ecart, 0, 0.005) && pres(m21.glisse[2].ecart, 0.1, 0.01) && /écart moyen du réel à la référence, par année : 2021 : /.test(texteDe(itgFiche(m21))) && /appliquée à tout le fichier, du 01\/01\/2021 au 31\/12\/2023/.test(texteDe(itgFiche(m21))),
+      "suivi : la référence de 2021 appliquée à 2023 fait ressortir +10 % (" + (m21.glisse ? m21.glisse.map(x => x.an + " " + (100 * x.ecart).toFixed(1) + " %").join(", ") : "rien") + "), et la fiche le dit");
+    verifier(itgVerdict(m21).cle === "ok" && itgVerdict(m21).cle === "ok", "verdict calculé sur la période de calage : référence solide pour 2021");
+  }
   /* ---- Validité de la référence : verdict, glissement d'une année à l'autre, électricité du réseau ---- */
   {
     const base = { coefs: [{ nom: "Prod" }], r2: 0.9, hors: 0.05, horsNul: 0.2 };
@@ -433,6 +449,32 @@ async function test() {
   ms = await parcours("quart-heure.csv", utf8(quart.join("\n")));
   verifier(itg.table && itg.table.pas === "day" && texteDe(itgNoeud).includes("Un relevé par pas de 15 min") && texteDe(itgNoeud).includes("somme par jour") && texteDe(itgNoeud).includes("moyenne par jour") && texteDe(itgNoeud).includes("3. Rôle") && !texteDe(itgNoeud).includes("Fournissez un total par jour"),
     "quart d'heure : regroupement annoncé à l'écran (pas, somme et moyenne par colonne), le parcours continue à l'étape 3");
+  // période choisie à l'écran sur le CSV long (140 jours) : dates choisies, calage sur les 4 premiers mois, suivi sur tout le fichier
+  {
+    etat.modele = null; rendre(); await itgRecevoir(fichier("essai-long.csv", utf8(E.long)));
+    const aOption = n => n.tagName === "SELECT" && trouver(n, o => o.tagName === "OPTION" && o.value === "dates").length > 0, regler = (n, v) => { n.value = v; n.dispatchEvent({ type: "change", target: n }); };
+    regler(trouver(itgNoeud, aOption)[0], "dates");
+    const [du, au] = trouver(itgNoeud, n => n.tagName === "INPUT" && n.attrs.type === "date");
+    regler(au, "2024-04-30");
+    const txt = texteDe(itgNoeud);
+    verifier(!!du && du.value === "2024-01-01" && itg.periode.v === "dates" && /121 date\(s\) du fichier dans la période de référence/.test(txt), "période choisie à l'écran : dates du 01/01 au 30/04/2024, 121 dates annoncées");
+    cliquer(bouton(itgNoeud, "Calculer les modèles de référence"));
+    const ms = itg.modeles;
+    verifier(ms.every(m => m.n <= 121 && isoJour(m.fin) <= "2024-04-30" && m.suivi && isoJour(m.suivi.fin) === "2024-05-19") && /La référence est appliquée à tout le fichier/.test(texteDe(itgNoeud)), "modèles calés sur la période seule (" + ms.map(m => m.n).join(", ") + " points), appliqués à tout le fichier");
+    cliquer(bouton(itgNoeud, "Charger le tableau de bord"));
+    const R = mvRapport(), sr = etat.modele.series[0], G = mvSerie(sr);
+    verifier(R && R.periode && isoJour(R.periode.fin) === "2024-04-30" && G.ok && G.periode && G.n === 4 && G.libA === "avr. 2024" && /période de référence choisie/.test(mvDetail(G)),
+      "tableau de bord : la période est gardée dans le compte rendu, et G14 la prend pour période de référence, mois complets seulement (" + (G.ok ? G.libDe + " – " + G.libA : "non calculable") + ")");
+    const R2 = mvRapport(); R2.periode = { debut: Date.UTC(2024, 0, 1), fin: Date.UTC(2024, 2, 10) };
+    const G2 = mvPeriodeRef(mvMensuel(sr), true, { debut: Date.UTC(2024, 0, 15), fin: Date.UTC(2024, 2, 10) });
+    verifier(G2.idx.length === 1 && mvMensuel(sr).libs[G2.idx[0]] === "févr. 2024", "G14, période du 15/01 au 10/03 : seul février est un mois complet de la période");
+    itgVider();
+    etat.modele = null; rendre(); await itgRecevoir(fichier("essai-long.csv", utf8(E.long)));
+    regler(trouver(itgNoeud, aOption)[0], "dates");
+    regler(trouver(itgNoeud, n => n.tagName === "INPUT" && n.attrs.type === "date")[1], "2024-01-04");
+    verifier(bouton(itgNoeud, "Calculer les modèles de référence").disabled && /Trop peu de dates \(4, il en faut 8\)/.test(texteDe(itgNoeud)), "période trop courte (4 dates) : calcul impossible, et c'est dit");
+    itgVider();
+  }
   // le classeur de référence, pris comme un fichier quelconque : une de ses feuilles suffit
   etat.modele = null; await itgOuvrir("classeur-renomme.xlsx", __buf);
   verifier(itg.fichier.feuilles.length >= 4 && itg.table && !itg.table.bloquants.length && itg.corr.length > 2, "classeur de référence lu comme un fichier quelconque : une feuille est proposée et profilée (« " + itg.fichier.feuilles[itg.feuille].nom + " », " + itg.table.dates.length + " dates, " + itg.table.colonnes.length + " colonnes)");

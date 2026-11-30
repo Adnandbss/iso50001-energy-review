@@ -125,3 +125,13 @@ Trois changements, issus des mesures de `labo/RAPPORT.md` sur 51 compteurs réel
 - **Fourchette recalibrée** (`prevLambdas`, `prevRecalibrer`, `prevBorner`) : prédiction conforme. Les demi-largeurs du modèle sont multipliées par λ = quantile 80 % de |réel − prévu| ÷ demi-largeur (côté du réel), sur les prévisions passées d'échéance voisine (k ± max(2, k/4)), au moins 20 comparaisons venant de 5 dates (`PREV.recal`). Dans le test, chaque origine n'utilise que les comparaisons dont le réel était connu à cette date (arbre de Fenwick sur les rangs : un logarithme par origine). La prévision du jour utilise toutes les comparaisons ; au-delà de la plus longue échéance testée, le λ de celle-ci. Les paires du test gardent `basModele`, `hautModele`, `lambda`, `nCal`.
 
 Tests ajoutés : λ refaits à la main sans fuite, quantile trié = quantile pondéré, relevé 400 fois trop haut, classeur de l'intégration recalé et empoisonné (le futur remplacé par des valeurs absurdes ne change rien), série exacte dont la fourchette se resserre (λ < 1).
+
+## Performance du test rétrospectif sur un fichier journalier (30 novembre 2026)
+
+Sur un fichier journalier de 1 382 points (station d'épuration de Melbourne Est), le chargement du tableau de bord prenait 23 s dans le navigateur. Trois corrections, sans changer les résultats sauf la troisième :
+- *Fenêtre du calendrier* : pour une date à prévoir, seuls les analogues à la même place dans l'année (± 11 jours au pas journalier) ont un poids. Ils sont rangés par jour de l'année et parcourus seuls, dans l'ordre des lignes : mêmes sommes, mêmes quantiles. Jours de l'année calculés une fois par classeur (`prevJoursAn`).
+- *Ligne la plus proche* (`prevLigne`) : recherche par dichotomie dans les lignes triées, au lieu d'un parcours complet.
+- *Recalage* (`prevRecaler`, fichiers de la page Intégration) : le choix des facteurs, devenu une recherche exhaustive, est refait une fois par mois civil, avec les seules données connues à la première origine du mois ; aux autres origines, les coefficients sont recalés sur ce choix. Rien n'est lu au-delà de l'origine.
+- *Origines* (`PREV.espacement`) : au pas journalier, une origine sur 7 (la dernière toujours gardée) ; il en reste des centaines. C'est le seul changement de résultat, et seulement au pas journalier : moins de comparaisons pour mesurer l'erreur et recalibrer la fourchette.
+Résultat : 2,2 s dans le navigateur pour ce fichier (4,5 s dans le banc, contre 280 s).
+

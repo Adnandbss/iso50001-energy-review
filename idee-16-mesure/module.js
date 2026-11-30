@@ -111,7 +111,8 @@ function mvParametres(sr) {
   const m = etat.modele, i = m ? m.series.indexOf(sr) : -1;
   if (i < 0) return null;
   const R = mvRapport(), mo = R && Array.isArray(R.modeles) ? R.modeles.find(x => x && x.nom === sr.nom) : null;
-  if (mo) { const k = (mo.coefs || []).length; return { p: k + 1, coefs: k, constantes: 1, integre: true, saisonnier: false }; }
+  // période de référence choisie à l'intégration : celle du calage du modèle ; sinon tout le fichier
+  if (mo) { const k = (mo.coefs || []).length, periode = R.periode && mo.debut != null && mo.fin != null ? { debut: mo.debut, fin: mo.fin } : null; return { p: k + 1, coefs: k, constantes: 1, integre: true, saisonnier: false, periode }; }
   const G = grillesChargees || {}, E1 = G.EQUATION || [], E2 = G["EQUATION 2"] || [], W = G.WIKI || [], c = i + 2, nbF = m.facteurs.length;
   const nonNuls = g => { let k = 0; for (let f = 1; f <= nbF; f++) if (mvNum(mvVal(g, f + 2, c)) !== 0) k++; return k; };
   // l'équation d'été ne sert que si le WIKI dit « saisonnier » et donne au moins une saison (lignes 11 à 14), comme dans calculer()
@@ -156,10 +157,13 @@ function mvMensuel(sr) {
   return out;
 }
 /* Période de référence : les 12 mois calendaires qui suivent le premier mois complet (un cycle annuel, IPMVP et ISO 50006), dont on garde
-   les mois complets ; tout le fichier pour un classeur de l'intégration (ses modèles sont calés sur tout le fichier). court : moins de 12 mois. */
-function mvPeriodeRef(M, integre) {
+   les mois complets ; pour un classeur de l'intégration, la période de calage de ses modèles (tout le fichier, ou la période choisie). court : moins de 12 mois. */
+function mvPeriodeRef(M, integre, periode) {
   if (!M.cles.length) return { idx: [], court: true };
-  const k0 = M.cles[0], idx = M.cles.map((k, i) => i).filter(i => integre || M.cles[i] < k0 + MV.moisRef);
+  // période choisie : seuls les mois entièrement compris (un mois entamé par la période de suivi n'en fait pas partie)
+  const k0 = M.cles[0], d1 = new Date(periode ? periode.debut : 0), kDe = periode ? mvCleMois(periode.debut) + (d1.getUTCDate() > 1 ? 1 : 0) : 0, kA = periode ? mvCleMois(periode.fin + JOUR) - 1 : 0;
+  const dans = periode ? i => M.cles[i] >= kDe && M.cles[i] <= kA : null;
+  const idx = M.cles.map((k, i) => i).filter(i => dans ? dans(i) : integre || M.cles[i] < k0 + MV.moisRef);
   return { idx, court: idx.length < MV.moisRef, de: M.cles[idx[0]], a: M.cles[idx[idx.length - 1]] };
 }
 /* Tout ce que le module sait d'une série, mémorisé par classeur chargé. */
@@ -173,7 +177,8 @@ function mvCalculSerie(sr) {
   const R = { sr, ok: false, motif: null, p: P ? P.p : null, integre: !!(P && P.integre), saisonnier: !!(P && P.saisonnier), court: true, seuils, ref: null, verdict: null, natif: null, tout: null, n: 0, libDe: null, libA: null };
   if (!P) return Object.assign(R, { motif: { code: "absente" } });
   if (!sr.ref.some(v => v != null)) return Object.assign(R, { motif: { code: "sans-ref" } });
-  const M = mvMensuel(sr), W = mvPeriodeRef(M, R.integre);
+  const M = mvMensuel(sr), W = mvPeriodeRef(M, R.integre, P && P.periode);
+  R.periode = !!(P && P.periode);
   if (!W.idx.length) return Object.assign(R, { motif: { code: "sans-mois" } });
   const pick = t => W.idx.map(i => t[i]);
   Object.assign(R, { court: W.court, n: W.idx.length, libDe: M.libs[W.idx[0]], libA: M.libs[W.idx[W.idx.length - 1]], mensuel: M });
@@ -288,7 +293,7 @@ function mvPastille(R) {
 }
 /* « mensuel, 12 premiers mois (avr. 2023 – mars 2024), n = 12, p = 3 » */
 function mvDetail(R) {
-  const quoi = R.integre ? Lg("mensuel, tout le fichier", "monthly, whole file") : Lg("mensuel, 12 premiers mois", "monthly, first 12 months");
+  const quoi = R.periode ? Lg("mensuel, période de référence choisie", "monthly, chosen baseline period") : R.integre ? Lg("mensuel, tout le fichier", "monthly, whole file") : Lg("mensuel, 12 premiers mois", "monthly, first 12 months");
   return quoi + " (" + R.libDe + " – " + R.libA + "), n = " + R.n + ", p = " + R.p + (R.court ? Lg(" · période courte : " + R.n + " mois complets", " · short period: " + R.n + " complete months") : "");
 }
 /* Tuile des pages Site et UES (posée par coeur.py, après « R² du modèle »). */
@@ -298,7 +303,7 @@ function mvTuile(sr) {
   const methode = h("details", { class: "mv-details" }, h("summary", null, mvT("Méthode", "Method")),
     R.ok && R.natif ? h("p", null, Lg("Au pas " + MV_PAS_NOM.fr[sr.pas] + " d'origine, pour information : CV " + fmtPct(R.natif.cv) + ", NMBE " + mvPctSigne(R.natif.nmbe) + " (n = " + R.natif.n + ").",
       "At the original " + MV_PAS_NOM.en[sr.pas] + " step, for information: CV " + fmtPct(R.natif.cv) + ", NMBE " + mvPctSigne(R.natif.nmbe) + " (n = " + R.natif.n + ").")) : null,
-    R.ok && R.tout && !R.integre ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + mvPctSigne(R.tout.nmbe) + ".",
+    R.ok && R.tout && (!R.integre || R.periode) ? h("p", null, Lg("Sur tout l'historique (" + R.tout.n + " mois, dérives comprises), pour information : CV " + fmtPct(R.tout.cv) + ", NMBE " + mvPctSigne(R.tout.nmbe) + ".",
       "Over the whole history (" + R.tout.n + " months, drifts included), for information: CV " + fmtPct(R.tout.cv) + ", NMBE " + mvPctSigne(R.tout.nmbe) + ".")) : null,
     h("p", null, mvNoteCritere()));
   if (!R.ok) return tuile("ASHRAE G14", "–", h("span", { class: "mv-tuile-det" }, mvPastille(R), " ", mvTexteMotif(R), methode));
