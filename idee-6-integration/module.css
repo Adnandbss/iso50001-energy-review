@@ -26,3 +26,12 @@
 /* Vague 2 : la réponse d'abord, sur la page (pas sur l'accueil) */
 .itg-reponse { margin-bottom: 14px; }
 .itg-reponse .titre { font-size: 22px; overflow-wrap: anywhere; }
+/* Fiche « Situation énergétique de référence » : une carte par consommation, paramètres en tableau. */
+.itg-sref { margin: 14px 0 6px; font-size: 1em; }
+.itg-fiches { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.itg-fiche { border: 1px solid var(--bord); border-radius: 10px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+/* t et r sont des symboles : ils restent en minuscules dans l'en-tête (en capitales, « T » et « R » se liraient autrement). */
+.itg-fiche th .itg-min { text-transform: none; letter-spacing: 0; }
+.itg-fiche .table-defile { margin: 8px 0 6px; }
+.itg-fiche td:nth-child(n+2), .itg-fiche th:nth-child(n+2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.itg-perf { margin: 4px 0; font-variant-numeric: tabular-nums; }

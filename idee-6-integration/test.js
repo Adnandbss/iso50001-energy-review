@@ -132,6 +132,54 @@ async function test() {
     "jour ouvré ajouté à un fichier journalier : 1er janvier 2024 (lundi) = 1, vendredi 5 = 1, samedi 6 et dimanche 7 = 0, lundi 8 = 1 (jours fériés non comptés)");
   itg.table = TJ; verifier(itgRegles(itgCharge()).find(x => /Jour ouvré/.test(x.nom)).role === "facteur", "règles : le jour ouvré est proposé comme facteur"); itg.table = tableAvant;
   verifier(!itgAnalyser(itgLireCsv(E.large).lignes, ";").colonnes.some(c => c.calendrier), "jour ouvré : jamais ajouté à un fichier hebdomadaire");
+  /* ---- Recherche exhaustive des facteurs, validée sur des mois non vus ---- */
+  {
+    const alea = (g => () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; })(11), gauss = () => { let t = 0; for (let k = 0; k < 6; k++) t += alea(); return (t - 3) * Math.SQRT2; };
+    const inv = itgInverse([[4, 7], [2, 6]], 1e-12);
+    verifier(pres(inv[0][0], 0.6, 1e-12) && pres(inv[0][1], -0.7, 1e-12) && pres(inv[1][0], -0.2, 1e-12) && pres(inv[1][1], 0.4, 1e-12) && itgInverse([[1, 2], [2, 4]], 1e-9) === null, "inverse : [[4, 7], [2, 6]]⁻¹ = [[0,6, −0,7], [−0,2, 0,4]] ; matrice singulière refusée");
+    const jr = k => Date.UTC(2024, 0, 1) + k * JOUR, P7 = itgPlis(Array.from({ length: 200 }, (x, k) => jr(k))), PM = itgPlis(Array.from({ length: 36 }, (x, k) => Date.UTC(2022, k, 1)));
+    verifier(P7.genre === "mois" && P7.n === 7 && P7.de[0] === 0 && P7.de[31] === 1 && P7.de[199] === 6 && PM.genre === "point" && PM.n === 36 && itgPlis(Array.from({ length: 20 }, (x, k) => jr(k))).genre === "bloc" && itgPlis(Array.from({ length: 20 }, (x, k) => jr(k))).n === 6 && itgPlis(Array.from({ length: 10 }, (x, k) => jr(k))).n === 10,
+      "plis de validation : 200 jours = 7 mois civils ; 36 mois = un point par pli ; 20 jours = 6 blocs ; 10 jours = un point par pli");
+    verifier(itgRho([1, -1, 1, -1]) === -0.75 && itgCorrT(-0.75) === 1 && itgRho([1, 1, 1, 1]) === 0.75 && pres(itgCorrT(0.75), Math.sqrt(0.25 / 1.75), 1e-12) && pres(itgCorrT(0.58) * 4.46, 2.30, 0.01),
+      "autocorrélation : écarts alternés ρ = −0,75, pas de correction ; écarts égaux ρ = 0,75, t × 0,378 ; avec ρ = 0,58 un t de 4,46 vaut 2,30");
+    // 240 jours : y = 500 + 6·x1 + bruit ; x2 = bruit pur ; x3 = x1 + un peu de bruit (double x1)
+    const N = 240, dates = Array.from({ length: N }, (x, k) => jr(k)), x1 = dates.map(() => 50 + 10 * gauss()), x2 = dates.map(() => 20 + 5 * gauss()), x3 = x1.map(v => v + 2 * gauss()), y = x1.map(v => 500 + 6 * v + 15 * gauss());
+    const R = itgChercher(y, [x1, x2, x3], dates, 6);
+    verifier(JSON.stringify(R.choix) === "[0]" && ["t", "gain"].includes(R.motifs[1]) && R.motifs[2] === "redondant" && R.testes === 7 && R.plis.genre === "mois" && R.plis.n === 8 && R.E < R.Enul,
+      "recherche : 7 combinaisons de 3 candidats essayées sur 8 mois ; le vrai facteur est retenu seul, le bruit est écarté (t ou gain), le doublon aussi (redondant) — " + JSON.stringify(R.choix) + " " + R.motifs.join(","));
+    // l'erreur hors calage, recalculée ici sans les produits croisés : chaque mois prédit par un calage direct (itgMco) sur les autres mois
+    const direct = cols => { const mo = dates.map(t => new Date(t).getUTCMonth()); let sce = 0;
+      for (const m0 of new Set(mo)) { const app = [], tst = []; mo.forEach((v, k) => (v === m0 ? tst : app).push(k)); const F = itgMco(app.map(k => y[k]), cols.map(c => app.map(k => c[k])));
+        for (const k of tst) sce += (y[k] - F.c - cols.reduce((a, c, j) => a + F.b[j] * c[k], 0)) ** 2; }
+      return Math.sqrt(sce / N) / (y.reduce((a, b) => a + b, 0) / N); };
+    verifier(pres(R.E, direct([x1]), 1e-9) && pres(R.Enul, direct([]), 1e-9), "erreur hors calage : identique au calage direct mois par mois (" + (100 * R.E).toFixed(3) + " % avec le facteur, " + (100 * R.Enul).toFixed(3) + " % avec la moyenne seule)");
+    verifier(itgChercher(y, [x2], dates, 6).choix.length === 0 && itgChercher(y, [x1.map(() => 3)], dates, 6).choix.length === 0, "recherche : un candidat sans effet, ou constant, ne donne aucun facteur (la moyenne seule reste la référence)");
+    // un facteur qui fait BAISSER la consommation est gardé (le classeur d'origine exigeait t ≥ 2 et l'aurait rejeté)
+    const yn = x1.map(v => 2000 - 6 * v + 15 * gauss()), Rn = itgChercher(yn, [x1, x2], dates, 6);
+    verifier(JSON.stringify(Rn.choix) === "[0]", "recherche : un facteur à coefficient négatif et significatif est retenu (|t|, pas t)");
+    // jours d'arrêt expliqués par un facteur : ils restent dans le calage ; une erreur de saisie isolée en sort
+    const act = dates.slice(0, 120).map((t, k) => k % 15 === 7 ? 0.1 : 1), ya = act.map(a => 2000 + 10000 * a + 100 * gauss()), J = { dates: dates.slice(0, 120), consos: [], facteurs: [{ nom: "Activité", v: act }] };
+    const ma = itgModele({ nom: "Usine", energie: "Électricité", niveau: "Site", y: ya }, J);
+    verifier(ma.aberrants === 0 && ma.n === 120 && ma.coefs.length === 1 && pres(ma.coefs[0].b, 10000, 150) && ma.r2 > 0.99 && itgStats(ya).aberrants === 8,
+      "8 jours d'arrêt sur 120, extrêmes mais expliqués par l'activité : tous gardés (n = 120, coefficient " + Math.round(ma.coefs[0].b) + " pour 10 000, R² " + ma.r2.toFixed(3) + ")");
+    const yb = ya.slice(); yb[40] *= 10; const mb = itgModele({ nom: "Usine", energie: "Électricité", niveau: "Site", y: yb }, J);
+    verifier(mb.aberrants === 1 && mb.n === 119 && pres(mb.coefs[0].b, 10000, 150), "une valeur dix fois trop grande, que le modèle n'explique pas : seule écartée du calage (n = 119), le coefficient ne bouge pas");
+    verifier(pres(ma.cvrmse, ma.rmse / (ya.reduce((a, b) => a + b, 0) / 120), 1e-12) && ma.hors > 0 && ma.hors < ma.horsNul && ma.testes === 1 && ma.plis.genre === "bloc" && ma.plis.n === 6 && pres(ma.coefs[0].tc, ma.coefs[0].t * itgCorrT(ma.rho), 1e-9) && ma.debut === dates[0] && ma.fin === dates[119],
+      "fiche : CV(RMSE) = RMSE ÷ moyenne, erreur hors calage sous celle de la moyenne seule (4 mois de données : 6 blocs de dates), t corrigé = t × correction, période du calage");
+    // une donnée manquante n'est jamais lue comme un zéro : la ligne sort du calage
+    const trou = ["date;Conso (kWh);Prod (t)"]; for (let k = 0; k < 40; k++) trou.push(isoJour(jr(k)) + ";" + (100 + 3 * (k % 7) + (k % 3)) + ";" + (k === 12 ? "" : k % 7));
+    const TT = itgAnalyser(itgLireCsv(trou.join("\n")).lignes, ";"), cp = TT.colonnes.find(c => c.nom === "Prod");
+    verifier(cp.valeurs[12] === null && cp.valeurs[7] === 0 && cp.valeurs.filter(v => v === 0).length === 6, "donnée manquante : une case vide reste vide (null), jamais 0 ; un vrai 0 reste 0");
+    const mt = itgModele({ nom: "Conso", energie: "Électricité", niveau: "Site", y: TT.colonnes.find(c => c.nom === "Conso").valeurs }, { dates: TT.dates, consos: [], facteurs: [{ nom: "Prod", v: cp.valeurs }] });
+    verifier(mt.n === 39 && mt.coefs.length === 1 && pres(mt.coefs[0].b, 3, 0.2), "donnée manquante : la ligne sans facteur sort du calage (39 points sur 40), le coefficient vrai (3) est retrouvé");
+    // règles : colonnes du classeur d'origine
+    const RG = itgRegles({ date: 0, colonnes: [["Date", "date"], ["Consumption", "nombre"], ["HDD", "nombre"], ["Activité élec", "nombre"], ["Solvant", "nombre"], ["Semaine", "nombre"], ["N° lot", "nombre"]].map(([intitule, type], index) => ({ index, intitule, type, unite_detectee: null, min: 0, max: 1 })) }).map(x => x.role + ":" + x.raison);
+    verifier(RG.join(",") === "date:date,consommation:supposee,facteur:facteur,facteur:facteur,facteur:candidat,ignorer:repere,ignorer:repere",
+      "règles : « Consumption » est la consommation, « Activité élec » un facteur (plus une consommation électrique), « Solvant » un facteur candidat ; un numéro de semaine ou de lot est écarté (" + RG.join(",") + ")");
+    // un modèle enregistré avant la fiche (sans erreur hors calage) s'affiche encore
+    const vieux = itgFiche({ nom: "Ancien", niveau: "Site", energie: "Gaz", n: 50, c: 10, pas: 1, err: [null, 0.1, 0.05, null], aberrants: 0, r2: 0.8, r2a: 0.79, q2: 0.78, coefs: [{ nom: "DJU", b: 2, t: 9, r: 0.9 }], ecartes: [] });
+    verifier(/Ancien/.test(texteDe(vieux)) && /2 × « DJU »/.test(texteDe(vieux)) && !/hors calage/.test(texteDe(vieux)), "fiche : un modèle enregistré avant cette version (sans validation) s'affiche sans erreur, sans chiffre inventé");
+  }
   // date et heure dans deux colonnes (comme éCO2mix, demi-heure, MW)
   const eco = ["Date;Heures;Consommation (MW)"];
   for (let j = 1; j <= 9; j++) for (let k = 0; k < 48; k++) eco.push("2024-06-0" + j + ";" + String(k >> 1).padStart(2, "0") + ":" + (k % 2 ? "30" : "00") + ";" + 50000);
@@ -149,8 +197,8 @@ async function test() {
   verifier(itg.corr.map(x => x.role).join(",") === "date,consommation,consommation,consommation,consommation,facteur,facteur,facteur,ignorer,ignorer,ignorer", "règles, large : rôles proposés (" + itg.corr.map(x => x.role).join(",") + ")");
   verifier(role("Élec").energie === "Électricité" && role("Élec").niveau === "Site" && role("Élec").unite === "kWh" && role("Gaz").energie === "Gaz" && role("Gaz").unite === "MWh" && role("Gaz").niveau === "Site", "règles, large : énergie, unité et niveau des compteurs généraux");
   verifier(role("Atelier").energie === ITG.aPreciser && role("Atelier").niveau === "UES" && role("Index").raison === "index" && role("Code").raison === "texte" && role("Humidité").role === "facteur", "règles, large : énergie inconnue laissée à préciser, index de compteur écarté");
-  { const R = itgRegles({ date: 0, colonnes: [["Semaine", "date"], ["DJ17", "nombre"], ["HDD", "nombre"], ["dj", "nombre"], ["Adresse", "nombre"]].map(([intitule, type], index) => ({ index, intitule, type, unite_detectee: null, min: 0, max: 1 })) }).map(x => x.role);
-    verifier(R.join(",") === "date,facteur,facteur,facteur,ignorer", "règles : « DJ17 », « HDD » et « dj » sont des degrés-jours, donc des facteurs ; « Adresse » ne l'est pas (" + R.join(",") + ")"); }
+  { const R = itgRegles({ date: 0, colonnes: [["Semaine", "date"], ["DJ17", "nombre"], ["HDD", "nombre"], ["dj", "nombre"], ["Adresse", "nombre"]].map(([intitule, type], index) => ({ index, intitule, type, unite_detectee: null, min: 0, max: 1 })) }).map(x => x.role + ":" + x.raison);
+    verifier(R.join(",") === "date:date,facteur:facteur,facteur:facteur,facteur:facteur,facteur:candidat", "règles : « DJ17 », « HDD » et « dj » sont reconnus comme degrés-jours ; « Adresse » ne l'est pas, elle n'est qu'un facteur candidat (" + R.join(",") + ")"); }
   verifier(itg.moteur === null && !itg.refus && __reseau.length === 0, "la première proposition vient du script de démonstration, sans réseau");
   app = document.getElementById("app");
   let txt = texteDe(app);
@@ -246,8 +294,11 @@ async function test() {
     }
   };
   retrouve(itg.modeles, V.large, "large");
+  { const tf = texteDe(itgNoeud);
+    verifier(tf.includes("Situation énergétique de référence, par consommation") && tf.includes("t corrigé") && tf.includes("hors calage, sur un mois non vu") && /\d+ combinaison\(s\) de facteurs essayée\(s\), validées sur \d+ pli\(s\)/.test(tf) && tf.includes("Durbin-Watson") && tf.includes("Constante"),
+      "fiche « Situation énergétique de référence » à l'écran : paramètres et t corrigé, erreur hors calage, combinaisons essayées, Durbin-Watson"); }
   const mE = itg.modeles[0];
-  verifier(mE.aberrants === 1 && mE.n === 100 && mE.pas === 1 && mE.ecartes.some(c => c.nom === "Humidité" && c.motif === "gain"), "large : la valeur aberrante est hors calage (100 points sur 102, un DJU manquant), « Humidité » est écartée");
+  verifier(mE.aberrants === 1 && mE.n === 100 && mE.pas === 1 && mE.ecartes.some(c => c.nom === "Humidité" && c.motif === "t"), "large : la valeur aberrante est hors calage (100 points sur 102, un DJU manquant), « Humidité » est écartée (coefficient non distinct de zéro) — obtenu : aberrants " + mE.aberrants + ", n " + mE.n + ", pas " + mE.pas + ", écartés " + mE.ecartes.map(c => c.nom + ":" + c.motif).join(","));
   verifier(proche(mE.err[1], V.large["Élec général"].bruit / 77000, 0.012) && mE.err[2] < mE.err[1] && mE.err[3] < mE.err[2] && mE.err[0] === null, "large : erreur type hebdomadaire proche du bruit injecté, plus faible au mois et à l'année");
   // garde-fou contre le surajustement : peu de points
   const petit = (n, k) => { const J = { dates: Array.from({ length: n }, (x, i) => Date.UTC(2024, i, 1)), facteurs: Array.from({ length: k }, (x, j) => ({ nom: "f" + j, v: Array.from({ length: n }, (y, i) => Math.sin(i * (j + 1.3)) + j) })) };
