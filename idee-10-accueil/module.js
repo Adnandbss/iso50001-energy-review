@@ -93,7 +93,7 @@ function accJeu(langue) {
       c(N.siteGaz, N.gaz, "Site", siteG), c(N.chauffe, N.gaz, "UES", S.chauffe), c(N.four, N.gaz, "UES", S.four), c(N.eau, N.gaz, "UES", S.eau)] };
 }
 
-/* Grilles lues par calculer() : les modèles sont calés par le module Intégration (itgModele : moindres carrés, facteurs choisis pas à pas,
+/* Grilles lues par calculer() : les modèles sont calés par le module Intégration (itgModele : moindres carrés, facteurs choisis par recherche exhaustive,
    semaines aberrantes écartées, erreur type à chaque pas) sur la seule année de référence, puis écrits par itgGrilles. */
 function accGrilles(langue) {
   if (typeof itgModele !== "function" || typeof itgGrilles !== "function") throw new Error(Lg("Le module Intégration, qui cale les modèles, est absent de cette page.", "The Integration module, which fits the models, is missing from this page."));

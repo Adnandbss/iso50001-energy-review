@@ -539,6 +539,15 @@ details.repli .sim-facteur:first-child { border-top: 0; }
 /* Vague 2 : la réponse d'abord, sur la page (pas sur l'accueil) */
 .itg-reponse { margin-bottom: 14px; }
 .itg-reponse .titre { font-size: 22px; overflow-wrap: anywhere; }
+/* Fiche « Situation énergétique de référence » : une carte par consommation, paramètres en tableau. */
+.itg-sref { margin: 14px 0 6px; font-size: 1em; }
+.itg-fiches { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.itg-fiche { border: 1px solid var(--bord); border-radius: 10px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+/* t et r sont des symboles : ils restent en minuscules dans l'en-tête (en capitales, « T » et « R » se liraient autrement). */
+.itg-fiche th .itg-min { text-transform: none; letter-spacing: 0; }
+.itg-fiche .table-defile { margin: 8px 0 6px; }
+.itg-fiche td:nth-child(n+2), .itg-fiche th:nth-child(n+2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.itg-perf { margin: 4px 0; font-variant-numeric: tabular-nums; }
 
 
 /* ==== module : idee-10-accueil ==== */
@@ -6604,8 +6613,9 @@ function evlOublier() { if (etat.modele) { evlZero(etat.modele); Object.assign(e
    ============================================================================ */
 const ITG = { unites: { Wh: 0.001, kWh: 1, MWh: 1000, GWh: 1e6 }, roles: ["date", "consommation", "facteur", "ignorer"], aPreciser: "À préciser",
   exemples: 5, minDates: 8, // lignes montrées à l'IA ; dates minimales
-  minPoints: 8, parFacteur: 8, maxFacteurs: 5, // garde-fou : un facteur pour 8 points, 5 au plus
-  gain: 0.01, t: 2, colin: 0.9, dispo: 0.8 }; // seuils d'entrée d'un facteur
+  minPoints: 8, parFacteur: 8, maxFacteurs: 6, // garde-fou : un facteur pour 8 points, 6 au plus
+  maxCandidats: 12, tolerance: 0.03, // recherche exhaustive : 12 candidats au plus ; à 3 % près de la meilleure erreur hors calage, le modèle le plus simple
+  t: 2, colin: 0.9, dispo: 0.8 }; // seuils : |t| corrigé, corrélation entre deux facteurs, part de valeurs présentes
 const itg = { fichier: null, feuille: 0, table: null, corr: null, sig: [], refus: null, moteur: null, jeu: null, modeles: null, rapport: null, erreur: null, accord: false, enCours: false, arret: null, garder: false };
 const itgNoeud = h("div"), itgVus = new Set();
 /* Texte fixe : écrit dans les deux langues, déclaré à la table de traduction au premier emploi. */
@@ -6934,7 +6944,7 @@ function itgCharge() {
       { exemples: (c.valeurs || []).slice(0, ITG.exemples).map(v => v == null ? null : c.type === "date" ? isoJour(v) : c.type === "nombre" ? r(v) : v) })) };
 }
 const ITG_ENERGIES = [[/elec|enedis|\bedf\b|tgbt|\bprm\b|\bpdl\b|power/, "Électricité"], [/gaz|\bgas\b|grdf|\bpce\b/, "Gaz"], [/vapeur|steam/, "Vapeur"]];
-const ITG_FACTEUR = /dju|degre|\bdj\d*\b|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|quantit|piece|volume|occup|heure|ouvr|effectif|surface|humid|ensoleil|debit|nuitee|repas|weather|output/;
+const ITG_FACTEUR = /activ|dju|degre|\bdj\d*\b|temp|meteo|\bhdd\b|\bcdd\b|prod|tonn|quantit|piece|volume|occup|heure|ouvr|effectif|surface|humid|ensoleil|debit|nuitee|repas|weather|output/;
 const ITG_SITE = /site|total|general|\bpdl\b|\bpce\b|\bprm\b|tgbt|\bmain\b/;
 /* Règles du module, sans IA. Chaque proposition porte un code de raison, traduit à l'affichage. */
 function itgRegles(ch) {
@@ -6955,8 +6965,11 @@ function itgRegles(ch) {
     if (ue) return conso("unite", ue);
     if (/^[kM](W|VA)$/.test(c.unite_detectee || "")) return R("ignorer", "puissance");
     if (ITG_FACTEUR.test(n) || c.unite_detectee) return R("facteur", "facteur");
-    if (en || /conso|compteur|\bcpt\b|meter|energ/.test(n)) return conso("supposee", "kWh");
-    return R("ignorer", "inconnu");
+    if (en || /conso|consum|compteur|\bcpt\b|meter|energ/.test(n)) return conso("supposee", "kWh");
+    // un numéro ou un repère de calendrier (n°, code, semaine, mois, année) suivrait la saison ou une dérive sans rien expliquer
+    if (/^(n°|no|num|numero|id|code|ref|semaine|week|mois|month|annee|year|jour|day|trimestre|quarter)(?![a-z])/.test(n)) return R("ignorer", "repere");
+    // une colonne de nombres non reconnue est essayée comme facteur : la recherche ne la garde que si elle améliore la prévision
+    return R("facteur", "candidat");
   });
   // à défaut de nom reconnu, la seule consommation d'une énergie connue est le Site ; la seule consommation du fichier aussi
   const consos = out.filter(x => x.role === "consommation");
@@ -7016,7 +7029,7 @@ async function itgDemander(appelerModele, nomMoteur) {
   return v;
 }
 
-/* ---- 4. Modèles de référence : moindres carrés, choix des facteurs pas à pas ---- */
+/* ---- 4. Modèles de référence : moindres carrés, recherche exhaustive des facteurs validée sur des mois non vus ---- */
 /* y = c + Σ b_k x_k (facteurs centrés-réduits, Gauss-Jordan). R² validé : chaque point prédit sans lui, résidu ÷ (1 − levier). null si colinéaires. */
 function itgMco(y, X) {
   const n = y.length, k = X.length, p = k + 1, moy = v => somme(v) / n, my = moy(y), mx = X.map(moy);
@@ -7039,7 +7052,7 @@ function itgMco(y, X) {
     sce += e * e; sct += yc[r] * yc[r]; press += (e / Math.max(1e-9, 1 - levier)) ** 2;
   }
   const ddl = n - p, s2 = ddl > 0 ? sce / ddl : 0, b = bz.map((v, j) => v / sx[j]), ok = sct > 0 && ddl > 0;
-  return { c: my - somme(b.map((v, j) => v * mx[j])), b, t: bz.map((v, j) => s2 > 0 ? v / Math.sqrt(s2 * inv[j][j]) : 0), n, p, moy: my,
+  return { c: my - somme(b.map((v, j) => v * mx[j])), b, t: bz.map((v, j) => s2 > 0 ? v / Math.sqrt(s2 * inv[j][j]) : 0), n, p, moy: my, s: Math.sqrt(s2),
     r2: ok ? 1 - sce / sct : 0, r2a: ok ? 1 - s2 / (sct / (n - 1)) : 0, q2: ok ? 1 - press / sct : 0 };
 }
 function itgPearson(a, b) {
@@ -7058,38 +7071,110 @@ function itgPreparer() {
   }
   return J;
 }
-/* Les facteurs entrent un par un : le meilleur R² ajusté, s'il passe les seuils de ITG et améliore le R² validé. */
+/* Inverse d'une matrice symétrique p×p (Gauss-Jordan, pivot partiel) ; null si elle est singulière. */
+function itgInverse(A, eps) {
+  const p = A.length, M = A.map((l, i) => l.concat(l.map((_, j) => +(i === j))));
+  for (let i = 0; i < p; i++) {
+    let piv = i;
+    for (let r = i + 1; r < p; r++) if (Math.abs(M[r][i]) > Math.abs(M[piv][i])) piv = r;
+    if (Math.abs(M[piv][i]) < eps) return null;
+    [M[i], M[piv]] = [M[piv], M[i]];
+    const d = M[i][i]; for (let c = 0; c < 2 * p; c++) M[i][c] /= d;
+    for (let r = 0; r < p; r++) if (r !== i && M[r][i]) { const f = M[r][i]; for (let c = 0; c < 2 * p; c++) M[r][c] -= f * M[i][c]; }
+  }
+  return M.map(l => l.slice(p));
+}
+/* Plis de validation : un pli par mois civil (un point par pli pour un fichier mensuel) ; moins de 6 mois : 6 blocs de dates qui se suivent, ou un point par pli sous 12 points. */
+function itgPlis(dates) {
+  const n = dates.length, mois = dates.map(t => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }), cles = [...new Set(mois)];
+  if (cles.length >= 6) return { genre: cles.length === n ? "point" : "mois", n: cles.length, de: mois.map(k => cles.indexOf(k)) };
+  return n >= 12 ? { genre: "bloc", n: 6, de: dates.map((t, i) => Math.floor(i * 6 / n)) } : { genre: "point", n, de: dates.map((t, i) => i) };
+}
+/* Autocorrélation de rang 1 des écarts pris dans l'ordre des dates, et le facteur qui ramène un t au nombre de points réellement indépendants :
+   √((1 − ρ)/(1 + ρ)) si ρ > 0, sinon 1. Avec ρ = 0,58, un t de 4,5 vaut 2,3. */
+function itgRho(e) { let a = 0, b = 0; for (let i = 0; i < e.length; i++) { b += e[i] * e[i]; if (i) a += e[i] * e[i - 1]; } return b > 0 ? a / b : 0; }
+const itgCorrT = rho => { const r = Math.min(0.95, rho); return r > 0 ? Math.sqrt((1 - r) / (1 + r)) : 1; };
+/* Recherche exhaustive : toutes les combinaisons de 1 à kmax facteurs sont calées (matrices de produits croisés par pli : un calage ne coûte que quelques opérations).
+   Une combinaison est admise si aucune paire de facteurs ne se double (|r| ≤ ITG.colin) et si chaque coefficient se distingue de zéro, |t| corrigé de l'autocorrélation ≥ ITG.t.
+   Elle est notée par son erreur hors calage : chaque pli (un mois) est prédit, point par point, par un modèle calé sans lui ; l'erreur est l'écart-type de ces écarts,
+   rapporté à la consommation moyenne. C'est le CV(RMSE) du modèle sur des mois qu'il n'a pas vus : il ne récompense pas un facteur qui n'aide que sur les points du calage.
+   Est retenue la plus simple des combinaisons à ITG.tolerance près de la meilleure erreur, si elle fait mieux que la moyenne seule. */
+function itgChercher(y, xs, dates, kmax) {
+  const n = y.length, m = xs.length, moy = v => somme(v) / n, my = moy(y), sy = Math.sqrt(somme(y.map(v => (v - my) ** 2)) / n) || 1;
+  const cols = [new Array(n).fill(1)].concat(xs.map(v => { const mu = moy(v), sd = Math.sqrt(somme(v.map(b => (b - mu) ** 2)) / n); return sd > 0 ? v.map(b => (b - mu) / sd) : null; }), [y.map(v => (v - my) / sy)]);
+  const P = itgPlis(dates), q = m + 2, Y = m + 1, vide = () => Array.from({ length: q }, () => new Array(q).fill(0)), G = vide(), Gp = Array.from({ length: P.n }, vide), np = new Array(P.n).fill(0);
+  for (let r = 0; r < n; r++) {
+    const g = Gp[P.de[r]]; np[P.de[r]]++;
+    for (let a = 0; a < q; a++) { const ca = cols[a]; if (!ca) continue; for (let b = a; b < q; b++) if (cols[b]) g[a][b] += ca[r] * cols[b][r]; }
+  }
+  for (const g of Gp) for (let a = 0; a < q; a++) for (let b = a; b < q; b++) { g[b][a] = g[a][b]; G[a][b] += g[a][b]; G[b][a] = G[a][b]; }
+  const eps = 1e-9 * n, rel = sce => Math.sqrt(Math.max(0, sce) / n) * sy / (Math.abs(my) || 1);
+  const Enul = rel(somme(Gp.map((g, f) => { const mu = n > np[f] ? (G[0][Y] - g[0][Y]) / (n - np[f]) : 0; return g[Y][Y] - 2 * mu * g[0][Y] + np[f] * mu * mu; })));
+  function evaluer(S) {
+    for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length; b++) if (Math.abs(G[S[a]][S[b]] / n) > ITG.colin) return { cause: "redondant" };
+    const idx = [0].concat(S), p = idx.length, inv = itgInverse(idx.map(a => idx.map(b => G[a][b])), eps);
+    if (!inv || n - p <= 0) return { cause: "redondant" };
+    const b = inv.map(l => somme(l.map((v, j) => v * G[idx[j]][Y]))), sse = Math.max(0, G[Y][Y] - somme(b.map((v, j) => v * G[idx[j]][Y]))), s2 = sse / (n - p);
+    const t = b.map((v, j) => s2 > 0 ? Math.abs(v) / Math.sqrt(s2 * inv[j][j]) : Infinity).slice(1);
+    if (t.some(v => v < ITG.t)) return { cause: "t" };
+    const e = new Array(n);
+    for (let r = 0; r < n; r++) { let x = cols[Y][r]; for (let j = 0; j < p; j++) x -= b[j] * cols[idx[j]][r]; e[r] = x; }
+    const k = itgCorrT(itgRho(e));
+    if (t.some(v => v * k < ITG.t)) return { cause: "t" };
+    let sce = 0;
+    for (let f = 0; f < P.n; f++) {
+      const g = Gp[f], iv = itgInverse(idx.map(a => idx.map(c => G[a][c] - g[a][c])), eps);
+      if (!iv) return { cause: "redondant" };
+      const bt = iv.map(l => somme(l.map((v, j) => v * (G[idx[j]][Y] - g[idx[j]][Y]))));
+      sce += g[Y][Y];                                                    // Σ (y − x·b)² du pli, par ses produits croisés
+      for (let j = 0; j < p; j++) { sce -= 2 * bt[j] * g[idx[j]][Y]; for (let c = 0; c < p; c++) sce += bt[j] * bt[c] * g[idx[j]][idx[c]]; }
+    }
+    return { E: rel(sce), S };
+  }
+  const valides = []; for (let j = 1; j <= m; j++) if (cols[j]) valides.push(j);
+  const admises = []; let testes = 0;
+  (function combiner(debut, S) {
+    if (S.length) { testes++; const r = evaluer(S); if (r.E != null) admises.push(r); }
+    if (S.length < kmax) for (let j = debut; j < valides.length; j++) combiner(j + 1, S.concat(valides[j]));
+  })(0, []);
+  let choix = null;
+  if (admises.length) {
+    const mieux = Math.min(...admises.map(a => a.E));
+    choix = admises.filter(a => a.E <= mieux * (1 + ITG.tolerance)).sort((a, b) => a.S.length - b.S.length || a.E - b.E)[0];
+    if (!(choix.E < Enul)) choix = null;
+  }
+  const S = choix ? choix.S : [];
+  // pourquoi un candidat n'est pas retenu : il double un facteur retenu, son coefficient ne se distingue pas de zéro, ou il n'améliore pas la prévision
+  const motifs = xs.map((v, j) => { if (S.includes(j + 1)) return null; if (!cols[j + 1]) return "gain"; const r = evaluer(S.concat(j + 1)); return r.cause || "gain"; });
+  return { choix: S.map(j => j - 1), E: choix ? choix.E : Enul, Enul, testes, plis: { genre: P.genre, n: P.n }, motifs };
+}
+/* Choix des facteurs d'une consommation par itgChercher, puis calage final sur toutes les lignes complètes pour les facteurs retenus. */
 function itgCaler(s, J, ok) {
   const lignes = []; ok.forEach((b, i) => { if (b) lignes.push(i); });
   const cands = J.facteurs.map(f => ({ f, nom: f.nom, motif: lignes.filter(i => f.v[i] != null).length < ITG.dispo * lignes.length ? "manque" : "gain", r: null }));
   const communs = lignes.filter(i => cands.every(c => c.motif === "manque" || c.f.v[i] != null)), y = communs.map(i => s.y[i]), n = y.length;
   for (const c of cands) if (c.motif !== "manque") { c.x = communs.map(i => c.f.v[i]); c.r = itgPearson(c.x, y); }
-  const kmax = n < ITG.minPoints ? 0 : Math.min(ITG.maxFacteurs, Math.floor(n / ITG.parFacteur)), choisis = [];
-  let fit = itgMco(y, []);
-  while (choisis.length < kmax) {
-    let mieux = null;
-    for (const c of cands) {
-      if (c.motif !== "gain" || choisis.includes(c)) continue;
-      if (choisis.some(d => Math.abs(itgPearson(c.x, d.x)) > ITG.colin)) { c.motif = "redondant"; continue; }
-      const e = itgMco(y, choisis.concat(c).map(d => d.x));
-      if (e && e.r2a - fit.r2a >= ITG.gain && Math.abs(e.t[choisis.length]) >= ITG.t && e.q2 > fit.q2 && (!mieux || e.r2a > mieux.e.r2a)) mieux = { c, e };
-    }
-    if (!mieux) break;
-    choisis.push(mieux.c); fit = mieux.e;
-  }
-  for (const c of cands) if (c.motif === "gain" && !choisis.includes(c) && choisis.length >= kmax) c.motif = n < ITG.minPoints ? "peu" : "max";
+  const kmax = n < ITG.minPoints ? 0 : Math.min(ITG.maxFacteurs, Math.floor(n / ITG.parFacteur));
+  // au-delà de ITG.maxCandidats, seuls les plus corrélés à la consommation sont essayés
+  let essais = cands.filter(c => c.motif === "gain");
+  if (essais.length > ITG.maxCandidats) { const tri = essais.slice().sort((a, b) => Math.abs(b.r) - Math.abs(a.r)); tri.slice(ITG.maxCandidats).forEach(c => { c.motif = "trop"; }); essais = essais.filter(c => c.motif === "gain"); }
+  const R = kmax ? itgChercher(y, essais.map(c => c.x), communs.map(i => J.dates[i]), kmax) : { choix: [], E: null, Enul: null, testes: 0, plis: null, motifs: [] }, choisis = R.choix.map(k => essais[k]);
+  essais.forEach((c, k) => { if (!choisis.includes(c)) c.motif = !kmax ? "peu" : choisis.length >= kmax ? "max" : R.motifs[k] || "gain"; });
   // calage final sur toutes les lignes complètes
-  const finales = lignes.filter(i => choisis.every(c => c.f.v[i] != null)), F2 = itgMco(finales.map(i => s.y[i]), choisis.map(c => finales.map(i => c.f.v[i]))) || fit;
-  return { F2, choisis, cands, kmax, ref: s.y.map((v, i) => choisis.every(c => c.f.v[i] != null) ? F2.c + somme(choisis.map((c, k) => F2.b[k] * c.f.v[i])) : null) };
+  const finales = lignes.filter(i => choisis.every(c => c.f.v[i] != null)), yf = finales.map(i => s.y[i]), F2 = itgMco(yf, choisis.map(c => finales.map(i => c.f.v[i]))) || itgMco(y, []);
+  const ref = s.y.map((v, i) => choisis.every(c => c.f.v[i] != null) ? F2.c + somme(choisis.map((c, k) => F2.b[k] * c.f.v[i])) : null);
+  const ecarts = finales.map(i => s.y[i] - ref[i]), rho = itgRho(ecarts), se = somme(ecarts.map(v => v * v));
+  let dw = null; if (se > 0) { dw = 0; for (let i = 1; i < ecarts.length; i++) dw += (ecarts[i] - ecarts[i - 1]) ** 2; dw /= se; }
+  return { F2, choisis, cands, kmax, ref, diag: { E: R.E, Enul: R.Enul, testes: R.testes, plis: R.plis, rho, dw, k: itgCorrT(rho), debut: finales.length ? J.dates[finales[0]] : null, fin: finales.length ? J.dates[finales[finales.length - 1]] : null } };
 }
 /* Modèle d'une consommation : valeurs aberrantes, calage, erreur type à chaque pas. */
 function itgModele(s, J) {
-  const st = itgStats(s.y), base = s.y.map(v => v != null && v !== 0); // zéro = pas de donnée, comme calculer()
-  // aberrante par rapport au modèle : calage sans les extrêmes, puis écart des résidus au-delà de 5 écarts-types robustes
-  let ok = base, M = itgCaler(s, J, base.map((b, i) => b && !(st.aberrants && (s.y[i] < st.bas || s.y[i] > st.haut))));
+  const base = s.y.map(v => v != null && v !== 0); // zéro = pas de donnée, comme calculer()
+  // Un jour de consommation extrême (arrêt, pointe) reste dans le calage : c'est souvent lui que les facteurs expliquent.
+  // N'est écarté qu'un point que le modèle calé sur tous les points n'explique pas : écart au-delà de 5 écarts-types robustes.
+  let ok = base, M = itgCaler(s, J, base);
   const res = s.y.map((v, i) => base[i] && M.ref[i] != null ? Math.abs(v - M.ref[i]) : null), tri = res.filter(v => v != null).sort((a, b) => a - b), sigma = 1.4826 * tri[tri.length >> 1];
-  if (sigma > 1e-9 * Math.abs(M.F2.moy)) ok = base.map((b, i) => b && !(res[i] > 5 * sigma));
-  M = itgCaler(s, J, ok);
+  if (sigma > 1e-9 * Math.abs(M.F2.moy) && res.some(v => v > 5 * sigma)) { ok = base.map((b, i) => b && !(res[i] > 5 * sigma)); M = itgCaler(s, J, ok); }
   const F2 = M.F2, k = M.choisis.length;
   // erreur type (« Err modele » du WIKI) : écart-type robuste de l'écart relatif, 1,4826 × médiane ; les dérives ne gonflent pas le tunnel
   const pts = J.dates.filter((t, i) => base[i]), ec = pts.slice(1).map((t, i) => (t - pts[i]) / JOUR).sort((a, b) => a - b), med = ec.length ? ec[Math.floor(ec.length / 2)] : 1;
@@ -7108,8 +7193,10 @@ function itgModele(s, J) {
     if (r === pas) { natif = e; nNatif = N; err[r] = e; }
     else err[r] = N >= 6 ? e : natif != null && N ? natif / Math.sqrt(nNatif / N) : null; // trop peu de périodes : erreur du pas d'origine ÷ racine(périodes regroupées)
   }
+  const D = M.diag;
   return { nom: s.nom, energie: s.energie, niveau: s.niveau, n: F2.n, c: F2.c, pas, err, aberrants: base.filter((b, i) => b && !ok[i]).length, r2: k ? F2.r2 : 0, r2a: k ? F2.r2a : null, q2: k ? F2.q2 : null,
-    coefs: M.choisis.map((c, j) => ({ nom: c.nom, b: F2.b[j], t: F2.t[j], r: c.r })), ecartes: M.cands.filter(c => !M.choisis.includes(c)).map(c => ({ nom: c.nom, r: c.r, motif: c.motif })) };
+    rmse: F2.s, cvrmse: F2.moy ? F2.s / Math.abs(F2.moy) : null, hors: D.E, horsNul: D.Enul, testes: D.testes, plis: D.plis, rho: D.rho, dw: D.dw, debut: D.debut, fin: D.fin,
+    coefs: M.choisis.map((c, j) => ({ nom: c.nom, b: F2.b[j], t: F2.t[j], tc: F2.t[j] * D.k, r: c.r })), ecartes: M.cands.filter(c => !M.choisis.includes(c)).map(c => ({ nom: c.nom, r: c.r, motif: c.motif })) };
 }
 
 /* ---- 5. Grilles lues par calculer() : indices à partir de 1, kWh, dates en numéros de série Excel ---- */
@@ -7247,8 +7334,12 @@ const ITG_TEXTES = {
   r_calendrier: ["calendrier ajouté par la page", "calendar added by the page"],
   r_unite: ["unité d'énergie dans l'intitulé", "energy unit in the header"], r_puissance: ["puissance, pas énergie", "power, not energy"], r_facteur: ["intitulé ou unité d'un facteur", "header or unit of a variable"],
   r_supposee: ["ressemble à une consommation ; kWh supposé", "looks like a consumption; kWh assumed"], r_inconnu: ["rôle non reconnu : à vous de décider", "role not recognised: your call"],
+  r_candidat: ["non reconnue : essayée comme facteur, gardée seulement si elle améliore la prévision ; un sous-compteur n'est pas un facteur", "not recognised: tried as a variable, kept only if it improves the forecast; a sub-meter is not a variable"],
+  r_repere: ["numéro ou repère de calendrier : n'explique rien", "number or calendar marker: explains nothing"],
   m_manque: ["trop de valeurs manquantes", "too many missing values"], m_redondant: ["double un facteur retenu", "duplicates a kept variable"],
-  m_max: ["limite du nombre de facteurs", "limit on the number of variables"], m_peu: ["trop peu de points", "too few points"], m_gain: ["n'améliore pas le modèle", "does not improve the model"]
+  m_max: ["limite du nombre de facteurs", "limit on the number of variables"], m_peu: ["trop peu de points", "too few points"], m_gain: ["n'améliore pas la prévision des périodes non vues", "does not improve the forecast of unseen periods"],
+  m_t: ["coefficient qui ne se distingue pas de zéro (|t| corrigé < " + ITG.t + ")", "coefficient not distinct from zero (corrected |t| < " + ITG.t + ")"],
+  m_trop: ["au-delà de " + ITG.maxCandidats + " candidats : non essayé, moins corrélé que les autres", "beyond " + ITG.maxCandidats + " candidates: not tried, less correlated than the others"]
 };
 const itgMessage = ([c, x]) => ITG_TEXTES[c] ? Lg(...ITG_TEXTES[c]).replace("%", x) : c;
 const itgMoteur = (m, corrige) => (m || Lg("règles du module (sans IA)", "module rules (no AI)")) + (corrige ? Lg(", corrigée par une personne", ", corrected by a person") : "");
@@ -7272,6 +7363,7 @@ function itgVueQualite() {
     const st = c.stats || {}, nb = c.type === "nombre", ex = (c.valeurs || []).find(v => v != null), rem = [];
     if (c.unite) rem.push(Lg("unité lue : ", "unit read: ") + c.unite);
     if (c.regroupement) rem.push(Lg(...ITG_REGROUPEMENT[c.regroupement]));
+    if (nb && !c.binaire && !c.calendrier && !/dju|degre|\bdj\d*\b|\bhdd\b|\bcdd\b/.test(itgNorme(c.intitule))) { const z = c.valeurs.filter(v => v === 0).length, pl = c.valeurs.filter(v => v != null).length; if (pl && z >= 0.05 * pl) rem.push(Lg(nf(z, 0) + " zéro(s) : arrêt réel ou donnée manquante ?", nf(z, 0) + " zero(s): real shutdown or missing data?")); }
     if (c.manquants > 0.2) rem.push(Lg("beaucoup de manquants", "many missing values"));
     if (st.aberrants) rem.push(Lg(st.aberrants + " valeur(s) aberrante(s)", st.aberrants + " outlier(s)"));
     if (c.decAmbigue) rem.push(Lg("séparateur décimal ambigu", "ambiguous decimal separator"));
@@ -7286,7 +7378,7 @@ function itgVueQualite() {
 }
 ajouterTraductions([["Colonne", "Column"], ["Type deviné", "Guessed type"], ["Renseignées", "Filled"], ["Étendue ou exemple", "Range or example"], ["Remarques", "Remarks"], ["nombre", "number"], ["texte", "text"], ["vide", "empty"],
   ["Rôle", "Role"], ["Nom affiché", "Display name"], ["Énergie", "Energy"], ["Unité du fichier", "Unit in the file"], ["Niveau", "Level"], ["Pourquoi", "Why"], ["Consommation", "Consumption"], ["Facteur influent", "Relevant variable"], ["Ignorer", "Ignore"],
-  ["R² ajusté", "Adjusted R²"], ["R² validé", "Validated R²"], ["Erreur type", "Typical error"], ["Données", "Data"], ["Intégration", "Integration"], ["Intégration d'un fichier de données", "Integrating a data file"]]);
+  ["Paramètre", "Parameter"], ["Coefficient", "Coefficient"], ["R² ajusté", "Adjusted R²"], ["R² validé", "Validated R²"], ["Erreur type", "Typical error"], ["Données", "Data"], ["Intégration", "Integration"], ["Intégration d'un fichier de données", "Integrating a data file"]]);
 /* Avis d'envoi propre au module : l'accord pour l'instruction d'une dérive ne couvre pas ce qui part d'ici. */
 function itgAvis() {
   const f = F(), n = itg.table.colonnes.length, k = ITG.exemples;
@@ -7340,24 +7432,40 @@ function itgVueCorr() {
       h("span", { class: "note" }, nc ? Lg(nc + " consommation(s), " + nfa + " facteur(s).", nc + " consumption(s), " + nfa + " variable(s).") : itgF("Impossible : aucune colonne n'a le rôle de consommation.", "Not possible: no column has the consumption role."))));
 }
 /* Résultat des modèles : étape 4, puis compte rendu après chargement. */
+/* Fiche « Situation énergétique de référence » d'une consommation : équation, paramètres et leur t, performance, validation, période.
+   Un modèle enregistré avant cette fiche (sans erreur hors calage) garde l'ancien affichage, plus court. */
+function itgFiche(m) {
+  const r = v => v == null ? "–" : nf(v, 2), pasDe = NOM_PAS[Object.keys(RANG)[m.pas]], al = [];
+  const pourquoi = c => "« " + c.nom + " » (r = " + r(c.r) + Lg(" : ", ": ") + itgMessage(["m_" + c.motif]) + ")";
+  if (!m.coefs.length) al.push(Lg("aucun facteur retenu : la référence est la moyenne des consommations", "no variable kept: the baseline is the mean consumption"));
+  if (m.aberrants) al.push(Lg(m.aberrants + " valeur(s) aberrante(s) par rapport au modèle, hors calage", m.aberrants + " outlier(s) against the model, left out of the fit"));
+  if (m.rho > 0.3) al.push(Lg("les écarts se suivent d'une période à l'autre (ρ = " + r(m.rho) + ") : les t sont corrigés, et l'incertitude d'un total est plus large que pour des écarts indépendants", "gaps carry over from one period to the next (ρ = " + r(m.rho) + "): the t values are corrected, and the uncertainty of a total is wider than for independent gaps"));
+  const plis = m.plis ? Lg(...({ mois: ["un mois", "a month"], bloc: ["un bloc de dates", "a block of dates"], point: ["une période", "a period"] })[m.plis.genre]) : null;
+  const perf = m.hors == null ? null : h("div", { class: "itg-perf" },
+    Lg("R² " + r(m.r2) + " · R² ajusté " + r(m.r2a) + " · CV(RMSE) " + fmtPct(m.cvrmse) + " · hors calage, sur " + plis + " non vu : " + fmtPct(m.hors) + " (moyenne seule : " + fmtPct(m.horsNul) + ")",
+      "R² " + r(m.r2) + " · adjusted R² " + r(m.r2a) + " · CV(RMSE) " + fmtPct(m.cvrmse) + " · out of sample, on " + plis + " not seen: " + fmtPct(m.hors) + " (mean only: " + fmtPct(m.horsNul) + ")"));
+  const cadre = m.hors == null ? null : h("div", { class: "itg-pli" },
+    Lg("Calage du " + fmtDate(m.debut) + " au " + fmtDate(m.fin) + ", " + nf(m.n, 0) + " points, pas : " + pasDe + ". " + nf(m.testes, 0) + " combinaison(s) de facteurs essayée(s), validées sur " + m.plis.n + " pli(s). Autocorrélation des écarts ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + ".",
+      "Fitted from " + isoJour(m.debut) + " to " + isoJour(m.fin) + ", " + nf(m.n, 0) + " points, step: " + M(pasDe) + ". " + nf(m.testes, 0) + " combination(s) of variables tried, validated on " + m.plis.n + " fold(s). Autocorrelation of gaps ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + "."));
+  const params = m.coefs.length ? itgTable(["Paramètre", "Coefficient", h("span", { class: "itg-min" }, "t"), h("span", { class: "itg-min" }, itgF("t corrigé", "corrected t")), h("span", { class: "itg-min" }, "r")],
+    [[itgF("Constante", "Constant"), itgNb(m.c), "", "", ""]].concat(m.coefs.map(c => [itgBrut(c.nom), itgNb(c.b), nf(c.t, 1), c.tc == null ? "–" : nf(c.tc, 1), r(c.r)]))) : null;
+  return h("li", { class: "itg-fiche" }, h("b", null, itgBrut(m.nom)), h("span", { class: "itg-eq" }, Lg(" (kWh par " + pasDe + ") = ", " (kWh per " + M(pasDe) + ") = ") + itgNb(m.c) + m.coefs.map(c => (c.b < 0 ? " − " : " + ") + itgNb(Math.abs(c.b)) + " × « " + c.nom + " »").join("")),
+    params, perf, cadre,
+    m.coefs.length ? h("div", { class: "itg-pli" }, Lg("Retenus : ", "Kept: ") + m.coefs.map(c => "« " + c.nom + " »").join(" ; ")) : null,
+    m.ecartes.length ? h("div", { class: "itg-pli" }, Lg("Écartés : ", "Left out: ") + m.ecartes.map(pourquoi).join(" ; ")) : null,
+    al.length ? h("div", { class: "note attention" }, al.join(" ; ") + ".") : null);
+}
 function itgVueModeles(ms) {
-  const r = v => v == null ? "–" : nf(v, 2), pasDe = m => NOM_PAS[Object.keys(RANG)[m.pas]];
-  const fact = c => "« " + c.nom + " » (r = " + r(c.r) + (c.t != null ? ", t = " + nf(c.t, 1) : Lg(" : ", ": ") + itgMessage(["m_" + c.motif])) + ")";
+  const r = v => v == null ? "–" : nf(v, 2);
   return [itgTable(["Consommation", "Niveau", "Points", "R²", "R² ajusté", "R² validé", "Erreur type"],
       ms.map(m => [itgBrut(m.nom), itgBrut(m.niveau + ", " + m.energie), String(m.n), m.coefs.length ? r(m.r2) : "–", r(m.r2a), r(m.q2), m.err[m.pas] == null ? "–" : "± " + fmtPct(m.err[m.pas])])),
-    h("ul", { class: "itg-points" }, ms.map(m => {
-      const al = [];
-      if (!m.coefs.length) al.push(Lg("aucun facteur retenu : la référence est la moyenne des consommations", "no variable kept: the baseline is the mean consumption"));
-      if (m.aberrants) al.push(Lg(m.aberrants + " valeur(s) aberrante(s) par rapport au modèle, hors calage", m.aberrants + " outlier(s) against the model, left out of the fit"));
-      return h("li", null, h("b", null, itgBrut(m.nom)), h("span", { class: "itg-eq" }, Lg(" (kWh par " + pasDe(m) + ") = ", " (kWh per " + M(pasDe(m)) + ") = ") + itgNb(m.c) + m.coefs.map(c => (c.b < 0 ? " − " : " + ") + itgNb(Math.abs(c.b)) + " × « " + c.nom + " »").join("")),
-        m.coefs.length ? h("div", null, Lg("Retenus : ", "Kept: ") + m.coefs.map(fact).join(" ; ")) : null, m.ecartes.length ? h("div", null, Lg("Écartés : ", "Left out: ") + m.ecartes.map(fact).join(" ; ")) : null,
-        al.length ? h("div", { class: "note attention" }, al.join(" ; ") + ".") : null);
-    })),
+    h("h4", { class: "itg-sref" }, itgF("Situation énergétique de référence, par consommation", "Energy baseline, per consumption")),
+    h("ul", { class: "itg-points itg-fiches" }, ms.map(itgFiche)),
     h("div", { class: "note attention" }, itgF("Une corrélation n'est pas une cause : modèles à faire relire par une personne qui connaît le site.", "A correlation is not a cause: models to be reviewed by someone who knows the site.")),
     repli("itg-methode", null,
-    h("div", { class: "note" }, Lg("Méthode : moindres carrés, au pas du fichier. Un facteur n'entre que s'il gagne " + nf(ITG.gain, 2) + " de R² ajusté, si son coefficient se distingue de zéro (|t| ≥ " + ITG.t + "), s'il améliore le R² validé et s'il ne double pas un facteur retenu ; un facteur au plus pour " + ITG.parFacteur + " points, " + ITG.maxFacteurs + " en tout. r : corrélation simple. R² validé : chaque point est prédit par un modèle calé sans lui. Erreur type : écart-type robuste de l'écart relatif entre réel et référence, qui fixe le tunnel et le z des dérives.",
-      "Method: least squares, at the file's time step. A variable enters only if it gains " + nf(ITG.gain, 2) + " of adjusted R², if its coefficient differs from zero (|t| ≥ " + ITG.t + "), if it improves validated R² and if it does not duplicate a kept variable; at most one variable per " + ITG.parFacteur + " points, " + ITG.maxFacteurs + " in all. r: simple correlation. Validated R²: each point is predicted by a model fitted without it. Typical error: robust standard deviation of the relative gap between actual and baseline; it sets the band and the z of drifts.")),
-      h("div", { class: "note attention" }, itgF("Limites : une corrélation n'est pas une cause. Calage sur toute la période du fichier, dérives comprises ; R² validé optimiste pour des séries temporelles ; ni saison ni changement de régime ; un zéro est lu comme une absence de donnée. À faire relire par une personne qui connaît le site.", "Limits: a correlation is not a cause. Fitted on the whole period of the file, drifts included; validated R² is optimistic for time series; no season, no regime change; a zero is read as missing data. Have someone who knows the site review them.")))];
+    h("div", { class: "note" }, Lg("Méthode : moindres carrés, au pas du fichier. Toutes les combinaisons de facteurs candidats sont essayées (" + ITG.maxCandidats + " candidats au plus ; un facteur au plus pour " + ITG.parFacteur + " points, " + ITG.maxFacteurs + " en tout). Une combinaison est admise si chaque coefficient se distingue de zéro (|t| ≥ " + ITG.t + ", t corrigé quand les écarts se suivent d'une période à l'autre : t × √((1 − ρ)/(1 + ρ))) et si deux facteurs ne se doublent pas (|r| ≤ " + nf(ITG.colin, 1) + "). Elle est notée par son erreur hors calage : chaque mois est prédit, point par point, par un modèle calé sans lui (le CV(RMSE) sur des mois non vus). Est retenue la combinaison la plus simple à " + nf(ITG.tolerance * 100, 0) + " % près de la meilleure erreur. Un point n'est écarté du calage que si le modèle calé sur tous les points ne l'explique pas (écart de plus de 5 écarts-types robustes) : un jour d'arrêt que les facteurs expliquent reste. r : corrélation simple. R² validé : chaque point est prédit par un modèle calé sans lui. CV(RMSE) : écart-type des écarts rapporté à la consommation moyenne. Erreur type : écart-type robuste de l'écart relatif entre réel et référence, qui fixe le tunnel et le z des dérives.",
+      "Method: least squares, at the file's time step. Every combination of candidate variables is tried (" + ITG.maxCandidats + " candidates at most; at most one variable per " + ITG.parFacteur + " points, " + ITG.maxFacteurs + " in all). A combination is admitted if each coefficient differs from zero (|t| ≥ " + ITG.t + ", t corrected when gaps carry over from one period to the next: t × √((1 − ρ)/(1 + ρ))) and if no two variables duplicate each other (|r| ≤ " + nf(ITG.colin, 1) + "). It is scored by its out-of-sample error: each month is predicted, point by point, by a model fitted without it (the CV(RMSE) on unseen months). The simplest combination within " + nf(ITG.tolerance * 100, 0) + "% of the best error is kept. A point is left out of the fit only if the model fitted on all points does not explain it (gap above 5 robust standard deviations): a shutdown day the variables explain stays. r: simple correlation. Validated R²: each point is predicted by a model fitted without it. CV(RMSE): standard deviation of the gaps relative to mean consumption. Typical error: robust standard deviation of the relative gap between actual and baseline; it sets the band and the z of drifts.")),
+      h("div", { class: "note attention" }, itgF("Limites : une corrélation n'est pas une cause. Calage sur toute la période du fichier, dérives comprises ; ni saison ni changement de régime ; la correction des t suppose des écarts liés d'une période à la suivante seulement ; un zéro de consommation est lu comme une absence de donnée. À faire relire par une personne qui connaît le site.", "Limits: a correlation is not a cause. Fitted on the whole period of the file, drifts included; no season, no regime change; the t correction assumes gaps linked from one period to the next only; a zero consumption is read as missing data. Have someone who knows the site review them.")))];
 }
 function itgVueRapport() {
   const R = itg.rapport, n = nf(R.lignes, 0), k = R.modeles.length, m = itgMoteur(R.moteur, R.corrige);
@@ -7505,7 +7613,7 @@ function accJeu(langue) {
       c(N.siteGaz, N.gaz, "Site", siteG), c(N.chauffe, N.gaz, "UES", S.chauffe), c(N.four, N.gaz, "UES", S.four), c(N.eau, N.gaz, "UES", S.eau)] };
 }
 
-/* Grilles lues par calculer() : les modèles sont calés par le module Intégration (itgModele : moindres carrés, facteurs choisis pas à pas,
+/* Grilles lues par calculer() : les modèles sont calés par le module Intégration (itgModele : moindres carrés, facteurs choisis par recherche exhaustive,
    semaines aberrantes écartées, erreur type à chaque pas) sur la seule année de référence, puis écrits par itgGrilles. */
 function accGrilles(langue) {
   if (typeof itgModele !== "function" || typeof itgGrilles !== "function") throw new Error(Lg("Le module Intégration, qui cale les modèles, est absent de cette page.", "The Integration module, which fits the models, is missing from this page."));
