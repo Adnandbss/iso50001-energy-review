@@ -14,6 +14,7 @@ const PREV = {
   minPoints: 12,   // périodes comparées qu'il faut pour mesurer une erreur
   minOrigines: 6,   // prévisions passées qu'il faut pour un test rétrospectif
   minEcheance: { day: 7, week: 4, month: 1 },   // échéance la plus courte qui mérite un test
+  espacement: { day: 7, week: 1, month: 1 },   // test rétrospectif : une origine toutes les 7 au pas journalier (des centaines restent ; chaque origine recale un modèle)
   ecartNet: 0.1,   // en dessous de 10 % d'écart d'erreur, les deux méthodes sont dites équivalentes
   cible: [0.25, 4],   // un objectif n'est comparé que s'il vaut entre 0,25 et 4 fois la consommation habituelle
   recal: { min: 20, origines: 5 }   // fourchette recalibrée : au moins 20 prévisions passées comparées, venant d'au moins 5 dates de départ
@@ -93,6 +94,8 @@ function prevLibelle(pas, t) {
 }
 const prevAn = t => new Date(t).getUTCFullYear();
 const prevJourAn = t => (t - Date.UTC(prevAn(t), 0, 1)) / JOUR;
+/* Jour de l'année de chaque ligne du classeur, calculé une fois par classeur chargé. */
+function prevJoursAn() { const m = etat.modele; if (!prevMemo.joursAn) prevMemo.joursAn = Float64Array.from(m.dates, prevJourAn); return prevMemo.joursAn; }
 /* Poids d'une ligne de l'historique pour une période à prévoir : 1 à la même place dans l'année, puis décroissant jusqu'à 0 hors de la fenêtre. */
 function prevPoids(pas, tCible, tLigne) {
   let d = Math.abs(prevJourAn(tCible) - prevJourAn(tLigne));
@@ -109,9 +112,10 @@ function prevQuantile(paires, q) {   // paires [valeur, poids] : quantile pondé
   }
   return p[p.length - 1][0];
 }
-function prevLigne(lignes, t, tolJours) {   // parmi ces lignes, la plus proche d'une date, dans la tolérance ; -1 sinon
-  const d = etat.modele.dates; let mieux = -1, e = tolJours * JOUR;
-  for (const j of lignes) { const x = Math.abs(d[j] - t); if (x <= e) { e = x; mieux = j; } }
+function prevLigne(lignes, t, tolJours) {   // parmi ces lignes (triées par date), la plus proche d'une date, dans la tolérance ; -1 sinon
+  const d = etat.modele.dates; let mieux = -1, e = tolJours * JOUR, a = 0, b = lignes.length;
+  while (a < b) { const c = (a + b) >> 1; if (d[lignes[c]] < t - e) a = c + 1; else b = c; }   // première ligne dans la tolérance : recherche par dichotomie
+  for (let i = a; i < lignes.length && d[lignes[i]] <= t + e; i++) { const x = Math.abs(d[lignes[i]] - t); if (x <= e) { e = x; mieux = lignes[i]; } }
   return mieux;
 }
 function prevObs(sr) {   // lignes où la série a une consommation, dans l'ordre du temps, relevés aberrants exclus
@@ -183,11 +187,20 @@ function prevPrevoir(sr, o, n, avecDerive, mod) {
   if (rel.length >= PREV.minPoints) out.sigmaMesure = prevQuantile(rel, PREV.niveau) / PREV.z;
   if (out.sigmaClasseur != null || out.sigmaMesure != null) out.sigma = Math.max(out.sigmaClasseur || 0, out.sigmaMesure || 0);
   if (avecDerive) { out.derive = prevDerive(sr, o, mod ? refs : null); if (out.derive.pct != null) out.facteur = Math.max(0, 1 + out.derive.pct); }
+  // Les analogues rangés par jour de l'année : pour une date à prévoir, seuls ceux qui tombent dans la fenêtre du calendrier ont un poids,
+  // on ne parcourt qu'eux, dans l'ordre des lignes (sommes et quantiles identiques à un parcours complet).
+  const JA = prevJoursAn(), seaux = new Map(), demi = Math.ceil(PREV.jours[pas] * (PREV.voisins[pas] + 1)) + 1;
+  for (const j of analogues) { const b = Math.floor(JA[j]); if (!seaux.has(b)) seaux.set(b, []); seaux.get(b).push(j); }
+  const fenetre = t => { const c = Math.floor(prevJourAn(t)), vus = new Set(), js = [];
+    for (let b = c - demi; b <= c + demi; b++) { const k = ((b % 366) + 366) % 366; if (vus.has(k)) continue; vus.add(k); const l = seaux.get(k); if (l) js.push(...l); }
+    return js.sort((a, b) => a - b); };
+  const largeur = PREV.jours[pas] * (PREV.voisins[pas] + 1);
   for (let k = 1; k <= n; k++) {
-    const t = prevDate(pas, tO, k), paires = [], x = e.c1.map(() => 0);
+    const t = prevDate(pas, tO, k), paires = [], x = e.c1.map(() => 0), jt = prevJourAn(t);
     let poids = 0, moyenne = 0;
-    for (const j of analogues) {
-      const w = prevPoids(pas, t, m.dates[j]);
+    for (const j of fenetre(t)) {
+      let dj = Math.abs(jt - JA[j]); if (dj > 182.625) dj = 365.25 - dj;
+      const w = Math.max(0, 1 - dj / largeur);                      // même poids que prevPoids, jours de l'année déjà calculés
       if (!(w > 0)) continue;
       const v = prevModele(e, L.X[j], t, true);
       paires.push([v, w]); poids += w; moyenne += w * v;
@@ -236,8 +249,16 @@ function prevRecaler(sr, o) {
   if (prevMemo.recalages.has(cle)) return prevMemo.recalages.get(cle);
   const tO = m.dates[o], ab = periodesAberrantes(sr), lignes = m.dates.map((t, j) => j).filter(j => m.dates[j] <= tO).sort((a, b) => m.dates[a] - m.dates[b]);
   const J = { dates: lignes.map(j => m.dates[j]), consos: [], facteurs: m.facteurs.map(f => ({ nom: f.nom, v: lignes.map(j => f.valeurs[j]) })) };
+  // Le choix des facteurs (recherche exhaustive, coûteuse) est refait une fois par mois civil, avec les seules données connues à la première origine du mois ;
+  // aux autres origines du mois, les coefficients sont recalés sur ce choix. Le test reste honnête : rien n'est lu au-delà de l'origine.
+  const d = new Date(tO), mois = sr.nom + "|" + (d.getUTCFullYear() * 12 + d.getUTCMonth());
+  if (!prevMemo.choix) prevMemo.choix = new Map();
   let M = null, r = null;
-  try { M = itgModele({ nom: sr.nom, energie: sr.energie, niveau: sr.groupe === "site" ? "Site" : "UES", y: lignes.map(j => sr.conso[j] == null || ab.has(j) ? null : sr.conso[j] / 1000) }, J); } catch (e) { M = null; }
+  try {
+    const S = { nom: sr.nom, energie: sr.energie, niveau: sr.groupe === "site" ? "Site" : "UES", y: lignes.map(j => sr.conso[j] == null || ab.has(j) ? null : sr.conso[j] / 1000) };
+    if (prevMemo.choix.has(mois)) M = itgModele(S, J, null, prevMemo.choix.get(mois));
+    else { M = itgModele(S, J); prevMemo.choix.set(mois, M.coefs.map(c => c.nom)); }
+  } catch (e) { M = null; }
   if (M && M.n >= PREV.minPoints) {
     const e = { b1: M.c, c1: m.facteurs.map(f => { const c = M.coefs.find(x => x.nom === f.nom); return c ? c.b : 0; }), b2: 0, c2: m.facteurs.map(() => 0), saisonnier: false, saisons: [] };
     r = { e, err: M.err[RANG[sr.pas]], ref: m.dates.map((t, j) => t <= tO && sr.conso[j] != null ? prevModele(e, L.X[j], t, false) : null) };
@@ -299,7 +320,7 @@ function prevRecalibrer(P, R) {
 }
 
 /* ---- Test rétrospectif à origine glissante ----
-   Pour chaque origine possible, on prévoit les périodes suivantes avec les seules données connues à cette date, puis on compare au réel.
+   Pour chaque origine (toutes au pas hebdomadaire ou mensuel, une sur 7 au pas journalier), on prévoit les périodes suivantes avec les seules données connues à cette date, puis on compare au réel.
    L'échéance testée est la plus longue, jusqu'à nVoulu, pour laquelle il reste au moins PREV.minOrigines origines. */
 function prevRetro(sr, nVoulu, avecDerive) {
   prevLecture();
@@ -310,7 +331,8 @@ function prevRetro(sr, nVoulu, avecDerive) {
   prevMemo.retros.set(cle, R);
   if (obs.length < 2) return R;
   const tFin = m.dates[obs[obs.length - 1]], cand = [];
-  for (const o of obs.slice(0, -1)) {
+  const origines = obs.slice(0, -1), pasO = PREV.espacement[pas] || 1;
+  for (const o of origines.filter((x, i) => (origines.length - 1 - i) % pasO === 0)) {   // la dernière origine est toujours gardée
     let reste = 0;
     while (reste < nVoulu && prevDate(pas, m.dates[o], reste + 1) <= tFin + tol * JOUR) reste++;
     const mod = recale ? prevRecaler(sr, o) : null;
