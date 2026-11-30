@@ -661,8 +661,9 @@ function itgChercher(y, xs, dates, kmax) {
   const motifs = xs.map((v, j) => { if (S.includes(j + 1)) return null; if (!cols[j + 1]) return "gain"; const r = evaluer(S.concat(j + 1)); return r.cause || "gain"; });
   return { choix: S.map(j => j - 1), E: choix ? choix.E : Enul, Enul, testes, plis: { genre: P.genre, n: P.n }, motifs };
 }
-/* Choix des facteurs d'une consommation par itgChercher, puis calage final sur toutes les lignes complètes pour les facteurs retenus. */
-function itgCaler(s, J, ok) {
+/* Choix des facteurs d'une consommation par itgChercher, puis calage final sur toutes les lignes complètes pour les facteurs retenus.
+   fixe : noms de facteurs imposés (pas de recherche) ; sert au test rétrospectif de la Prévision, qui ne refait le choix qu'une fois par mois. */
+function itgCaler(s, J, ok, fixe) {
   const lignes = []; ok.forEach((b, i) => { if (b) lignes.push(i); });
   const cands = J.facteurs.map(f => ({ f, nom: f.nom, motif: lignes.filter(i => f.v[i] != null).length < ITG.dispo * lignes.length ? "manque" : "gain", r: null }));
   const communs = lignes.filter(i => cands.every(c => c.motif === "manque" || c.f.v[i] != null)), y = communs.map(i => s.y[i]), n = y.length;
@@ -671,7 +672,8 @@ function itgCaler(s, J, ok) {
   // au-delà de ITG.maxCandidats, seuls les plus corrélés à la consommation sont essayés
   let essais = cands.filter(c => c.motif === "gain");
   if (essais.length > ITG.maxCandidats) { const tri = essais.slice().sort((a, b) => Math.abs(b.r) - Math.abs(a.r)); tri.slice(ITG.maxCandidats).forEach(c => { c.motif = "trop"; }); essais = essais.filter(c => c.motif === "gain"); }
-  const R = kmax ? itgChercher(y, essais.map(c => c.x), communs.map(i => J.dates[i]), kmax) : { choix: [], E: null, Enul: null, testes: 0, plis: null, motifs: [] }, choisis = R.choix.map(k => essais[k]);
+  const R = fixe ? { choix: essais.map((c, k) => fixe.includes(c.nom) ? k : -1).filter(k => k >= 0).slice(0, kmax), E: null, Enul: null, testes: 0, plis: null, motifs: [] }
+    : kmax ? itgChercher(y, essais.map(c => c.x), communs.map(i => J.dates[i]), kmax) : { choix: [], E: null, Enul: null, testes: 0, plis: null, motifs: [] }, choisis = R.choix.map(k => essais[k]);
   essais.forEach((c, k) => { if (!choisis.includes(c)) c.motif = !kmax ? "peu" : choisis.length >= kmax ? "max" : R.motifs[k] || "gain"; });
   // calage final sur toutes les lignes complètes
   const finales = lignes.filter(i => choisis.every(c => c.f.v[i] != null)), yf = finales.map(i => s.y[i]), F2 = itgMco(yf, choisis.map(c => finales.map(i => c.f.v[i]))) || itgMco(y, []);
@@ -680,24 +682,37 @@ function itgCaler(s, J, ok) {
   let dw = null; if (se > 0) { dw = 0; for (let i = 1; i < ecarts.length; i++) dw += (ecarts[i] - ecarts[i - 1]) ** 2; dw /= se; }
   return { F2, choisis, cands, kmax, ref, diag: { E: R.E, Enul: R.Enul, testes: R.testes, plis: R.plis, rho, dw, k: itgCorrT(rho), debut: finales.length ? J.dates[finales[0]] : null, fin: finales.length ? J.dates[finales[finales.length - 1]] : null } };
 }
+/* Clés de semaine ISO, de mois et d'année de chaque date, calculées une fois par tableau de dates (le test rétrospectif de la Prévision recale des centaines de fois). */
+const itgMemoCles = new Map();   // date (ms) -> [semaine ISO, mois, année]
+function itgClesPeriodes(dates) {
+  const s = [], mo = [], an = [];
+  for (const t of dates) {
+    let k = itgMemoCles.get(t);
+    if (!k) { const d = new Date(t), w = semaineISO(t); k = [w.an * 100 + w.sem, d.getUTCFullYear() * 12 + d.getUTCMonth(), d.getUTCFullYear()]; itgMemoCles.set(t, k); }
+    s.push(k[0]); mo.push(k[1]); an.push(k[2]);
+  }
+  return [null, s, mo, an];
+}
 /* Modèle d'une consommation : valeurs aberrantes, calage, erreur type à chaque pas. */
-function itgModele(s, J) {
-  const base = s.y.map(v => v != null && v !== 0); // zéro = pas de donnée, comme calculer()
+function itgModele(s, J, P, fixe) {
+  // zéro = pas de donnée, comme calculer() ; hors de la période de référence, la ligne ne sert pas au calage (P : { debut, fin }, ou null pour tout le fichier)
+  const base = s.y.map((v, i) => v != null && v !== 0 && (!P || (J.dates[i] >= P.debut && J.dates[i] < P.fin + JOUR)));
   // Un jour de consommation extrême (arrêt, pointe) reste dans le calage : c'est souvent lui que les facteurs expliquent.
   // N'est écarté qu'un point que le modèle calé sur tous les points n'explique pas : écart au-delà de 5 écarts-types robustes.
-  let ok = base, M = itgCaler(s, J, base);
+  let ok = base, M = itgCaler(s, J, base, fixe);
   const res = s.y.map((v, i) => base[i] && M.ref[i] != null ? Math.abs(v - M.ref[i]) : null), tri = res.filter(v => v != null).sort((a, b) => a - b), sigma = 1.4826 * tri[tri.length >> 1];
-  if (sigma > 1e-9 * Math.abs(M.F2.moy) && res.some(v => v > 5 * sigma)) { ok = base.map((b, i) => b && !(res[i] > 5 * sigma)); M = itgCaler(s, J, ok); }
+  if (sigma > 1e-9 * Math.abs(M.F2.moy) && res.some(v => v > 5 * sigma)) { ok = base.map((b, i) => b && !(res[i] > 5 * sigma)); M = itgCaler(s, J, ok, fixe); }
   const F2 = M.F2, k = M.choisis.length;
   // erreur type (« Err modele » du WIKI) : écart-type robuste de l'écart relatif, 1,4826 × médiane ; les dérives ne gonflent pas le tunnel
   const pts = J.dates.filter((t, i) => base[i]), ec = pts.slice(1).map((t, i) => (t - pts[i]) / JOUR).sort((a, b) => a - b), med = ec.length ? ec[Math.floor(ec.length / 2)] : 1;
   const pas = med <= 1.5 ? 0 : med <= 10 ? 1 : 2, err = [null, null, null, null];
   let natif = null, nNatif = 0;
+  const cles = itgClesPeriodes(J.dates);
   for (let r = pas; r < 4; r++) {
     const R = new Map(), X = new Map(), rel = [];
     J.dates.forEach((t, i) => {
       if (!ok[i] || M.ref[i] == null) return;
-      const d = new Date(t), w = semaineISO(t), cle = r === 0 ? t : r === 1 ? w.an * 100 + w.sem : r === 2 ? d.getUTCFullYear() * 12 + d.getUTCMonth() : d.getUTCFullYear();
+      const cle = r === 0 ? t : cles[r][i];
       R.set(cle, (R.get(cle) || 0) + M.ref[i]); X.set(cle, (X.get(cle) || 0) + s.y[i]);
     });
     for (const [cle, v] of R) if (v > 0) rel.push(Math.abs(X.get(cle) - v) / v);
@@ -709,10 +724,11 @@ function itgModele(s, J) {
   const D = M.diag;
   // La référence glisse-t-elle d'une année à l'autre ? Écart moyen (réel − référence) ÷ référence, par année civile d'au moins 90 points.
   const parAn = new Map();
-  J.dates.forEach((t, i) => { if (!ok[i] || M.ref[i] == null) return; const a = new Date(t).getUTCFullYear(), g = parAn.get(a) || [0, 0, 0]; g[0] += s.y[i] - M.ref[i]; g[1] += M.ref[i]; g[2]++; parAn.set(a, g); });
+  J.dates.forEach((t, i) => { if (!(P ? s.y[i] != null && s.y[i] !== 0 : ok[i]) || M.ref[i] == null) return; const a = new Date(t).getUTCFullYear(), g = parAn.get(a) || [0, 0, 0]; g[0] += s.y[i] - M.ref[i]; g[1] += M.ref[i]; g[2]++; parAn.set(a, g); });
   const ans = [...parAn].filter(([a, g]) => g[2] >= 90 && g[1] > 0).map(([a, g]) => ({ an: a, ecart: g[0] / g[1] })).sort((x, y) => x.an - y.an);
   const glisse = ans.length >= 2 && Math.max(...ans.map(x => x.ecart)) - Math.min(...ans.map(x => x.ecart)) >= ITG.glissement ? ans : null;
-  return { nom: s.nom, glisse, energie: s.energie, niveau: s.niveau, n: F2.n, c: F2.c, pas, err, aberrants: base.filter((b, i) => b && !ok[i]).length, r2: k ? F2.r2 : 0, r2a: k ? F2.r2a : null, q2: k ? F2.q2 : null,
+  const suivi = P ? { debut: J.dates[0], fin: J.dates[J.dates.length - 1] } : null;
+  return { nom: s.nom, glisse, suivi, energie: s.energie, niveau: s.niveau, n: F2.n, c: F2.c, pas, err, aberrants: base.filter((b, i) => b && !ok[i]).length, r2: k ? F2.r2 : 0, r2a: k ? F2.r2a : null, q2: k ? F2.q2 : null,
     rmse: F2.s, cvrmse: F2.moy ? F2.s / Math.abs(F2.moy) : null, hors: D.E, horsNul: D.Enul, testes: D.testes, plis: D.plis, rho: D.rho, dw: D.dw, debut: D.debut, fin: D.fin,
     coefs: M.choisis.map((c, j) => ({ nom: c.nom, b: F2.b[j], t: F2.t[j], tc: F2.t[j] * D.k, r: c.r })), ecartes: M.cands.filter(c => !M.choisis.includes(c)).map(c => ({ nom: c.nom, r: c.r, motif: c.motif })) };
 }
@@ -743,12 +759,13 @@ function itgGrilles(J, modeles, rapport) {
 }
 function itgCalculer() {
   if (!itg.corr || !itg.corr.some(x => x.role === "consommation")) return;
-  itg.jeu = itgPreparer(); itg.modeles = itg.jeu.consos.map(s => itgModele(s, itg.jeu)); itgPeindre();
+  if (!itgPeriodeOk()) return;
+  itg.jeu = itgPreparer(); const P = itgPeriode(); itg.modeles = itg.jeu.consos.map(s => itgModele(s, itg.jeu, P)); itgPeindre();
 }
 function itgCharger() {
   const J = itg.jeu;
   if (!J || !itg.modeles) return;
-  const rapport = { fichier: itg.fichier.nom, quand: isoJour(Date.now()), moteur: itg.moteur, corrige: itg.corr.some(x => x.origine === "personne"), lignes: J.dates.length, facteurs: J.facteurs.length, avert: itg.table.avert, modeles: itg.modeles };
+  const rapport = { fichier: itg.fichier.nom, quand: isoJour(Date.now()), moteur: itg.moteur, corrige: itg.corr.some(x => x.origine === "personne"), lignes: J.dates.length, facteurs: J.facteurs.length, avert: itg.table.avert, modeles: itg.modeles, periode: itgPeriode() };
   itg.garder = true; itg.erreur = null;
   try { charger(itgGrilles(J, itg.modeles, rapport), false, itg.fichier.nom, null); }
   catch (e) { console.error(e); itg.garder = false; itg.erreur = itgErr(e); itgPeindre(); }
@@ -757,7 +774,7 @@ function itgCharger() {
 /* ---- Ouverture d'un fichier ---- */
 function itgVider(garde) {
   if (itg.arret) itg.arret.abort();
-  Object.assign(itg, { fichier: null, feuille: 0 }, garde, { table: null, corr: null, sig: [], refus: null, moteur: null, jeu: null, modeles: null, erreur: null, accord: false, enCours: false, arret: null });
+  Object.assign(itg, { fichier: null, feuille: 0 }, garde, { periode: null, table: null, corr: null, sig: [], refus: null, moteur: null, jeu: null, modeles: null, erreur: null, accord: false, enCours: false, arret: null });
 }
 async function itgChoisirFeuille(i) {
   const f = itg.fichier;
@@ -951,8 +968,53 @@ function itgVueCorr() {
     itg.sig.length ? [h("p", null, itgF("Contrôle de la proposition par la page :", "Check of the proposal by the page:")), itgPoints(itg.sig)] : null,
     h("p", null, Lg("Proposition de : " + itgMoteur(itg.moteur) + ". ", "Proposal from: " + itgMoteur(itg.moteur) + ". "), itgF("Corrigez : c'est vous qui décidez. Une consommation est une énergie par période, dans l'unité indiquée ; un sous-compteur n'est pas un facteur.", "Correct it: the decision is yours. A consumption is energy per period, in the stated unit; a sub-meter is not a variable.")),
     itgTable(["Colonne", "Rôle", "Nom affiché", "Énergie", "Unité du fichier", "Niveau", "Pourquoi"], lignes),
-    itgActions(h("button", { class: "btn principal", disabled: !nc || itg.enCours, onclick: itgCalculer }, itgF("Calculer les modèles de référence", "Compute the baseline models")),
+    itgVuePeriode(),
+    itgActions(h("button", { class: "btn principal", disabled: !nc || itg.enCours || !itgPeriodeOk(), onclick: itgCalculer }, itgF("Calculer les modèles de référence", "Compute the baseline models")),
       h("span", { class: "note" }, nc ? Lg(nc + " consommation(s), " + nfa + " facteur(s).", nc + " consumption(s), " + nfa + " variable(s).") : itgF("Impossible : aucune colonne n'a le rôle de consommation.", "Not possible: no column has the consumption role."))));
+}
+/* ---- Période de référence (ISO 50006) : les modèles sont calés sur elle, puis appliqués à tout le fichier ; ce qui suit est la période de suivi ---- */
+/* Choix proposés : tout le fichier ; les 12 premiers et les 12 derniers mois ; chaque année civile couverte de janvier à décembre (la moitié des périodes au moins) ; des dates choisies. */
+function itgPeriodes(T) {
+  const d = T.dates, n = d.length;
+  if (n < 2) return [];
+  const pasJ = T.pas === "day" ? 1 : T.pas === "week" ? 7 : 30.4375, attendu = 365 / pasJ, an = t => new Date(t).getUTCFullYear();
+  const plus12 = t => { const x = new Date(t); return Date.UTC(x.getUTCFullYear() + 1, x.getUTCMonth(), x.getUTCDate()) - JOUR; };
+  const moins12 = t => { const x = new Date(t); return Date.UTC(x.getUTCFullYear() - 1, x.getUTCMonth(), x.getUTCDate()) + JOUR; };
+  const o = [{ v: "tout", t: Lg("Tout le fichier (" + fmtDate(d[0]) + " – " + fmtDate(d[n - 1]) + ")", "Whole file (" + isoJour(d[0]) + " – " + isoJour(d[n - 1]) + ")"), debut: null, fin: null }];
+  if (d[n - 1] - d[0] > 400 * JOUR) {
+    o.push({ v: "premiers", t: Lg("12 premiers mois", "First 12 months"), debut: d[0], fin: plus12(d[0]) });
+    o.push({ v: "derniers", t: Lg("12 derniers mois", "Last 12 months"), debut: moins12(d[n - 1]), fin: d[n - 1] });
+    // une année civile est proposée si ses dates vont de janvier à décembre et couvrent au moins la moitié des périodes attendues
+    const ans = [...new Set(d.map(an))].filter(a => { const x = d.filter(t => an(t) === a); return x.length >= 0.5 * attendu && new Date(x[0]).getUTCMonth() === 0 && new Date(x[x.length - 1]).getUTCMonth() === 11; });
+    for (const a of ans) o.push({ v: "an" + a, t: Lg("Année " + a, "Year " + a), debut: Date.UTC(a, 0, 1), fin: Date.UTC(a, 11, 31) });
+  }
+  o.push({ v: "dates", t: Lg("Dates choisies…", "Chosen dates…"), debut: null, fin: null });
+  return o;
+}
+/* Période retenue : { debut, fin } en millisecondes, ou null pour tout le fichier. */
+function itgPeriode() {
+  const P = itg.periode;
+  if (!P || P.v === "tout") return null;
+  if (P.v === "dates") return P.debut != null && P.fin != null && P.debut <= P.fin ? { debut: P.debut, fin: P.fin } : null;
+  const o = itgPeriodes(itg.table).find(x => x.v === P.v);
+  return o ? { debut: o.debut, fin: o.fin } : null;
+}
+/* Assez de dates dans la période pour caler un modèle ? */
+const itgPointsPeriode = () => { const P = itgPeriode(), d = itg.table.dates; return P ? d.filter(t => t >= P.debut && t <= P.fin + JOUR - 1).length : d.length; };
+const itgPeriodeOk = () => !(itg.periode && itg.periode.v === "dates" && !itgPeriode()) && itgPointsPeriode() >= ITG.minPoints;
+function itgVuePeriode() {
+  const T = itg.table, O = itgPeriodes(T);
+  if (!O.length) return null;
+  const P = itg.periode || { v: "tout" }, changer = x => { itg.periode = x; itg.modeles = null; itgPeindre(); };
+  const jourDe = t => t == null ? "" : isoJour(t), lireJour = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  const champ = (cle, lib) => h("input", { type: "date", value: jourDe(P[cle]), min: jourDe(T.dates[0]), max: jourDe(T.dates[T.dates.length - 1]), "aria-label": lib, onchange: e => changer(Object.assign({}, P, { [cle]: lireJour(e.target.value) })) });
+  const n = itgPointsPeriode(), R = itgPeriode();
+  return h("div", { class: "itg-periode" },
+    h("div", { class: "filtres" }, filtre(itgF("Période de référence", "Baseline period"), liste(O.map(x => ({ v: x.v, t: x.t })), P.v, v => changer({ v, debut: P.debut != null ? P.debut : T.dates[0], fin: P.fin != null ? P.fin : T.dates[T.dates.length - 1] }))),
+      P.v === "dates" ? [filtre(itgF("Du", "From"), champ("debut", itgF("Début de la période de référence", "Start of the baseline period"))), filtre(itgF("Au", "To"), champ("fin", itgF("Fin de la période de référence", "End of the baseline period")))] : null),
+    h("p", { class: "note" }, R ? Lg(nf(n, 0) + " date(s) du fichier dans la période de référence. Les modèles y sont calés, puis appliqués à tout le fichier : le reste est la période de suivi, où se lisent les écarts et les dérives. L'ISO 50006 demande une période représentative, souvent 12 mois.", nf(n, 0) + " date(s) of the file in the baseline period. The models are fitted on it, then applied to the whole file: the rest is the reporting period, where gaps and drifts are read. ISO 50006 asks for a representative period, often 12 months.")
+      : itgF("Les modèles sont calés sur tout le fichier. Pour une référence au sens de l'ISO 50006, choisissez plutôt une période représentative, souvent 12 mois : le reste devient la période de suivi.", "The models are fitted on the whole file. For a baseline in the ISO 50006 sense, choose a representative period instead, often 12 months: the rest becomes the reporting period."),
+      n < ITG.minPoints ? h("b", null, Lg(" Trop peu de dates (" + n + ", il en faut " + ITG.minPoints + ").", " Too few dates (" + n + ", " + ITG.minPoints + " needed).")) : null));
 }
 /* Résultat des modèles : étape 4, puis compte rendu après chargement. */
 /* Verdict d'une référence, d'après le R² et le gain sur la moyenne seule en prévision de mois non vus (ISO 50006 : la référence doit être statistiquement valable).
@@ -976,7 +1038,9 @@ function itgFiche(m) {
   if (!m.coefs.length) al.push(Lg("aucun facteur retenu : la référence est la moyenne des consommations", "no variable kept: the baseline is the mean consumption"));
   if (m.aberrants) al.push(Lg(m.aberrants + " valeur(s) aberrante(s) par rapport au modèle, hors calage", m.aberrants + " outlier(s) against the model, left out of the fit"));
   const v = itgVerdict(m), verdict = v ? h("div", { class: "itg-verdict " + v.cle }, h("b", null, Lg(...v.titre)), " ", Lg(...v.texte)) : null;
-  if (m.glisse) al.push(Lg("la référence glisse d'une année à l'autre (" + m.glisse.map(x => x.an + " : " + fmtPct(x.ecart, true)).join(", ") + ") : un changement du site, un facteur statique au sens de l'ISO 50006, ou un facteur manquant ? Une période de référence de 12 mois représentatifs vaut mieux",
+  if (m.glisse && m.suivi) al.push(Lg("écart moyen du réel à la référence, par année : " + m.glisse.map(x => x.an + " : " + fmtPct(x.ecart, true)).join(", ") + " (proche de 0 sur la période de calage, par construction)",
+    "mean gap of actual use to the baseline, per year: " + m.glisse.map(x => x.an + ": " + fmtPct(x.ecart, true)).join(", ") + " (close to 0 over the fitting period, by construction)"));
+  else if (m.glisse) al.push(Lg("la référence glisse d'une année à l'autre (" + m.glisse.map(x => x.an + " : " + fmtPct(x.ecart, true)).join(", ") + ") : un changement du site, un facteur statique au sens de l'ISO 50006, ou un facteur manquant ? Une période de référence de 12 mois représentatifs vaut mieux",
     "the baseline drifts from one year to the next (" + m.glisse.map(x => x.an + ": " + fmtPct(x.ecart, true)).join(", ") + "): a change on the site, a static factor in the ISO 50006 sense, or a missing variable? A baseline period of 12 representative months is better"));
   if (m.rho > 0.3) al.push(Lg("les écarts se suivent d'une période à l'autre (ρ = " + r(m.rho) + ") : les t sont corrigés, et l'incertitude d'un total est plus large que pour des écarts indépendants", "gaps carry over from one period to the next (ρ = " + r(m.rho) + "): the t values are corrected, and the uncertainty of a total is wider than for independent gaps"));
   const plis = m.plis ? Lg(...({ mois: ["un mois", "a month"], bloc: ["un bloc de dates", "a block of dates"], point: ["une période", "a period"] })[m.plis.genre]) : null;
@@ -984,8 +1048,8 @@ function itgFiche(m) {
     Lg("R² " + r(m.r2) + " · R² ajusté " + r(m.r2a) + " · CV(RMSE) " + fmtPct(m.cvrmse) + " · hors calage, sur " + plis + " non vu : " + fmtPct(m.hors) + " (moyenne seule : " + fmtPct(m.horsNul) + ")",
       "R² " + r(m.r2) + " · adjusted R² " + r(m.r2a) + " · CV(RMSE) " + fmtPct(m.cvrmse) + " · out of sample, on " + plis + " not seen: " + fmtPct(m.hors) + " (mean only: " + fmtPct(m.horsNul) + ")"));
   const cadre = m.hors == null ? null : h("div", { class: "itg-pli" },
-    Lg("Calage du " + fmtDate(m.debut) + " au " + fmtDate(m.fin) + ", " + nf(m.n, 0) + " points, pas : " + pasDe + ". " + nf(m.testes, 0) + " combinaison(s) de facteurs essayée(s), validées sur " + m.plis.n + " pli(s). Autocorrélation des écarts ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + ".",
-      "Fitted from " + isoJour(m.debut) + " to " + isoJour(m.fin) + ", " + nf(m.n, 0) + " points, step: " + M(pasDe) + ". " + nf(m.testes, 0) + " combination(s) of variables tried, validated on " + m.plis.n + " fold(s). Autocorrelation of gaps ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + "."));
+    Lg("Calage du " + fmtDate(m.debut) + " au " + fmtDate(m.fin) + ", " + nf(m.n, 0) + " points, pas : " + pasDe + ". " + nf(m.testes, 0) + " combinaison(s) de facteurs essayée(s), validées sur " + m.plis.n + " pli(s). Autocorrélation des écarts ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + "." + (m.suivi ? " La référence est appliquée à tout le fichier, du " + fmtDate(m.suivi.debut) + " au " + fmtDate(m.suivi.fin) + " : hors de la période de calage, c'est le suivi." : ""),
+      "Fitted from " + isoJour(m.debut) + " to " + isoJour(m.fin) + ", " + nf(m.n, 0) + " points, step: " + M(pasDe) + ". " + nf(m.testes, 0) + " combination(s) of variables tried, validated on " + m.plis.n + " fold(s). Autocorrelation of gaps ρ = " + r(m.rho) + (m.dw != null ? ", Durbin-Watson " + r(m.dw) : "") + "." + (m.suivi ? " The baseline is applied to the whole file, from " + isoJour(m.suivi.debut) + " to " + isoJour(m.suivi.fin) + ": outside the fitting period, it is the reporting period." : "")));
   const params = m.coefs.length ? itgTable(["Paramètre", "Coefficient", h("span", { class: "itg-min" }, "t"), h("span", { class: "itg-min" }, itgF("t corrigé", "corrected t")), h("span", { class: "itg-min" }, "r")],
     [[itgF("Constante", "Constant"), itgNb(m.c), "", "", ""]].concat(m.coefs.map(c => [itgBrut(c.nom), itgNb(c.b), nf(c.t, 1), c.tc == null ? "–" : nf(c.tc, 1), r(c.r)]))) : null;
   return h("li", { class: "itg-fiche" }, h("b", null, itgBrut(m.nom)), h("span", { class: "itg-eq" }, Lg(" (kWh par " + pasDe + ") = ", " (kWh per " + M(pasDe) + ") = ") + itgNb(m.c) + m.coefs.map(c => (c.b < 0 ? " − " : " + ") + itgNb(Math.abs(c.b)) + " × « " + c.nom + " »").join("")),
