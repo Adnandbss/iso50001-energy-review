@@ -3,8 +3,6 @@
 .vit { --v-fond: #0E1512; --v-panneau: #151E19; --v-trait: #25332B; --v-clair: #EEF2EC; --v-doux: #B7C5BB; --v-muet: #9DB0A4; --v-vif: #C6F35E; --v-chaud: #F5A66B; --v-vert: #145C3F;
   --plan: #F5F6F1; --surface: #FFFFFF; --creux: #EEF1EA; --encre: #101713; --encre2: #56635B; --muet: #56635B; --bord: #DDE2D8; --axe: #C9D1C5; --voile: rgba(16, 23, 19, .05);
   --dsn-accent: #0E1512; --dsn-accent-texte: #145C3F; --dsn-accent-pale: #E9F0E4; --dsn-sur-accent: #FFFFFF; --dsn-ombre: none; --dsn-ombre-haute: none;
-  --f-texte: "Schibsted Grotesk", Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --f-mono: "Spline Sans Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: var(--plan); color: var(--encre); font: 16px/1.5 var(--f-texte); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vit { --plan: #0E1512; --surface: #131B17; --creux: #18221D; --encre: #E8EEE9; --encre2: #9DB0A4; --muet: #9DB0A4; --bord: #233029; --axe: #3A4A41; --voile: rgba(255, 255, 255, .06);
   --dsn-accent: #C6F35E; --dsn-accent-texte: #C6F35E; --dsn-accent-pale: #18221D; --dsn-sur-accent: #0E1512; --v-vert: #C6F35E; } }

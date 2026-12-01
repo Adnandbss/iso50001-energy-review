@@ -1,4 +1,4 @@
-/* Tests du module « Design » : direction « Signal » (jetons et contrastes), barre de question (démonstration, question libre, faux modèle, accord),
+/* Tests du module « Design » : direction « Courbe de charge » (jetons et contrastes, menu par intention, barre du haut), barre de question (démonstration, question libre, faux modèle, accord),
    gain « si on corrige » et colonne de gain du tableau, comparés aux calculs de la Prévision et de la projection.
    Lancer : python3 outillage/assembler.py assemble.html $(cat outillage/ordre-modules.txt) && node outillage/banc.js assemble.js idee-15-design/test.js */
 verifier.bavard = false;
@@ -13,12 +13,13 @@ verifier(couleurs.every(k => k in S) && Object.keys(S).every(k => k in C), "chaq
 const attendus = ["plan", "surface", "creux", "encre", "encre2", "muet", "grille", "axe", "bord", "voile", "signal", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "plus", "moins", "contexte", "neutre", "bon", "critique", "alerte",
   "dsn-accent", "dsn-accent-texte", "dsn-accent-pale", "dsn-vert", "dsn-vert-pale", "dsn-rouge", "dsn-rouge-pale", "dsn-halo"];
 verifier(attendus.every(k => k in C && k in S), "les variables des graphiques (--s1…--s8, --plus, --moins…) et du thème sont redéfinies dans les deux thèmes");
-verifier(C.plan === "#fcfcfd" && C["dsn-accent"] === "#2f62ee" && C.s1 === C["dsn-accent"] && S["dsn-accent"] === C["dsn-accent"], "« Signal » : fond presque blanc, un seul accent bleu (le même en sombre), première série à l'accent");
+verifier(C.plan === "#F5F6F1" && S.plan === "#0E1512" && C["dsn-accent"] === "#0E1512" && S["dsn-accent"] === "#C6F35E" && C["dsn-panneau"] === S["dsn-panneau"] && C.s1 === "#2f62ee" && S.s1 === "#4d7cff",
+  "« Courbe de charge » : fond clair teinté ou encre, accent encre en clair et vif en sombre, menu encre dans les deux thèmes ; la palette des séries ne change pas");
 const feuille = document.getElementById("dsn-theme"), tf = texteDe(feuille);
 verifier(feuille && feuille.parentNode === document.head && tf.includes("@media (prefers-color-scheme: dark)") && tf.includes("--s1:" + C.s1) && tf.includes("--s1:" + S.s1) && tf.includes("color-scheme:dark"), "feuille du thème posée dans la page, sombre selon prefers-color-scheme");
-verifier(/^Geist, -apple-system, BlinkMacSystemFont/.test(C["f-texte"]) && /^"Geist Mono", ui-monospace/.test(C["f-mono"]) && !/url\(|@import|https?:|@font-face/.test(tf), "Geist et Geist Mono, puis les polices du système ; la feuille du thème ne charge rien");
+verifier(/^"Schibsted Grotesk", -apple-system, BlinkMacSystemFont/.test(C["f-texte"]) && /^"Spline Sans Mono", ui-monospace/.test(C["f-mono"]) && !/url\(|@import|https?:|@font-face/.test(tf), "Schibsted Grotesk et Spline Sans Mono, puis les polices du système ; la feuille du thème ne charge rien");
 const surt = dsnSurtitre("derives");
-verifier(surt && surt.getAttribute("aria-hidden") === "true" && /^0\d · /.test(surt.textContent) && surt.textContent.endsWith(PAGES.find(g => g.pages.some(q => q[0] === "derives")).groupe) && dsnSurtitre("page-inconnue") === null, "surtitre numéroté : « 0N · groupe du menu », caché aux lecteurs d'écran");
+verifier(surt && surt.getAttribute("aria-hidden") === "true" && /^0\d · /.test(surt.textContent) && surt.textContent.endsWith(PAGES.find(g => g.pages.some(q => q[0] === "derives")).groupe) && dsnSurtitre("page-inconnue") === null, "repère « 0N · groupe du menu » : toujours disponible, caché aux lecteurs d'écran");
 const lum = x => { const c = x.replace("#", "").match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const couples = [["encre", "surface"], ["encre", "plan"], ["encre2", "surface"], ["encre2", "plan"], ["encre2", "creux"], ["encre2", "dsn-tete"], ["muet", "surface"], ["muet", "plan"], ["muet", "creux"],
@@ -31,7 +32,20 @@ for (const [nom, T] of [["clair", C], ["sombre", S]]) {
 }
 // marque et unité des tuiles
 rendre();
-verifier(trouver(app, n => n.classList.contains("marque"))[0] && trouver(app, n => n.classList.contains("dsn-logo")).length === 1, "la marque (jauge) est dans le menu latéral");
+verifier(trouver(app, n => n.classList.contains("marque"))[0] && trouver(app, n => n.classList.contains("dsn-logo")).length === 1, "la marque est dans le menu latéral");
+// menu rangé par intention, barre du haut
+verifier(PAGES.map(g => g.groupe).join() === "Piloter,Comprendre,Anticiper,Rendre compte,Données,Aide" && PAGES[0].pages.map(p => p[0]).join() === "ensemble,derives,horaires" && PAGES[1].pages.map(p => p[0]).join() === "site,ues,facteurs,graphiques,arbo",
+  "menu rangé par intention : piloter (vue d'ensemble, dérives, hors horaires), comprendre, anticiper, rendre compte, données, aide");
+const idsMenu = PAGES.flatMap(g => g.pages.map(p => p[0]));
+verifier(new Set(idsMenu).size === idsMenu.length && idsMenu.every(id => ONGLETS.some(o => o[0] === id)) && ["prevision", "simulateur", "revue", "evaluation", "itg", "guide"].every(id => idsMenu.includes(id)), "chaque page est au menu une seule fois, aucune n'est perdue (" + idsMenu.length + ")");
+aller("site");
+const haut = trouver(app, n => n.classList.contains("dsn-haut"))[0], entete = trouver(app, n => n.classList.contains("entete"))[0];
+verifier(haut && texteDe(haut).includes(etat.fichier) && texteDe(haut).includes("Suivi du site") && texteDe(haut).includes("Données jusqu'au " + fmtDate(etat.modele.fin)) && /relevés (journaliers|hebdomadaires|mensuels)/.test(texteDe(haut)),
+  "barre du haut : fichier / page, date des dernières données et pas des relevés");
+verifier(entete && trouver(entete, n => n.tagName === "H1").length === 1 && !trouver(app, n => n.classList.contains("dsn-surtitre")).length, "le titre de la page reste seul dans l'en-tête ; plus de surtitre numéroté");
+LANGUE = "en"; CACHE_TR.clear(); rendre();
+verifier(texteDe(trouver(app, n => n.classList.contains("dsn-haut"))[0]).includes("Data up to " + isoJour(etat.modele.fin)) && trouver(app, n => n.classList.contains("titre-groupe")).map(n => n.textContent).join() === "Steer,Understand,Anticipate,Report,Data,Help", "barre du haut et groupes du menu en anglais");
+LANGUE = "fr"; CACHE_TR.clear(); rendre();
 const u = dsnUnite("5,41 GWh");
 verifier(Array.isArray(u) && u.map(n => n.textContent).join("") === "5,41 GWh" && u[1].tagName === "SMALL", "tuile : l'unité passe en petit, le texte reste « 5,41 GWh »");
 verifier(dsnUnite("8 / 8") === "8 / 8" && dsnUnite("–") === "–", "tuile : « 8 / 8 » et « – » restent entiers");

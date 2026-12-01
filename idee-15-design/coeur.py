@@ -12,19 +12,20 @@ def patch(js, remplacer):
     # 4. Choix du thème (système, clair, sombre) à côté du choix de langue, dans le menu et sur l'accueil.
     js = remplacer(js, 'h("div", { class: "pied" }, choixLangue(),', 'h("div", { class: "pied" }, h("div", { class: "dsn-reglages" }, choixLangue(), dsnChoixTheme()),')
     js = remplacer(js, '"Ouvrir un projet") : null, choixLangue()),', '"Ouvrir un projet") : null, choixLangue(), dsnChoixTheme()),')
-    # 6. Surtitre numéroté au-dessus du titre de chaque page (« ● 02 · Dérives »), direction artistique « Signal ».
-    js = remplacer(js, 'h("header", { class: "entete" }, h("h1", null, courante[2]))', 'h("header", { class: "entete" }, dsnSurtitre(etat.onglet), h("h1", null, courante[2]))')
+    # 6. Barre du haut au-dessus du titre de chaque page : fichier / page, et date des dernières données (direction « Courbe de charge »).
+    js = remplacer(js, 'h("header", { class: "entete" }, h("h1", null, courante[2]))', 'dsnHaut(courante), h("header", { class: "entete" }, h("h1", null, courante[2]))')
     return js
 
-# 5. Polices Geist et Geist Mono (SIL Open Font License 1.1, voir polices/OFL.txt), embarquées en base64 : la page reste un seul fichier, sans appel réseau.
-#    Sous-ensemble latin (français compris) ; les rares caractères absents (₂, ●) viennent de la police du système.
+# 5. Polices Schibsted Grotesk et Spline Sans Mono (SIL Open Font License 1.1, textes dans polices/), embarquées en base64 : la page reste un seul fichier,
+#    sans appel réseau. Sous-ensemble latin de Google Fonts (français compris ; € et − inclus) ; les rares caractères absents (₂, →) viennent de la police du système.
 import base64 as _b64, inspect as _insp, pathlib as _pl
 _POLICES = _pl.Path(_insp.currentframe().f_code.co_filename).resolve().parent / "polices"
 
-def _face(famille, fichier):
+def _face(famille, fichier, graisses):
     donnees = _b64.b64encode((_POLICES / fichier).read_bytes()).decode("ascii")
-    return ("@font-face { font-family: \"" + famille + "\"; font-style: normal; font-weight: 100 900; font-display: swap; "
+    return ("@font-face { font-family: \"" + famille + "\"; font-style: normal; font-weight: " + graisses + "; font-display: swap; "
             "src: url(data:font/woff2;base64," + donnees + ") format(\"woff2\"); }\n")
 
 def patch_css(css, remplacer):
-    return "/* Geist, Geist Mono : copyright 2024 The Geist Project Authors, SIL Open Font License 1.1 */\n" + _face("Geist", "geist-latin.woff2") + _face("Geist Mono", "geist-mono-latin.woff2") + css
+    return ("/* Schibsted Grotesk : copyright 2023 The Schibsted-Grotesk Project Authors ; Spline Sans Mono : copyright 2022 The Spline Sans Mono Project Authors ; SIL Open Font License 1.1 */\n"
+            + _face("Schibsted Grotesk", "schibsted-grotesk-latin.woff2", "400 900") + _face("Spline Sans Mono", "spline-sans-mono-latin.woff2", "300 700") + css)
