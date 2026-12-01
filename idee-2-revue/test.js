@@ -250,7 +250,7 @@ async function test() {
 
   /* ---- 7. Les autres pages, un nouveau classeur, le réseau ---- */
   for (const o of ONGLETS) { etat.onglet = o[0]; rendre(); verifier(texteDe(app).length > 200, "la page « " + o[0] + " » se rend toujours"); }
-  verifier(PAGES.some(g => g.groupe === "Agents" && g.pages.some(p => p[0] === "revue")) && ICONES.revue, "la page est rangée dans le groupe « Agents », avec son icône");
+  verifier(PAGES.some(g => g.groupe === "Rendre compte" && g.pages.some(p => p[0] === "revue")) && ICONES.revue, "la page est rangée dans le groupe « Rendre compte », avec son icône");
   await revLancer(); verifier(!!rev.revue, "brouillon en place avant rechargement");
   const autre = JSON.parse(JSON.stringify(grillesChargees)); autre.CONSO[2][2] += 1;   // un autre classeur (une valeur change) : le même, rechargé, retrouverait le brouillon gardé
   charger(autre, d1904Charge, "autre.xlsm", null);
