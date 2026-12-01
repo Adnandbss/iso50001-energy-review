@@ -34,7 +34,7 @@ for (const [nom, T] of [["clair", C], ["sombre", S]]) {
 rendre();
 verifier(trouver(app, n => n.classList.contains("marque"))[0] && trouver(app, n => n.classList.contains("dsn-logo")).length === 1, "la marque est dans le menu latéral");
 // menu rangé par intention, barre du haut
-verifier(PAGES.map(g => g.groupe).join() === "Piloter,Comprendre,Anticiper,Rendre compte,Données,Aide" && PAGES[0].pages.map(p => p[0]).join() === "ensemble,derives,horaires" && PAGES[1].pages.map(p => p[0]).join() === "site,ues,facteurs,graphiques,arbo",
+verifier(PAGES.map(g => g.groupe).join() === "Piloter,Comprendre,Anticiper,Rendre compte,Données,Aide" && PAGES[0].pages.map(p => p[0]).join() === "ensemble,derives,horaires" && PAGES[1].pages.map(p => p[0]).join() === "compteurs,site,ues,facteurs,graphiques,arbo",
   "menu rangé par intention : piloter (vue d'ensemble, dérives, hors horaires), comprendre, anticiper, rendre compte, données, aide");
 const idsMenu = PAGES.flatMap(g => g.pages.map(p => p[0]));
 verifier(new Set(idsMenu).size === idsMenu.length && idsMenu.every(id => ONGLETS.some(o => o[0] === id)) && ["prevision", "simulateur", "revue", "evaluation", "itg", "guide"].every(id => idsMenu.includes(id)), "chaque page est au menu une seule fois, aucune n'est perdue (" + idsMenu.length + ")");

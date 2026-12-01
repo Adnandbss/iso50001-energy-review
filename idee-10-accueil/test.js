@@ -100,7 +100,9 @@ async function test() {
   const ph = accTitre(K), sous = accSous(K);
   verifier(/^Le site consomme .* que sa référence$/.test(ph) && /^Sur 12 mois · /.test(sous) && sous.includes(fmtEuros(K.der.cout3 / 3)) && sous.includes(fmtEnergie(K.bilan.ecart, true)), "titre-réponse et sous-titre : " + ph + " — " + sous);
   rendre();
-  verifier(texteDe(app.querySelector(".acc-synthese")) === ph + sous, "la page affiche le titre-réponse et son sous-titre en tête");
+  verifier(texteDe(app.querySelector(".acc-synthese")).startsWith(ph + sous), "la page affiche le titre-réponse et son sous-titre en tête");
+  const cta = trouver(app.querySelector(".acc-synthese"), n => n.tagName === "BUTTON" && n.classList.contains("acc-cta"))[0], premiere = trouver(app, n => n.classList.contains("acc-actions"))[0];
+  verifier(!!cta && !!premiere && cta.textContent === trouver(premiere, n => n.tagName === "BUTTON")[0].textContent, "la décision de tête porte le bouton de la première action à faire (« " + (cta ? cta.textContent : "") + " »)");
 
   /* ---- 5. Chiffres de la vue d'ensemble contre ceux des pages d'origine, sur le site fictif ---- */
   comparerAuxPages("site fictif");
