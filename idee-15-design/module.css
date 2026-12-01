@@ -273,3 +273,55 @@ select, input[type="date"], input[type="number"], input[type="password"], input[
 @media (max-width: 700px) { .contenu { --dsn-tete-marge: 14px; } .panneau { border-bottom-color: #1D2822; } .carte { padding: 14px; } .dsn-fil-fichier { max-width: 18ch; } }
 @media (prefers-reduced-motion: reduce) { .btn, .entree, .segments button, .carte { transition: none; } }
 @media print { .dsn-haut { display: none; } .feuille, .carte { background: #fff !important; } }
+
+/* ==== Pages au nouveau design : mêmes éléments, rangés autrement ==== */
+/* Indicateurs : un seul bandeau à cases, sur toutes les pages */
+.tuiles { gap: 1px; margin: 0 0 18px; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.tuile { border: 0; border-radius: 0; outline: 1px solid var(--bord); }
+.tuile.hero .val { font-size: 32px; }
+.acc-lib::before, .tuile .lib::before { display: none; }
+.acc-val { font-weight: 600; letter-spacing: -.02em; }
+.acc-carte { border-radius: 12px; box-shadow: none; }
+/* Vue d'ensemble : la décision et son bouton, puis les indicateurs en bandeau, puis la question */
+.acc-vue > .constat.acc-synthese { order: -3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; margin: 0; padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--signal) 40%, var(--bord)); border-radius: 12px; background: color-mix(in srgb, var(--signal) 8%, var(--surface)); }
+.acc-vue > .constat.acc-synthese > * { grid-column: 1; margin: 0; }
+.acc-vue > .constat.acc-synthese > .acc-cta { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
+.acc-titre { font: 600 22px/1.2 var(--f-texte); letter-spacing: -.02em; max-width: none; }
+.acc-sous { font-size: 14px; }
+.acc-vue > .acc-trois { order: -2; gap: 0; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.acc-trois > .acc-carte { border: 0; border-left: 1px solid var(--bord); border-radius: 0; }
+.acc-trois > .acc-carte:first-child { border-left: 0; }
+.acc-vue > .dsn-barre { order: -1; }
+@media (max-width: 760px) {
+  .acc-vue > .constat.acc-synthese { grid-template-columns: minmax(0, 1fr); }
+  .acc-vue > .constat.acc-synthese > .acc-cta { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 8px; }
+  .acc-trois > .acc-carte { border-left: 0; border-top: 1px solid var(--bord); } .acc-trois > .acc-carte:first-child { border-top: 0; }
+}
+/* Dérives : la file à gauche, la dérive ouverte dans un panneau à droite (écran large) */
+.drv-detail { border: 1px solid var(--bord); border-left: 1px solid var(--bord); border-radius: 12px; background: var(--surface); }
+@media (min-width: 1180px) {
+  .drv-liste:has(> .drv-item.ouverte) { position: relative; min-height: 560px; }
+  .drv-liste:has(> .drv-item.ouverte) > .drv-item, .drv:has(.drv-item.ouverte) .drv-entetes { width: calc(52% - 8px); box-sizing: border-box; }
+  .drv-liste:has(> .drv-item.ouverte) .drv-ligne, .drv:has(.drv-item.ouverte) .drv-entetes { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1.1fr) auto; }
+  .drv-liste:has(> .drv-item.ouverte) .drv-statut, .drv:has(.drv-item.ouverte) .drv-entetes > span:nth-child(5) { display: none; }
+  .drv-liste:has(> .drv-item.ouverte) > .drv-item.ouverte > .drv-detail { position: absolute; top: 0; right: 0; width: 48%; max-height: 100%; overflow: auto; box-sizing: border-box; margin: 0; padding: 16px 18px; }
+  .drv-item.ouverte > .drv-ligne { box-shadow: inset 3px 0 0 var(--dsn-accent-texte); }
+}
+/* Intégration : étapes du parcours et bilan de lecture */
+.dsn-etapes { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 18px 0 12px; padding: 0; }
+.dsn-etape { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface); color: var(--muet); }
+.dsn-etape-rond { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--axe); font: 500 11px/1 var(--f-mono); box-sizing: border-box; }
+.dsn-etape-texte { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; }
+.dsn-etape-texte b { font-size: 14px; font-weight: 600; color: var(--encre2); }
+.dsn-etape.dsn-fait .dsn-etape-rond { background: var(--dsn-accent); border-color: var(--dsn-accent); color: var(--dsn-sur-accent); }
+.dsn-etape.dsn-fait .dsn-etape-texte b, .dsn-etape.dsn-cours .dsn-etape-texte b { color: var(--encre); }
+.dsn-etape.dsn-cours { border-color: var(--dsn-accent-texte); color: var(--encre2); }
+.dsn-etape.dsn-cours .dsn-etape-rond { border-color: var(--dsn-accent-texte); color: var(--dsn-accent-texte); }
+.dsn-etape.dsn-bloque { border-color: var(--critique); } .dsn-etape.dsn-bloque .dsn-etape-rond { border-color: var(--critique); color: var(--critique); }
+.dsn-bilan { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; margin: 0 0 14px; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.dsn-bilan-case { padding: 14px 16px; outline: 1px solid var(--bord); }
+.dsn-bilan-lib, .dsn-bilan-det { font-size: 12.5px; color: var(--muet); }
+.dsn-bilan-val { margin: 4px 0 2px; font: 600 20px/1.2 var(--f-texte); letter-spacing: -.01em; color: var(--encre); }
+.dsn-bilan-case.dsn-chaud .dsn-bilan-val { color: var(--dsn-rouge); }
+@media print { .dsn-etapes { display: none; } }

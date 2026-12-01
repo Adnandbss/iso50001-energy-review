@@ -369,7 +369,9 @@ function accPage() {
   catch (e) { console.error(e); return [h("div", { class: "vide" }, accT("La vue d'ensemble n'a pas pu être calculée sur ces données. Les autres pages restent disponibles.", "The overview could not be computed on this data. The other pages remain available."))]; }
   const B = K.bilan, d = K.der, A = K.att, Q = K.qualite;
   const barre = typeof dsnBarre === "function" ? dsnBarre() : null;
-  const titre = h("div", { class: "constat acc-synthese" }, h("h2", { class: "acc-titre" }, accTitre(K)), h("p", { class: "acc-sous" }, accSous(K)));
+  // la décision de tête porte le bouton de la première action à faire (la même que dans « Que faire ensuite »)
+  const titre = h("div", { class: "constat acc-synthese" }, h("h2", { class: "acc-titre" }, accTitre(K)), h("p", { class: "acc-sous" }, accSous(K)),
+    K.actions.length ? h("button", { class: "btn principal acc-cta", type: "button", onclick: K.actions[0].faire }, K.actions[0].bouton) : null);
   // trois cartes : écart à la référence, atterrissage de l'année, qualité des modèles
   const [vE, uE] = accCouper(fmtEnergie(B.ecart, true));
   const cEcart = accCarteChiffre("acc-ecart", accT("Écart à la référence, 12 derniers mois", "Gap to baseline, last 12 months"), B.pct == null ? "–" : vE, B.pct == null ? null : uE,
