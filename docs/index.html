@@ -900,6 +900,30 @@ body.ia-modal { overflow: hidden; }
 .sv-jours button:disabled { opacity: .6; cursor: default; }
 
 
+/* ==== module : idee-21-compteurs ==== */
+/* Module « Compteurs et usages » (préfixe cpt) : un tableau, une information par colonne, les chiffres en couleur de texte. */
+.cpt-compte { margin: 0; align-self: center; }
+.cpt-carte { padding: 0; overflow: hidden; }
+.cpt-carte > .note { margin: 0; padding: 12px 16px; }
+.cpt-defile { max-height: none; }
+.cpt-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.cpt-table th, .cpt-table td { padding: 10px 12px; text-align: left; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid var(--grille); color: var(--encre); font-weight: 400; }
+.cpt-table thead th { color: var(--muet); font-weight: 500; font-size: 12px; }
+.cpt-table tbody th[scope="row"] { white-space: normal; }
+.cpt-table .cpt-nb { text-align: right; }
+.cpt-groupe th { background: var(--creux); color: var(--encre2); font-size: 12px; font-weight: 500; padding-top: 7px; padding-bottom: 7px; }
+.cpt-nom { display: block; font-weight: 600; text-align: left; }
+.cpt-niveau { display: block; font-size: 12px; color: var(--muet); }
+.cpt-rel { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.cpt-rel > span:last-child { min-width: 62px; }
+.cpt-barre { position: relative; flex: 0 0 64px; height: 6px; border-radius: 3px; background: var(--creux); }
+.cpt-barre::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axe); }
+.cpt-barre > span { position: absolute; top: 0; height: 6px; border-radius: 3px; }
+.cpt-plus { left: 50%; background: var(--plus); }
+.cpt-moins { right: 50%; background: var(--moins); }
+.cpt-table tbody tr:hover > * { background: var(--voile); }
+
+
 /* ==== module : idee-15-design ==== */
 /* ============================================================================
    Module « Design » (dsn) : direction artistique « Courbe de charge » (elle remplace « Signal », dont les règles restent plus bas et sont
@@ -1176,6 +1200,58 @@ select, input[type="date"], input[type="number"], input[type="password"], input[
 @media (max-width: 700px) { .contenu { --dsn-tete-marge: 14px; } .panneau { border-bottom-color: #1D2822; } .carte { padding: 14px; } .dsn-fil-fichier { max-width: 18ch; } }
 @media (prefers-reduced-motion: reduce) { .btn, .entree, .segments button, .carte { transition: none; } }
 @media print { .dsn-haut { display: none; } .feuille, .carte { background: #fff !important; } }
+
+/* ==== Pages au nouveau design : mêmes éléments, rangés autrement ==== */
+/* Indicateurs : un seul bandeau à cases, sur toutes les pages */
+.tuiles { gap: 1px; margin: 0 0 18px; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.tuile { border: 0; border-radius: 0; outline: 1px solid var(--bord); }
+.tuile.hero .val { font-size: 32px; }
+.acc-lib::before, .tuile .lib::before { display: none; }
+.acc-val { font-weight: 600; letter-spacing: -.02em; }
+.acc-carte { border-radius: 12px; box-shadow: none; }
+/* Vue d'ensemble : la décision et son bouton, puis les indicateurs en bandeau, puis la question */
+.acc-vue > .constat.acc-synthese { order: -3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; margin: 0; padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--signal) 40%, var(--bord)); border-radius: 12px; background: color-mix(in srgb, var(--signal) 8%, var(--surface)); }
+.acc-vue > .constat.acc-synthese > * { grid-column: 1; margin: 0; }
+.acc-vue > .constat.acc-synthese > .acc-cta { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
+.acc-titre { font: 600 22px/1.2 var(--f-texte); letter-spacing: -.02em; max-width: none; }
+.acc-sous { font-size: 14px; }
+.acc-vue > .acc-trois { order: -2; gap: 0; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.acc-trois > .acc-carte { border: 0; border-left: 1px solid var(--bord); border-radius: 0; }
+.acc-trois > .acc-carte:first-child { border-left: 0; }
+.acc-vue > .dsn-barre { order: -1; }
+@media (max-width: 760px) {
+  .acc-vue > .constat.acc-synthese { grid-template-columns: minmax(0, 1fr); }
+  .acc-vue > .constat.acc-synthese > .acc-cta { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 8px; }
+  .acc-trois > .acc-carte { border-left: 0; border-top: 1px solid var(--bord); } .acc-trois > .acc-carte:first-child { border-top: 0; }
+}
+/* Dérives : la file à gauche, la dérive ouverte dans un panneau à droite (écran large) */
+.drv-detail { border: 1px solid var(--bord); border-left: 1px solid var(--bord); border-radius: 12px; background: var(--surface); }
+@media (min-width: 1180px) {
+  .drv-liste:has(> .drv-item.ouverte) { position: relative; min-height: 560px; }
+  .drv-liste:has(> .drv-item.ouverte) > .drv-item, .drv:has(.drv-item.ouverte) .drv-entetes { width: calc(52% - 8px); box-sizing: border-box; }
+  .drv-liste:has(> .drv-item.ouverte) .drv-ligne, .drv:has(.drv-item.ouverte) .drv-entetes { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1.1fr) auto; }
+  .drv-liste:has(> .drv-item.ouverte) .drv-statut, .drv:has(.drv-item.ouverte) .drv-entetes > span:nth-child(5) { display: none; }
+  .drv-liste:has(> .drv-item.ouverte) > .drv-item.ouverte > .drv-detail { position: absolute; top: 0; right: 0; width: 48%; max-height: 100%; overflow: auto; box-sizing: border-box; margin: 0; padding: 16px 18px; }
+  .drv-item.ouverte > .drv-ligne { box-shadow: inset 3px 0 0 var(--dsn-accent-texte); }
+}
+/* Intégration : étapes du parcours et bilan de lecture */
+.dsn-etapes { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 18px 0 12px; padding: 0; }
+.dsn-etape { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface); color: var(--muet); }
+.dsn-etape-rond { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--axe); font: 500 11px/1 var(--f-mono); box-sizing: border-box; }
+.dsn-etape-texte { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; }
+.dsn-etape-texte b { font-size: 14px; font-weight: 600; color: var(--encre2); }
+.dsn-etape.dsn-fait .dsn-etape-rond { background: var(--dsn-accent); border-color: var(--dsn-accent); color: var(--dsn-sur-accent); }
+.dsn-etape.dsn-fait .dsn-etape-texte b, .dsn-etape.dsn-cours .dsn-etape-texte b { color: var(--encre); }
+.dsn-etape.dsn-cours { border-color: var(--dsn-accent-texte); color: var(--encre2); }
+.dsn-etape.dsn-cours .dsn-etape-rond { border-color: var(--dsn-accent-texte); color: var(--dsn-accent-texte); }
+.dsn-etape.dsn-bloque { border-color: var(--critique); } .dsn-etape.dsn-bloque .dsn-etape-rond { border-color: var(--critique); color: var(--critique); }
+.dsn-bilan { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; margin: 0 0 14px; border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.dsn-bilan-case { padding: 14px 16px; outline: 1px solid var(--bord); }
+.dsn-bilan-lib, .dsn-bilan-det { font-size: 12.5px; color: var(--muet); }
+.dsn-bilan-val { margin: 4px 0 2px; font: 600 20px/1.2 var(--f-texte); letter-spacing: -.01em; color: var(--encre); }
+.dsn-bilan-case.dsn-chaud .dsn-bilan-val { color: var(--dsn-rouge); }
+@media print { .dsn-etapes { display: none; } }
 
 
 /* ==== module : idee-20-vitrine ==== */
@@ -8319,7 +8395,9 @@ function accPage() {
   catch (e) { console.error(e); return [h("div", { class: "vide" }, accT("La vue d'ensemble n'a pas pu être calculée sur ces données. Les autres pages restent disponibles.", "The overview could not be computed on this data. The other pages remain available."))]; }
   const B = K.bilan, d = K.der, A = K.att, Q = K.qualite;
   const barre = typeof dsnBarre === "function" ? dsnBarre() : null;
-  const titre = h("div", { class: "constat acc-synthese" }, h("h2", { class: "acc-titre" }, accTitre(K)), h("p", { class: "acc-sous" }, accSous(K)));
+  // la décision de tête porte le bouton de la première action à faire (la même que dans « Que faire ensuite »)
+  const titre = h("div", { class: "constat acc-synthese" }, h("h2", { class: "acc-titre" }, accTitre(K)), h("p", { class: "acc-sous" }, accSous(K)),
+    K.actions.length ? h("button", { class: "btn principal acc-cta", type: "button", onclick: K.actions[0].faire }, K.actions[0].bouton) : null);
   // trois cartes : écart à la référence, atterrissage de l'année, qualité des modèles
   const [vE, uE] = accCouper(fmtEnergie(B.ecart, true));
   const cEcart = accCarteChiffre("acc-ecart", accT("Écart à la référence, 12 derniers mois", "Gap to baseline, last 12 months"), B.pct == null ? "–" : vE, B.pct == null ? null : uE,
@@ -11599,6 +11677,88 @@ ajouterPage("Analyse", "horaires", "Hors horaires", "Consommation hors horaires"
 ajouterTraductions([["Hors horaires", "Outside hours"], ["Consommation hors horaires", "Consumption outside working hours"]]);
 
 
+/* ==== module : idee-21-compteurs ==== */
+/* ============================================================================
+   Module « Compteurs et usages » (idee-21-compteurs, préfixe cpt) : toutes les séries suivies dans un seul tableau.
+   Par série, sur les 12 derniers mois : consommation, écart à la référence (énergie et %), qualité du modèle (R² et erreur type),
+   état des données (périodes renseignées), dérive en cours. Chaque colonne dit une seule chose ; un clic sur une ligne ouvre
+   la page Site ou UES de la série. Aucun calcul nouveau : les sommes viennent du modèle chargé, les dérives de derives().
+   ============================================================================ */
+const CPT = { r2: 0.75, barre: 12 };                                       // seuil d'un modèle fiable (comme la Vue d'ensemble) ; écart relatif qui remplit la demi-barre, en %
+const cpt = { niveau: "*" };
+const cptT = (fr, en) => { if (!EN.has(fr)) ajouterTraductions([[fr, en]]); return fr; };
+const cptBrut = t => document.createTextNode(String(t));                   // nom de série : donnée du classeur, jamais traduite
+/* Une ligne par série. Fenêtre : les 12 derniers mois de données (toute la période si elle est plus courte).
+   Consommation et référence sont sommées sur les périodes où les deux sont connues : l'écart compare ce qui est comparable. */
+function cptLignes(m) {
+  const de = Math.max(m.debut, m.fin - 365 * JOUR + 1), D = derives(), sens = new Map();
+  for (const e of D.episodes) if (e.ouvert) sens.set(e.serie, e.ecart > 0 ? "plus" : "moins");
+  return m.series.map(sr => {
+    let conso = 0, ref = 0, n = 0, connus = 0, attendus = 0;
+    m.dates.forEach((t, i) => {
+      if (t < de || t > m.fin) return;
+      attendus++;
+      if (sr.conso[i] != null) connus++;
+      if (sr.conso[i] != null && sr.ref[i] != null) { conso += sr.conso[i]; ref += sr.ref[i]; n++; }
+    });
+    const err = sr.err ? sr.err[RANG[sr.pas]] : null;
+    return { sr, nom: sr.nom, energie: sr.energie, groupe: sr.groupe, conso: n ? conso : null, ecart: n ? conso - ref : null, pct: n && ref > 0 ? (conso - ref) / ref : null,
+      r2: sr.r2, err, fiable: err != null && sr.r2 != null && sr.r2 >= CPT.r2, connus, attendus, derive: sens.get(sr.nom) || null };
+  });
+}
+function cptOuvrir(l) { etat[l.groupe === "site" ? "nomSite" : "nomUES"] = l.nom; aller(l.groupe === "site" ? "site" : "ues"); }
+/* Petite barre qui part du milieu : à droite une surconsommation, à gauche une économie. La couleur est sur la barre, pas sur les chiffres. */
+function cptBarre(pct) {
+  if (pct == null) return null;
+  const w = Math.min(50, Math.abs(pct) * 100 / CPT.barre * 50);
+  return h("span", { class: "cpt-barre", "aria-hidden": "true" }, h("span", { class: pct > 0 ? "cpt-plus" : "cpt-moins", style: "width:" + w.toFixed(1) + "%" }));
+}
+function cptPage() {
+  const m = etat.modele, toutes = cptLignes(m), lignes = toutes.filter(l => cpt.niveau === "*" || l.groupe === cpt.niveau);
+  const nSite = toutes.filter(l => l.groupe === "site").length, nUes = toutes.length - nSite, faibles = toutes.filter(l => !l.fiable), enDerive = toutes.filter(l => l.derive === "plus");
+  const constat = h("div", { class: "constat" + (enDerive.length ? " alerte" : "") },
+    h("p", { class: "titre" }, Lg(toutes.length + " séries suivies : " + nSite + " de niveau Site et " + nUes + " usage(s). " + (enDerive.length ? enDerive.length + " en surconsommation en ce moment." : "Aucune surconsommation en cours."),
+      toutes.length + " series tracked: " + nSite + " at site level and " + nUes + " use(s). " + (enDerive.length ? enDerive.length + " overconsuming right now." : "No overconsumption under way."))),
+    h("p", { class: "suite" }, faibles.length ? Lg(faibles.length + " modèle(s) de référence à revoir (R² sous " + nf(CPT.r2, 2) + " ou erreur inconnue) : leurs écarts sont à lire avec prudence.", faibles.length + " baseline model(s) to review (R² under " + nf(CPT.r2, 2) + " or unknown error): read their gaps with caution.")
+      : cptT("Toutes ont un modèle de référence fiable.", "All have a reliable baseline model.")));
+  const filtres = h("div", { class: "filtres" }, filtre(cptT("Niveau", "Level"), segments([{ v: "*", t: cptT("Tous", "All") }, { v: "site", t: "Site" }, { v: "ues", t: "UES" }], cpt.niveau, v => { cpt.niveau = v; rendre(); })),
+    h("span", { class: "note cpt-compte" }, Lg(lignes.length + " série(s) sur " + toutes.length + ", groupées par énergie, triées par consommation", lignes.length + " series out of " + toutes.length + ", grouped by energy, sorted by consumption")));
+  const entetes = [cptT("Série", "Series"), cptT("Consommation", "Consumption"), cptT("Écart", "Gap"), cptT("Écart relatif", "Relative gap"), cptT("Modèle", "Model"), cptT("Données", "Data"), cptT("Dérive", "Drift")];
+  const corps = [];
+  for (const energie of m.energies) {
+    const g = lignes.filter(l => l.energie === energie).sort((a, b) => (a.groupe === "site" ? 0 : 1) - (b.groupe === "site" ? 0 : 1) || (b.conso || 0) - (a.conso || 0));
+    if (!g.length) continue;
+    corps.push(h("tr", { class: "cpt-groupe" }, h("th", { colspan: entetes.length, scope: "colgroup" }, cptBrut(tr(energie)))));
+    for (const l of g) corps.push(h("tr", null,
+      h("th", { scope: "row" }, h("button", { type: "button", class: "lien cpt-nom", onclick: () => cptOuvrir(l) }, cptBrut(l.nom)), h("span", { class: "cpt-niveau" }, l.groupe === "site" ? "Site" : "UES")),
+      h("td", { class: "cpt-nb" }, l.conso == null ? "–" : fmtEnergie(l.conso)),
+      h("td", { class: "cpt-nb" }, l.ecart == null ? "–" : fmtEnergie(l.ecart, true)),
+      h("td", { class: "cpt-nb cpt-rel" }, cptBarre(l.pct), h("span", null, l.pct == null ? "–" : fmtPct(l.pct, true))),
+      h("td", { class: "cpt-nb" }, l.err == null ? cptT("sans modèle", "no model") : (l.r2 == null ? "" : "R² " + nf(l.r2, 2) + " ") + "± " + fmtPct(l.err), l.fiable ? null : [" ", h("span", { class: "dsn-pastille rouge" }, cptT("à revoir", "to review"))]),
+      h("td", null, Lg(l.connus + " sur " + l.attendus + " périodes", l.connus + " of " + l.attendus + " periods")),
+      h("td", null, h("span", { class: "dsn-pastille" + (l.derive === "plus" ? " rouge" : l.derive === "moins" ? " vert" : "") }, l.derive === "plus" ? cptT("surconsommation en cours", "overconsumption under way") : l.derive === "moins" ? cptT("économie en cours", "saving under way") : cptT("aucune", "none")))));
+  }
+  const table = h("section", { class: "carte cpt-carte" }, h("div", { class: "table-defile cpt-defile" }, h("table", { class: "cpt-table" },
+    h("thead", null, h("tr", null, entetes.map((e, i) => h("th", { scope: "col", class: i >= 1 && i <= 4 ? "cpt-nb" : null }, e)))), h("tbody", null, corps))),
+    h("div", { class: "note" }, Lg("Sur les 12 derniers mois de données, du " + fmtDate(Math.max(m.debut, m.fin - 365 * JOUR + 1)) + " au " + fmtDate(m.fin) + ". Barre vers la droite : surconsommation ; vers la gauche : économie. Un usage est compris dans son compteur général : les lignes ne s'additionnent pas. Modèle : R² et erreur type au pas de la série.",
+      "Over the last 12 months of data, from " + isoJour(Math.max(m.debut, m.fin - 365 * JOUR + 1)) + " to " + isoJour(m.fin) + ". Bar to the right: overconsumption; to the left: saving. A use is included in its main meter: the rows do not add up. Model: R² and typical error at the series' time step.")));
+  return [constat, filtres, table];
+}
+ICONES.compteurs = "M3 4h10M3 8h10M3 12h6";
+ajouterPage("Analyse", "compteurs", "Compteurs et usages", "Compteurs et usages", ICONES.compteurs, cptPage);
+ajouterTraductions([["Compteurs et usages", "Meters and uses"]]);
+AU_CHARGEMENT.push(() => { cpt.niveau = "*"; });
+/* Section du mode d'emploi, avant « partager » ; idee-9 la numérote avec les autres. */
+(function cptGuide() {
+  if (typeof GUIDE === "undefined" || GUIDE.some(s => s.id === "compteurs")) return;
+  const rang = GUIDE.findIndex(s => s.id === "partager");
+  GUIDE.splice(rang < 0 ? GUIDE.length : rang, 0, { id: "compteurs", t: ["1. Compteurs et usages : toutes les séries d'un coup d'œil", "1. Meters and uses: every series at a glance"], b: [
+    ["p", "La page Compteurs et usages liste toutes les séries suivies, groupées par énergie. Pour chacune, sur les 12 derniers mois de données : la consommation, l'écart à la référence en énergie et en pourcentage, la qualité du modèle (R² et erreur type), le nombre de périodes renseignées et la dérive en cours s'il y en a une. La petite barre part du milieu : à droite une surconsommation, à gauche une économie. Un usage est compris dans son compteur général : les lignes ne s'additionnent pas. Cliquez sur un nom pour ouvrir la page Site ou UES de la série.",
+      "The Meters and uses page lists every tracked series, grouped by energy. For each one, over the last 12 months of data: consumption, the gap to the baseline in energy and in percent, model quality (R² and typical error), the number of periods filled in and the ongoing drift if there is one. The small bar starts from the middle: overconsumption to the right, saving to the left. A use is included in its main meter: the rows do not add up. Click a name to open the series' Site or SEU page."],
+    ["vers", [["compteurs", "Ouvrir la page Compteurs et usages", "Open the Meters and uses page"]]]] });
+})();
+
+
 /* ==== module : idee-15-design ==== */
 /* ============================================================================
    Module « Design » (préfixe dsn) : direction artistique « Signal » et deux briques de la Vue d'ensemble.
@@ -11789,7 +11949,7 @@ function dsnHaut(courante) {
       Lg("Données jusqu'au " + fmtDate(m.fin) + (pas ? " · relevés " + pas[0] : ""), "Data up to " + isoJour(m.fin) + (pas ? " · " + pas[1] + " readings" : ""))));
 }
 /* Menu rangé par intention : piloter, comprendre, anticiper, rendre compte. Une page inconnue de cette liste garde son groupe d'origine. */
-const DSN_MENU = [["Piloter", ["ensemble", "derives", "horaires"]], ["Comprendre", ["site", "ues", "facteurs", "graphiques", "arbo"]], ["Anticiper", ["prevision", "simulateur"]],
+const DSN_MENU = [["Piloter", ["ensemble", "derives", "horaires"]], ["Comprendre", ["compteurs", "site", "ues", "facteurs", "graphiques", "arbo"]], ["Anticiper", ["prevision", "simulateur"]],
   ["Rendre compte", ["revue", "evaluation"]], ["Données", ["itg"]], ["Aide", ["guide"]]];
 (function dsnRegrouper() {
   const toutes = PAGES.flatMap(g => g.pages.map(p => ({ p, g: g.groupe }))), pris = new Set(), neuf = [];
@@ -12135,6 +12295,42 @@ AU_CHARGEMENT.push(() => {
   Object.assign(dsn, { question: "", res: null, erreur: null, bloque: false, libre: false });
   dsnChamp.value = "";
 });
+
+/* ---- 5. Intégration d'un fichier : où l'on en est, et ce que la page a compris, avant le détail ---- */
+/* Quatre étapes : fichier lu, rôles à vérifier, modèles calculés, tableau de bord. L'état vient de l'intégration (itg), rien n'est recalculé. */
+function dsnEtapesItg() {
+  const T = itg.table, bloque = !!(T && T.bloquants.length), n = !T ? 0 : bloque || !itg.modeles ? 1 : 2;
+  const E = [[dsnT("Fichier", "File"), T ? Lg(nf(T.dates.length, 0) + " dates lues", nf(T.dates.length, 0) + " dates read") : null],
+    [dsnT("Vérifier", "Check"), bloque ? dsnT("à corriger dans le fichier", "to fix in the file") : itg.corr ? Lg(itg.corr.filter(x => x.role === "consommation").length + " consommation(s), " + itg.corr.filter(x => x.role === "facteur").length + " facteur(s)", itg.corr.filter(x => x.role === "consommation").length + " consumption(s), " + itg.corr.filter(x => x.role === "facteur").length + " variable(s)") : null],
+    [dsnT("Modèles", "Models"), itg.modeles ? Lg(itg.modeles.length + " référence(s) calculée(s)", itg.modeles.length + " baseline(s) computed") : null],
+    [dsnT("Tableau de bord", "Dashboard"), itg.modeles ? dsnT("prêt à charger", "ready to load") : null]];
+  return h("ol", { class: "dsn-etapes", "aria-label": dsnT("Étapes de l'intégration", "Integration steps") }, E.map(([nom, det], i) => {
+    const etat0 = i < n ? "fait" : i === n ? (bloque && i === 1 ? "bloque" : "cours") : "attente";
+    return h("li", { class: "dsn-etape dsn-" + etat0, "aria-current": i === n ? "step" : null }, h("span", { class: "dsn-etape-rond", "aria-hidden": "true" }, etat0 === "fait" ? "✓" : String(i + 1)), h("span", { class: "dsn-etape-texte" }, h("b", null, nom), det ? h("span", null, det) : null));
+  }));
+}
+/* Bilan de lecture : relevés lus, ce qui sera chargé, relevés absents, relevés signalés (compteur figé, saut, valeur négative). */
+function dsnBilanItg() {
+  const T = itg.table;
+  if (!T || T.bloquants.length) return null;
+  const P = T.problemes ? T.problemes.liste : [], somme0 = types => P.filter(p => types.includes(p.type)).reduce((s0, p) => s0 + p.n, 0);
+  const lus = T.fin ? T.fin.dates.length : T.dates.length, nc = itg.corr ? itg.corr.filter(x => x.role === "consommation").length : 0, nfa = itg.corr ? itg.corr.filter(x => x.role === "facteur").length : 0;
+  const absents = somme0(["trou"]), signales = somme0(["fige", "saut", "negatif"]), pas = { day: ["jours", "days"], week: ["semaines", "weeks"], month: ["mois", "months"] }[T.pas];
+  const C = (lib, val, det, classe) => h("div", { class: "dsn-bilan-case" + (classe ? " " + classe : "") }, h("div", { class: "dsn-bilan-lib" }, lib), h("div", { class: "dsn-bilan-val" }, val), det ? h("div", { class: "dsn-bilan-det" }, det) : null);
+  return h("div", { class: "dsn-bilan" },
+    C(dsnT("Lu", "Read"), Lg(nf(lus, 0) + " relevés", nf(lus, 0) + " readings"), T.fin ? Lg("un toutes les " + T.fin.minutes + " min, du " + fmtDate(T.dates[0]) + " au " + fmtDate(T.dates[T.dates.length - 1]), "one every " + T.fin.minutes + " min, " + isoJour(T.dates[0]) + " to " + isoJour(T.dates[T.dates.length - 1])) : Lg("du " + fmtDate(T.dates[0]) + " au " + fmtDate(T.dates[T.dates.length - 1]), isoJour(T.dates[0]) + " to " + isoJour(T.dates[T.dates.length - 1]))),
+    C(dsnT("Sera chargé", "Will be loaded"), Lg(nf(T.dates.length, 0) + " " + pas[0], nf(T.dates.length, 0) + " " + pas[1]), Lg(nc + " consommation(s), " + nfa + " facteur(s)", nc + " consumption(s), " + nfa + " variable(s)")),
+    C(dsnT("Absent du fichier", "Missing from the file"), Lg(nf(absents, 0) + " relevé(s)", nf(absents, 0) + " reading(s)"), absents ? dsnT("dates manquantes dans la suite", "dates missing from the sequence") : dsnT("aucune date manquante", "no missing date")),
+    C(dsnT("Signalé, gardé tel quel", "Flagged, kept as is"), Lg(nf(signales, 0) + " relevé(s)", nf(signales, 0) + " reading(s)"), signales ? dsnT("compteur figé, saut ou valeur négative", "stuck meter, spike or negative value") : dsnT("rien à signaler", "nothing to flag"), signales ? "dsn-chaud" : null));
+}
+if (typeof itgPeindre === "function") itgPeindre = (f => function () {
+  const r = f.apply(this, arguments);
+  try {
+    const premiere = itg.fichier ? [...itgNoeud.children].find(n => n.tagName === "SECTION" && n.classList.contains("carte") && !n.classList.contains("sv-carte")) : null;
+    if (premiere) { const bilan = dsnBilanItg(); itgNoeud.insertBefore(dsnEtapesItg(), premiere); if (bilan) itgNoeud.insertBefore(bilan, premiere); }
+  } catch (e) { console.error(e); }
+  return r;
+})(itgPeindre);
 
 
 /* ==== module : idee-20-vitrine ==== */
