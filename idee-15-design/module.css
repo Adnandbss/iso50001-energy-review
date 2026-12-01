@@ -1,9 +1,9 @@
 /* ============================================================================
-   Module « Design » (dsn) : direction artistique « Signal ». Fond presque blanc, trame de points en haut du contenu,
-   grands titres en Geist (graisse moyenne, interlettrage serré), surtitres numérotés en Geist Mono, un seul accent bleu,
-   boutons en pilule, cartes blanches à filet fin ; vert pour ce qui économise, orange-rouge pour ce qui coûte.
-   Polices embarquées en base64 (coeur.py), aucune ressource externe. Chargé après les autres modules : il surcharge
-   leurs règles à spécificité égale, sans toucher à leurs fichiers. Graphiques : seules les variables changent.
+   Module « Design » (dsn) : direction artistique « Courbe de charge » (elle remplace « Signal », dont les règles restent plus bas et sont
+   reprises par le bloc de fin). Fond clair teinté ou encre, un accent (encre en clair, vif en sombre), menu encre dans les deux thèmes,
+   barre du haut, cartes en panneaux, étiquettes en texte courant. Titres et texte en Schibsted Grotesk, chiffres alignés et code en
+   Spline Sans Mono, embarquées en base64 (coeur.py), aucune ressource externe. Chargé après les autres modules : il surcharge leurs règles
+   à spécificité égale, sans toucher à leurs fichiers. Graphiques : seules les variables changent, la palette des séries est celle d'avant.
    ============================================================================ */
 /* Les jetons de couleur (clair et sombre) sont posés par module.js (DSN_THEME), qui les vérifie aussi dans test.js : contrastes AA. */
 /* ---- Fond, halo, typographie ---- */
@@ -229,3 +229,47 @@ body:has(.accueil) { background: linear-gradient(to bottom, transparent 0, var(-
 code, pre, kbd { font-family: var(--f-mono); }
 @media (max-width: 700px) { .acc-titre { font-size: 28px; } .accueil h1 { font-size: 30px; } }
 @media print { .contenu::before { display: none; } body:has(.accueil) { background: #fff !important; } .dsn-surtitre { color: #444; } }
+
+/* ==== Direction « Courbe de charge » : ce bloc, en fin de feuille, l'emporte sur les règles de « Signal » ci-dessus ==== */
+.contenu::before { display: none; }
+body:has(.accueil) { background: var(--plan); }
+.contenu { --dsn-cote: clamp(20px, 2.4vw, 48px); --dsn-tete-marge: 22px; }
+/* Menu : fond encre dans les deux thèmes ; ses composants (boutons, segments, réglages) lisent ces jetons */
+.panneau { --encre: #E8EEE9; --encre2: #B4C2B8; --muet: #9DB0A4; --bord: #1D2822; --axe: #2B3A31; --voile: rgba(255, 255, 255, .06); --surface: #131B17; --creux: #18221D; --grille: #1D2822;
+  --dsn-accent: #C6F35E; --dsn-accent-texte: #C6F35E; --dsn-accent-pale: #1D2A23; --dsn-sur-accent: #0E1512; --dsn-ombre: none; --dsn-ombre-haute: none;
+  background: var(--dsn-panneau); color: var(--encre); -webkit-backdrop-filter: none; backdrop-filter: none; border-right-color: #1D2822; }
+.titre-groupe { font: 500 12px/1.4 var(--f-texte); letter-spacing: 0; text-transform: none; }
+.entree { border-radius: 8px; padding: 9px 10px; }
+.entree[aria-current="page"] { background: var(--dsn-actif); box-shadow: none; font-weight: 600; }
+/* Barre du haut : fichier / page à gauche, date des données à droite */
+.dsn-haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: calc(-1 * var(--dsn-tete-marge)) calc(-1 * var(--dsn-cote)) 18px; padding: 12px var(--dsn-cote);
+  border-bottom: 1px solid var(--bord); font-size: 13px; color: var(--encre2); }
+.dsn-fil { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dsn-fil-fichier { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38ch; }
+.dsn-fil b { color: var(--encre); font-weight: 600; white-space: nowrap; }
+.dsn-fraicheur { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.dsn-vif { width: 6px; height: 6px; border-radius: 50%; background: var(--bon); flex: none; }
+.entete { margin-bottom: 14px; }
+.entete h1 { font: 600 24px/1.2 var(--f-texte); letter-spacing: -.02em; }
+.constat .titre { font: 600 26px/1.18 var(--f-texte); letter-spacing: -.025em; }
+/* Étiquettes : texte courant, plus de capitales à chasse fixe */
+.dsn-surtitre { font: 600 13px/1.3 var(--f-texte); letter-spacing: 0; text-transform: none; }
+.dsn-surtitre::before { display: none; }
+.tuile .lib, .acc-lib, thead th, .drv-entetes { font: 500 12px/1.35 var(--f-texte); letter-spacing: 0; text-transform: none; }
+/* La page est posée sur le fond ; chaque carte est un panneau */
+.feuille { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.grille { gap: 16px; }
+.carte { background: var(--surface); border: 1px solid var(--bord); border-radius: 12px; padding: 16px 18px; }
+.tuile { border-radius: 12px; box-shadow: none; }
+.tuile .val { font-weight: 600; letter-spacing: -.02em; }
+/* Chiffres : ceux de la police, proportionnels. Ses chiffres à largeur fixe écartent aussi la virgule (« 43 , 2 »), ce qui gêne la lecture.
+   Une vingtaine de règles des autres modules demandent tabular-nums : une seule règle, prioritaire, les neutralise toutes. */
+body * { font-variant-numeric: normal !important; }
+/* Boutons et champs : coins de 8 px ; les pastilles d'état restent rondes */
+.btn, .segments, .dsn-demande { border-radius: 8px; }
+.btn.petit { border-radius: 6px; }
+select, input[type="date"], input[type="number"], input[type="password"], input[type="text"], .sim-champ, .vei-motif, .rev-section textarea { border-radius: 8px; }
+.btn, .entree, .segments button, .carte { transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+@media (max-width: 700px) { .contenu { --dsn-tete-marge: 14px; } .panneau { border-bottom-color: #1D2822; } .carte { padding: 14px; } .dsn-fil-fichier { max-width: 18ch; } }
+@media (prefers-reduced-motion: reduce) { .btn, .entree, .segments button, .carte { transition: none; } }
+@media print { .dsn-haut { display: none; } .feuille, .carte { background: #fff !important; } }

@@ -13,7 +13,7 @@ async function test() {
   const m0 = etat.modele, g0 = grillesChargees;
   titre("1. Une seule entrée de menu, trois adresses");
   const entrees = PAGES.flatMap(g => g.pages.map(p => p[0]));
-  verifier(entrees.filter(id => DRV_PAGES.includes(id)).join() === "derives" && PAGES.find(g => g.groupe === "Suivi").pages.some(p => p[0] === "derives"), "le menu n'a plus qu'une entrée « Dérives », dans le groupe Suivi");
+  verifier(entrees.filter(id => DRV_PAGES.includes(id)).join() === "derives" && PAGES.find(g => g.groupe === "Piloter").pages.some(p => p[0] === "derives"), "le menu n'a plus qu'une entrée « Dérives », dans le groupe Piloter");
   verifier(!PAGES.some(g => g.groupe === "Dérives") && DRV_PAGES.every(id => ONGLETS.some(o => o[0] === id && o[2] === "Dérives") && PAGES_MODULES[id] === drvPage), "les adresses derives, agent et veille restent connues et mènent à la même page");
   for (const id of DRV_PAGES) {
     page("site"); aller(id);

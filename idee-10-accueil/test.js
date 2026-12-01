@@ -36,7 +36,7 @@ function comparerAuxPages(nomJeu) {
   return K;
 }
 verifier(etat.onglet === "ensemble", "après le chargement du classeur, la vue d'ensemble s'affiche");
-verifier(PAGES[0].groupe === "Suivi" && PAGES[0].pages[0][0] === "ensemble" && ONGLETS[0][0] === "ensemble", "Vue d'ensemble en tête du menu et des onglets");
+verifier(PAGES[0].groupe === "Piloter" && PAGES[0].pages[0][0] === "ensemble" && ONGLETS[0][0] === "ensemble", "Vue d'ensemble en tête du menu et des onglets");
 rendre();
 verifier(!/Données fictives/.test(texteApp()) && !accFictif(), "classeur réel : pas de bandeau « données fictives »");
 verifier(!trouver(app, n => n.classList.contains("acc-bouton-visite")).length, "classeur réel : pas de bouton de visite");
