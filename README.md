@@ -19,6 +19,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Page | What you get |
 |---|---|
 | Overview | One screen: how the site compares with its baseline, the three drifts that cost the most, the year-end landing, and what to do next |
+| Meters and uses | Every tracked series in one table, grouped by energy: consumption, gap to baseline, model quality, data coverage and ongoing drift, one piece of information per column |
 | Site, SEUs, variables, charts | Actual vs baseline per meter, error tunnel, gap in energy, € and CO₂e; each page opens with a one-sentence answer, methods folded under "How it is computed" |
 | Drifts | One list of drift episodes ranked by stake without double counting. "Investigate" opens the agent's note in place: five read-only tools, a second agent reviewing in a separate conversation, every number checked against the tool results. Links open the drift's forecast, simulation or review, already set |
 | Forecast | 3–12 month forecast with an 80 % band recalibrated on past errors, year-end landing in energy, € and CO₂e, and a rolling-origin backtest against a naive method |
@@ -79,7 +80,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,572 checks across 20 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,617 checks across 21 suites, no network allowed.
 
 ## Notes
 

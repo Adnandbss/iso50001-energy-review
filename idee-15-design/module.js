@@ -187,7 +187,7 @@ function dsnHaut(courante) {
       Lg("Données jusqu'au " + fmtDate(m.fin) + (pas ? " · relevés " + pas[0] : ""), "Data up to " + isoJour(m.fin) + (pas ? " · " + pas[1] + " readings" : ""))));
 }
 /* Menu rangé par intention : piloter, comprendre, anticiper, rendre compte. Une page inconnue de cette liste garde son groupe d'origine. */
-const DSN_MENU = [["Piloter", ["ensemble", "derives", "horaires"]], ["Comprendre", ["site", "ues", "facteurs", "graphiques", "arbo"]], ["Anticiper", ["prevision", "simulateur"]],
+const DSN_MENU = [["Piloter", ["ensemble", "derives", "horaires"]], ["Comprendre", ["compteurs", "site", "ues", "facteurs", "graphiques", "arbo"]], ["Anticiper", ["prevision", "simulateur"]],
   ["Rendre compte", ["revue", "evaluation"]], ["Données", ["itg"]], ["Aide", ["guide"]]];
 (function dsnRegrouper() {
   const toutes = PAGES.flatMap(g => g.pages.map(p => ({ p, g: g.groupe }))), pris = new Set(), neuf = [];
@@ -533,3 +533,39 @@ AU_CHARGEMENT.push(() => {
   Object.assign(dsn, { question: "", res: null, erreur: null, bloque: false, libre: false });
   dsnChamp.value = "";
 });
+
+/* ---- 5. Intégration d'un fichier : où l'on en est, et ce que la page a compris, avant le détail ---- */
+/* Quatre étapes : fichier lu, rôles à vérifier, modèles calculés, tableau de bord. L'état vient de l'intégration (itg), rien n'est recalculé. */
+function dsnEtapesItg() {
+  const T = itg.table, bloque = !!(T && T.bloquants.length), n = !T ? 0 : bloque || !itg.modeles ? 1 : 2;
+  const E = [[dsnT("Fichier", "File"), T ? Lg(nf(T.dates.length, 0) + " dates lues", nf(T.dates.length, 0) + " dates read") : null],
+    [dsnT("Vérifier", "Check"), bloque ? dsnT("à corriger dans le fichier", "to fix in the file") : itg.corr ? Lg(itg.corr.filter(x => x.role === "consommation").length + " consommation(s), " + itg.corr.filter(x => x.role === "facteur").length + " facteur(s)", itg.corr.filter(x => x.role === "consommation").length + " consumption(s), " + itg.corr.filter(x => x.role === "facteur").length + " variable(s)") : null],
+    [dsnT("Modèles", "Models"), itg.modeles ? Lg(itg.modeles.length + " référence(s) calculée(s)", itg.modeles.length + " baseline(s) computed") : null],
+    [dsnT("Tableau de bord", "Dashboard"), itg.modeles ? dsnT("prêt à charger", "ready to load") : null]];
+  return h("ol", { class: "dsn-etapes", "aria-label": dsnT("Étapes de l'intégration", "Integration steps") }, E.map(([nom, det], i) => {
+    const etat0 = i < n ? "fait" : i === n ? (bloque && i === 1 ? "bloque" : "cours") : "attente";
+    return h("li", { class: "dsn-etape dsn-" + etat0, "aria-current": i === n ? "step" : null }, h("span", { class: "dsn-etape-rond", "aria-hidden": "true" }, etat0 === "fait" ? "✓" : String(i + 1)), h("span", { class: "dsn-etape-texte" }, h("b", null, nom), det ? h("span", null, det) : null));
+  }));
+}
+/* Bilan de lecture : relevés lus, ce qui sera chargé, relevés absents, relevés signalés (compteur figé, saut, valeur négative). */
+function dsnBilanItg() {
+  const T = itg.table;
+  if (!T || T.bloquants.length) return null;
+  const P = T.problemes ? T.problemes.liste : [], somme0 = types => P.filter(p => types.includes(p.type)).reduce((s0, p) => s0 + p.n, 0);
+  const lus = T.fin ? T.fin.dates.length : T.dates.length, nc = itg.corr ? itg.corr.filter(x => x.role === "consommation").length : 0, nfa = itg.corr ? itg.corr.filter(x => x.role === "facteur").length : 0;
+  const absents = somme0(["trou"]), signales = somme0(["fige", "saut", "negatif"]), pas = { day: ["jours", "days"], week: ["semaines", "weeks"], month: ["mois", "months"] }[T.pas];
+  const C = (lib, val, det, classe) => h("div", { class: "dsn-bilan-case" + (classe ? " " + classe : "") }, h("div", { class: "dsn-bilan-lib" }, lib), h("div", { class: "dsn-bilan-val" }, val), det ? h("div", { class: "dsn-bilan-det" }, det) : null);
+  return h("div", { class: "dsn-bilan" },
+    C(dsnT("Lu", "Read"), Lg(nf(lus, 0) + " relevés", nf(lus, 0) + " readings"), T.fin ? Lg("un toutes les " + T.fin.minutes + " min, du " + fmtDate(T.dates[0]) + " au " + fmtDate(T.dates[T.dates.length - 1]), "one every " + T.fin.minutes + " min, " + isoJour(T.dates[0]) + " to " + isoJour(T.dates[T.dates.length - 1])) : Lg("du " + fmtDate(T.dates[0]) + " au " + fmtDate(T.dates[T.dates.length - 1]), isoJour(T.dates[0]) + " to " + isoJour(T.dates[T.dates.length - 1]))),
+    C(dsnT("Sera chargé", "Will be loaded"), Lg(nf(T.dates.length, 0) + " " + pas[0], nf(T.dates.length, 0) + " " + pas[1]), Lg(nc + " consommation(s), " + nfa + " facteur(s)", nc + " consumption(s), " + nfa + " variable(s)")),
+    C(dsnT("Absent du fichier", "Missing from the file"), Lg(nf(absents, 0) + " relevé(s)", nf(absents, 0) + " reading(s)"), absents ? dsnT("dates manquantes dans la suite", "dates missing from the sequence") : dsnT("aucune date manquante", "no missing date")),
+    C(dsnT("Signalé, gardé tel quel", "Flagged, kept as is"), Lg(nf(signales, 0) + " relevé(s)", nf(signales, 0) + " reading(s)"), signales ? dsnT("compteur figé, saut ou valeur négative", "stuck meter, spike or negative value") : dsnT("rien à signaler", "nothing to flag"), signales ? "dsn-chaud" : null));
+}
+if (typeof itgPeindre === "function") itgPeindre = (f => function () {
+  const r = f.apply(this, arguments);
+  try {
+    const premiere = itg.fichier ? [...itgNoeud.children].find(n => n.tagName === "SECTION" && n.classList.contains("carte") && !n.classList.contains("sv-carte")) : null;
+    if (premiere) { const bilan = dsnBilanItg(); itgNoeud.insertBefore(dsnEtapesItg(), premiere); if (bilan) itgNoeud.insertBefore(bilan, premiere); }
+  } catch (e) { console.error(e); }
+  return r;
+})(itgPeindre);

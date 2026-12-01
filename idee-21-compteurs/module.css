@@ -1,0 +1,21 @@
+/* Module « Compteurs et usages » (préfixe cpt) : un tableau, une information par colonne, les chiffres en couleur de texte. */
+.cpt-compte { margin: 0; align-self: center; }
+.cpt-carte { padding: 0; overflow: hidden; }
+.cpt-carte > .note { margin: 0; padding: 12px 16px; }
+.cpt-defile { max-height: none; }
+.cpt-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.cpt-table th, .cpt-table td { padding: 10px 12px; text-align: left; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid var(--grille); color: var(--encre); font-weight: 400; }
+.cpt-table thead th { color: var(--muet); font-weight: 500; font-size: 12px; }
+.cpt-table tbody th[scope="row"] { white-space: normal; }
+.cpt-table .cpt-nb { text-align: right; }
+.cpt-groupe th { background: var(--creux); color: var(--encre2); font-size: 12px; font-weight: 500; padding-top: 7px; padding-bottom: 7px; }
+.cpt-nom { display: block; font-weight: 600; text-align: left; }
+.cpt-niveau { display: block; font-size: 12px; color: var(--muet); }
+.cpt-rel { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.cpt-rel > span:last-child { min-width: 62px; }
+.cpt-barre { position: relative; flex: 0 0 64px; height: 6px; border-radius: 3px; background: var(--creux); }
+.cpt-barre::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axe); }
+.cpt-barre > span { position: absolute; top: 0; height: 6px; border-radius: 3px; }
+.cpt-plus { left: 50%; background: var(--plus); }
+.cpt-moins { right: 50%; background: var(--moins); }
+.cpt-table tbody tr:hover > * { background: var(--voile); }
