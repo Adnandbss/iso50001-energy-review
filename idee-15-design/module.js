@@ -18,19 +18,19 @@ const DSN = { pauseDemo: 140, maxChildren: 3 };
    et mesure les contrastes des couples texte / fond (AA). */
 const DSN_THEME = {
   clair: {
-    "f-texte": "Geist, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+    "f-texte": "\"Schibsted Grotesk\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
     "f-chiffre": "var(--f-texte)",
-    "f-mono": "\"Geist Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    "plan": "#fcfcfd",
-    "surface": "#ffffff",
-    "creux": "#f4f4f5",
-    "encre": "#141416",
-    "encre2": "#52525b",
-    "muet": "#6b6b74",
-    "grille": "#f0f0f2",
-    "axe": "#dcdce1",
-    "bord": "#e8e8ec",
-    "voile": "rgba(20, 20, 30, .04)",
+    "f-mono": "\"Spline Sans Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    "plan": "#F5F6F1",
+    "surface": "#FFFFFF",
+    "creux": "#EEF1EA",
+    "encre": "#101713",
+    "encre2": "#45524A",
+    "muet": "#5B6860",
+    "grille": "#EDF0E8",
+    "axe": "#C9D1C5",
+    "bord": "#DDE2D8",
+    "voile": "rgba(16, 23, 19, .05)",
     "signal": "#ef7d3c",
     "s1": "#2f62ee",
     "s2": "#eb6834",
@@ -42,39 +42,39 @@ const DSN_THEME = {
     "s8": "#e34948",
     "plus": "#d9502a",
     "moins": "#13987a",
-    "contexte": "#71717a",
-    "neutre": "#cfcfd6",
+    "contexte": "#6B776F",
+    "neutre": "#CDD4CA",
     "bon": "#11754a",
     "critique": "#c0392b",
     "alerte": "#d97706",
-    "dsn-accent": "#2f62ee",
-    "dsn-accent-texte": "#2450d6",
-    "dsn-accent-pale": "#eef3ff",
-    "dsn-sur-accent": "#ffffff",
+    "dsn-accent": "#0E1512",
+    "dsn-accent-texte": "#145C3F",
+    "dsn-accent-pale": "#E9F0E4",
+    "dsn-sur-accent": "#FFFFFF",
     "dsn-vert": "#11754a",
     "dsn-vert-pale": "#e7f6ee",
     "dsn-vert-aire": "rgba(19, 152, 122, .16)",
     "dsn-rouge": "#b23c16",
     "dsn-rouge-pale": "#fff1ec",
-    "dsn-tete": "#fafafa",
-    "dsn-panneau": "rgba(250, 250, 251, .86)",
-    "dsn-panneau-plein": "#fafafb",
-    "dsn-actif": "#ffffff",
-    "dsn-point": "#dedfe4",
-    "dsn-ombre": "0 1px 2px rgba(20, 20, 30, .04)",
-    "dsn-ombre-haute": "0 2px 14px rgba(20, 20, 30, .06)",
-    "dsn-halo": "radial-gradient(var(--dsn-point) 1px, transparent 1.2px) 0 0 / 16px 16px" },
+    "dsn-tete": "#F1F3ED",
+    "dsn-panneau": "#0B110E",
+    "dsn-panneau-plein": "#0B110E",
+    "dsn-actif": "#18221D",
+    "dsn-point": "#DDE2D8",
+    "dsn-ombre": "0 1px 2px rgba(16, 23, 19, .04)",
+    "dsn-ombre-haute": "0 2px 14px rgba(16, 23, 19, .07)",
+    "dsn-halo": "none" },
   sombre: {
-    "plan": "#0b0b0c",
-    "surface": "#141416",
-    "creux": "#1c1c1f",
-    "encre": "#f2f2f3",
-    "encre2": "#b4b4bb",
-    "muet": "#8e8e96",
-    "grille": "#1f1f23",
-    "axe": "#34343a",
-    "bord": "#26262b",
-    "voile": "rgba(255, 255, 255, .05)",
+    "plan": "#0E1512",
+    "surface": "#131B17",
+    "creux": "#18221D",
+    "encre": "#E8EEE9",
+    "encre2": "#B4C2B8",
+    "muet": "#9DB0A4",
+    "grille": "#1D2822",
+    "axe": "#3A4A41",
+    "bord": "#233029",
+    "voile": "rgba(255, 255, 255, .06)",
     "signal": "#f29b56",
     "s1": "#4d7cff",
     "s2": "#d95926",
@@ -86,28 +86,28 @@ const DSN_THEME = {
     "s8": "#e66767",
     "plus": "#ee6a43",
     "moins": "#22b08f",
-    "contexte": "#a1a1aa",
-    "neutre": "#3f3f46",
+    "contexte": "#9DB0A4",
+    "neutre": "#3A4A41",
     "bon": "#5fd39a",
     "critique": "#ff7b6b",
     "alerte": "#f2a33a",
-    "dsn-accent": "#2f62ee",
-    "dsn-accent-texte": "#8fb0ff",
-    "dsn-accent-pale": "#17213d",
-    "dsn-sur-accent": "#ffffff",
+    "dsn-accent": "#C6F35E",
+    "dsn-accent-texte": "#C6F35E",
+    "dsn-accent-pale": "#1D2A23",
+    "dsn-sur-accent": "#0E1512",
     "dsn-vert": "#5fd39a",
     "dsn-vert-pale": "#122a22",
     "dsn-vert-aire": "rgba(34, 176, 143, .2)",
     "dsn-rouge": "#ff9b7a",
     "dsn-rouge-pale": "#341d18",
-    "dsn-tete": "#18181b",
-    "dsn-panneau": "rgba(16, 16, 18, .86)",
-    "dsn-panneau-plein": "#101012",
-    "dsn-actif": "#1c1c1f",
-    "dsn-point": "#232327",
+    "dsn-tete": "#101814",
+    "dsn-panneau": "#0B110E",
+    "dsn-panneau-plein": "#0B110E",
+    "dsn-actif": "#18221D",
+    "dsn-point": "#233029",
     "dsn-ombre": "0 1px 2px rgba(0, 0, 0, .3)",
     "dsn-ombre-haute": "0 2px 14px rgba(0, 0, 0, .35)",
-    "dsn-halo": "radial-gradient(var(--dsn-point) 1px, transparent 1.2px) 0 0 / 16px 16px" }
+    "dsn-halo": "none" }
 };
 function dsnFeuilleTheme() {
   const bloc = (o, schema) => ":root{color-scheme:" + schema + ";" + Object.entries(o).map(([k, v]) => "--" + k + ":" + v).join(";") + "}";
@@ -149,18 +149,15 @@ function dsnChoixTheme() {
 })();
 
 /* ---- 1. Marque, icône d'onglet, unité des tuiles ---- */
-/* Une jauge : un compteur stylisé, aiguille vers la droite. Pas d'anneau ni de ruban dégradé. */
+/* La courbe de charge sur un carré vif : la même marque que sur la page d'accueil. Couleurs fixes, lisibles sur le menu encre des deux thèmes. */
 function dsnLogo() {
   return s("svg", { class: "dsn-logo", viewBox: "0 0 28 28", "aria-hidden": "true", focusable: "false" },
-    s("rect", { x: 0, y: 0, width: 28, height: 28, rx: 8, style: "fill: var(--dsn-accent)" }),
-    s("path", { d: "M7.5 18.5a6.5 6.5 0 0 1 13 0", fill: "none", stroke: "#fff", "stroke-width": 2.2, "stroke-linecap": "round", opacity: ".55" }),
-    s("path", { d: "M7.5 18.5a6.5 6.5 0 0 1 3.2-5.6", fill: "none", stroke: "#fff", "stroke-width": 2.2, "stroke-linecap": "round" }),
-    s("path", { d: "M14 18.5l4.2-5", fill: "none", stroke: "#fff", "stroke-width": 2.2, "stroke-linecap": "round" }),
-    s("circle", { cx: 14, cy: 18.5, r: 1.9, fill: "#fff" }));
+    s("rect", { x: 0, y: 0, width: 28, height: 28, rx: 8, fill: "#C6F35E" }),
+    s("path", { d: "M6 17c2.5 0 3-6 5.5-6s3 8 5.5 8 3-5 5-5", fill: "none", stroke: "#0E1512", "stroke-width": 2.2, "stroke-linecap": "round" }));
 }
-(function dsnIcone() {                                                     // icône d'onglet : la même jauge, en SVG inline (aucune ressource externe)
+(function dsnIcone() {                                                     // icône d'onglet : la même marque, en SVG inline (aucune ressource externe)
   try {
-    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='8' fill='%232f62ee'/><path d='M7.5 18.5a6.5 6.5 0 0 1 13 0' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' opacity='.55'/><path d='M14 18.5l4.2-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/><circle cx='14' cy='18.5' r='1.9' fill='%23fff'/></svg>";
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='8' fill='%23C6F35E'/><path d='M6 17c2.5 0 3-6 5.5-6s3 8 5.5 8 3-5 5-5' fill='none' stroke='%230E1512' stroke-width='2.2' stroke-linecap='round'/></svg>";
     if (document.head && !document.querySelector("link[rel=icon]")) document.head.append(h("link", { rel: "icon", type: "image/svg+xml", href: "data:image/svg+xml," + svg }));
   } catch (e) {}
 })();
@@ -173,13 +170,36 @@ function dsnUnite(val) {
   return [document.createTextNode(r[1]), petit];
 }
 
-/* Surtitre de page, façon « ● 02 · DÉRIVES » : numéro et nom du groupe du menu (petites capitales à chasse fixe, par le CSS).
-   Décoratif, donc caché aux lecteurs d'écran : le menu dit déjà dans quel groupe on est. */
+/* Repère « 02 · Comprendre » : numéro et nom du groupe du menu. Il ne s'affiche plus en tête de page (la barre du haut dit où l'on est) ;
+   la fonction reste pour qui veut ce repère. Décoratif, donc caché aux lecteurs d'écran. */
 function dsnSurtitre(id) {
   const i = PAGES.findIndex(g => g.pages.some(p => p[0] === id));
   if (i < 0) return null;
   return h("p", { class: "dsn-surtitre", "aria-hidden": "true" }, String(i + 1).padStart(2, "0") + " · ", PAGES[i].groupe);
 }
+/* Barre du haut de chaque page : où l'on est (fichier / page), et de quand datent les données. */
+const DSN_PAS = { day: ["journaliers", "daily"], week: ["hebdomadaires", "weekly"], month: ["mensuels", "monthly"] };
+function dsnHaut(courante) {
+  const m = etat.modele, pas = DSN_PAS[m.pasFin];
+  return h("div", { class: "dsn-haut" },
+    h("div", { class: "dsn-fil" }, h("span", { class: "dsn-fil-fichier", title: etat.fichier }, document.createTextNode(String(etat.fichier || ""))), h("span", { "aria-hidden": "true" }, "/"), h("b", null, courante[2])),
+    h("div", { class: "dsn-fraicheur" }, h("span", { class: "dsn-vif", "aria-hidden": "true" }),
+      Lg("Données jusqu'au " + fmtDate(m.fin) + (pas ? " · relevés " + pas[0] : ""), "Data up to " + isoJour(m.fin) + (pas ? " · " + pas[1] + " readings" : ""))));
+}
+/* Menu rangé par intention : piloter, comprendre, anticiper, rendre compte. Une page inconnue de cette liste garde son groupe d'origine. */
+const DSN_MENU = [["Piloter", ["ensemble", "derives", "horaires"]], ["Comprendre", ["site", "ues", "facteurs", "graphiques", "arbo"]], ["Anticiper", ["prevision", "simulateur"]],
+  ["Rendre compte", ["revue", "evaluation"]], ["Données", ["itg"]], ["Aide", ["guide"]]];
+(function dsnRegrouper() {
+  const toutes = PAGES.flatMap(g => g.pages.map(p => ({ p, g: g.groupe }))), pris = new Set(), neuf = [];
+  for (const [nom, ids] of DSN_MENU) {
+    const pages = ids.map(id => toutes.find(x => x.p[0] === id)).filter(Boolean).map(x => x.p);
+    pages.forEach(p => pris.add(p));
+    if (pages.length) neuf.push({ groupe: nom, pages });
+  }
+  for (const x of toutes) if (!pris.has(x.p)) { let g = neuf.find(y => y.groupe === x.g); if (!g) neuf.splice(Math.max(0, neuf.length - 1), 0, g = { groupe: x.g, pages: [] }); g.pages.push(x.p); }
+  PAGES.splice(0, PAGES.length, ...neuf);
+  ajouterTraductions([["Piloter", "Steer"], ["Comprendre", "Understand"], ["Anticiper", "Anticipate"], ["Rendre compte", "Report"]]);
+})();
 
 /* ---- 2. « Si on corrige » : gain sur 12 mois ---- */
 /* État de la Vue d'ensemble porté par ce module : dérive montrée dans « Si on corrige », tri du tableau, puis la barre de question (partie 3). */

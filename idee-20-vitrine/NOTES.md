@@ -12,8 +12,8 @@ Aucun calcul n'est touché. Le module enveloppe `accueil()` : si sa page échoue
 
 ## Choix
 
-- **Jetons limités à `.vit`.** `module.css` redéfinit les jetons de l'application (`--plan`, `--surface`, `--encre`, `--dsn-accent`…) dans `.vit` : la carte d'origine et la carte d'intégration prennent les nouvelles couleurs sans être réécrites, et le tableau de bord garde les siennes. Le thème sombre suit la même règle que le reste (`prefers-color-scheme`, ou `data-theme` sur `<html>`). L'en-tête reste sur fond encre dans les deux thèmes.
-- **Polices.** Schibsted Grotesk (titres et texte) et Spline Sans Mono (chiffres, extraits de fichier) sont embarquées en base64 dans la feuille de style par `coeur.py`, comme Geist dans idee-15 : la page reste un seul fichier, sans appel réseau. Fichiers : sous-ensemble latin de Google Fonts, 46 864 et 36 528 octets (`polices/`), soit environ 111 Ko de plus dans la page. Licence SIL Open Font License 1.1, textes dans `polices/OFL-schibsted-grotesk.txt` et `polices/OFL-spline-sans-mono.txt`. Les caractères hors sous-ensemble (₂ de CO₂e, →) viennent de la police du système. Le tableau de bord reste en Geist.
+- **Jetons redéfinis dans `.vit`.** `module.css` redéfinit les jetons de l'application (`--plan`, `--surface`, `--encre`, `--dsn-accent`…) dans `.vit` : la carte d'origine et la carte d'intégration prennent les nouvelles couleurs sans être réécrites, quelle que soit la direction du tableau de bord (qui a pris les mêmes depuis). Le thème sombre suit la même règle que le reste (`prefers-color-scheme`, ou `data-theme` sur `<html>`). L'en-tête reste sur fond encre dans les deux thèmes.
+- **Polices.** Schibsted Grotesk et Spline Sans Mono, les polices de tout l'outil depuis la refonte du tableau de bord : elles sont embarquées par le module Design (`idee-15-design/coeur.py`, fichiers et licences dans `idee-15-design/polices/`).
 - **Traductions.** Une phrase fixe est déclarée à la table de traduction (`vitT`). Un mot seul (« Modules », « Méthode », « Carbone ») ou un nom de série du site fictif passe par `Lg()` : mis dans la table, il aurait fait traduire, dans tout l'outil, une série ou une colonne du même nom (défaut trouvé par les tests d'idee-16).
 - **Liens de la page.** Ce sont des boutons qui font défiler, pas des ancres : l'adresse de la page sert déjà à retenir l'onglet.
 - **Mouvement.** Tracé de la courbe, apparition des blocs quand ils entrent à l'écran (`IntersectionObserver`), léger soulèvement des cartes au survol. Sans observateur, ou si l'utilisateur réduit les animations, tout est visible d'emblée et rien ne bouge.
@@ -22,7 +22,6 @@ Aucun calcul n'est touché. Le module enveloppe `accueil()` : si sa page échoue
 ## Limites
 
 - La carte d'origine est rhabillée, pas redessinée : son texte (feuilles CONSO, long paragraphe de confidentialité) reste celui d'avant.
-- Le tableau de bord garde l'ancienne direction (« Signal ») : en passant de l'accueil au tableau de bord, les couleurs changent. La suite de la refonte portera sur le menu, la barre du haut et les jetons.
 - L'aperçu de tête est un dessin fixe, pas le graphique du site fictif.
 
 ## Ce qui est testé
