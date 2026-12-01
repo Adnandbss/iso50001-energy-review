@@ -188,7 +188,7 @@ async function test() {
     sr.cible = garde; prevEtat.cumul = "annee"; }
 
   /* ---- 8. Rendu : chaque série, chaque réglage, en français puis en anglais ---- */
-  verifier(ONGLETS.some(x => x[0] === "prevision") && PAGES.some(g => g.groupe === "Anticipation" && g.pages.some(x => x[0] === "prevision")) && PAGES[PAGES.length - 1].groupe === "Aide" && !!ICONES.prevision, "la page « prevision » est dans le groupe Anticipation, avant Aide, avec son icône");
+  verifier(ONGLETS.some(x => x[0] === "prevision") && PAGES.some(g => g.groupe === "Anticiper" && g.pages.some(x => x[0] === "prevision")) && PAGES[PAGES.length - 1].groupe === "Aide" && !!ICONES.prevision, "la page « prevision » est dans le groupe Anticipation, avant Aide, avec son icône");
   etat.onglet = "prevision";
   const francais = /\b(prévision|prévu|prévue|période|périodes|données|méthode|erreur|fourchette|atterrissage|dérive|semaines?|réels?|naïve|historique|objectif|classeur|année|facteurs?|aucune?|été)\b/i;
   const nomsDonnees = m.series.map(x => x.nom).concat(m.facteurs.map(x => x.nom), m.energies);

@@ -17,7 +17,7 @@ const drvPage1 = id => ONGLETS.some(o => o[0] === id);
 const drvFiche = l => !!(l && l.resultat && l.resultat.res && l.resultat.res.fiche);
 const drvCle = ep => ep ? veiCle(ep) : null;
 
-/* ---- Menu : une entrée « Dérives » dans le groupe « Suivi », à la place de Détection, Instruction et Veille ---- */
+/* ---- Menu : une entrée « Dérives » dans le groupe « Suivi » (rangé depuis sous « Piloter » par le module Design), à la place de Détection, Instruction et Veille ---- */
 (function drvMenu() {
   const vues = {};
   for (const g of PAGES) g.pages = g.pages.filter(p => { if (!DRV_PAGES.includes(p[0])) return true; vues[p[0]] = p; return false; });
