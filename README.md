@@ -79,7 +79,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,548 checks across 19 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,567 checks across 20 suites, no network allowed.
 
 ## Notes
 
