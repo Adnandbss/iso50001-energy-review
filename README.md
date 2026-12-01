@@ -8,9 +8,11 @@ Every push runs the bench and a headless-Chrome walkthrough of every page in lig
 
 An energy review dashboard for industrial sites, rebuilt from a Power BI report into **one HTML file with no dependencies and no server**. It reads the site's Excel workbook in the browser, recomputes the regression baselines, finds drifts, forecasts the coming months, and lets tool-using AI agents investigate drifts and draft the review — with every figure computed by the page, never by the model.
 
-The interface is in French with an English toggle.
+The interface is in French with an English toggle; the screenshots below use the English version.
 
-<p align="center"><img src="docs/captures/vue-ensemble-clair.png" alt="Overview page in the light theme: question bar answered by the agent, answer headline, key figures, costliest drifts and the gain if the top drift is fixed" width="820"></p>
+<p align="center"><img src="docs/captures/accueil.png" alt="Landing page, dark theme: the promise, two calls to action and a preview where actual consumption leaves its baseline band, then the Get started block with the fictitious site and the file chooser" width="820"></p>
+
+<p align="center"><img src="docs/captures/vue-ensemble-clair.png" alt="Overview page in the light theme: the headline decision with its action button, three key figures in one band, the question bar, greenhouse gas emissions, the costliest drifts and the gain if the top drift is fixed" width="820"></p>
 
 ## What it does
 
@@ -60,7 +62,7 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 
 Open the [live demo](https://adnandbss.github.io/iso50001-energy-review/) (or `livrables/Tableau de bord revue énergétique - agents et prévision.html` locally) and click **Try it with a fictitious site**, or load `donnees/SER PBI générique - valeurs figées.xlsm`. Demo mode (no AI, no network) is the default. To use a real model, open **AI** at the bottom of the menu and paste a Gemini or Anthropic API key: it stays in the page's memory, and nothing is sent before an explicit consent that lists what leaves the machine.
 
-The visual direction ("Load curve": an ink-dark menu, a tinted light or ink background, one accent, Schibsted Grotesk and Spline Sans Mono) was drawn as mock-ups before any code: a landing page first, then the dashboard screens, following published SaaS design guides. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. Chart colours did not change: a green first series next to the orange second one fails the colour-blindness check, so blue stays first. It replaced the earlier "Signal" and "Lumière" themes, the latter picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) still show the previous direction.
+The visual direction ("Load curve": an ink-dark menu, a tinted light or ink background, one accent, Schibsted Grotesk and Spline Sans Mono) was drawn as mock-ups before any code: a landing page first, then the dashboard screens, following published SaaS design guides. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. Chart colours did not change: a green first series next to the orange second one fails the colour-blindness check, so blue stays first. It replaced the earlier "Signal" and "Lumière" themes, the latter picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) show the landing page, the overview in light, dark and phone widths, the drifts queue with its detail panel, the meters table and the forecast; `node outillage/e2e/captures.mjs` retakes them from the shipped page.
 
 ## How it is built
 
