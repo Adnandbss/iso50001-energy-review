@@ -59,7 +59,7 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 
 Open the [live demo](https://adnandbss.github.io/iso50001-energy-review/) (or `livrables/Tableau de bord revue énergétique - agents et prévision.html` locally) and click **Try it with a fictitious site**, or load `donnees/SER PBI générique - valeurs figées.xlsm`. Demo mode (no AI, no network) is the default. To use a real model, open **AI** at the bottom of the menu and paste a Gemini or Anthropic API key: it stays in the page's memory, and nothing is sent before an explicit consent that lists what leaves the machine.
 
-The visual direction ("Signal": near-white background with a dot grid, Geist and Geist Mono, one blue accent, pill controls) was chosen from three art directions drawn before any code was written. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. It replaced an earlier "Lumière" theme, itself picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) show it in light, dark and phone widths.
+The visual direction ("Load curve": an ink-dark menu, a tinted light or ink background, one accent, Schibsted Grotesk and Spline Sans Mono) was drawn as mock-ups before any code: a landing page first, then the dashboard screens, following published SaaS design guides. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. Chart colours did not change: a green first series next to the orange second one fails the colour-blindness check, so blue stays first. It replaced the earlier "Signal" and "Lumière" themes, the latter picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) still show the previous direction.
 
 ## How it is built
 
@@ -79,7 +79,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,567 checks across 20 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,572 checks across 20 suites, no network allowed.
 
 ## Notes
 

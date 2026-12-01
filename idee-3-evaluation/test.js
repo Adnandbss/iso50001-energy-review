@@ -365,7 +365,7 @@ async function test() {
 
   /* 10. Les autres pages se rendent toujours ; un nouveau classeur remet le banc à zéro et redonne le même jeu */
   for (const o of ONGLETS) { etat.onglet = o[0]; rendre(); verifier(texteDe(document.getElementById("app")).length > 200, "la page « " + o[0] + " » se rend"); }
-  verifier(PAGES.some(g => g.groupe === "Agents" && g.pages.some(p => p[0] === "evaluation")) && typeof ICONES.evaluation === "string", "page inscrite dans le groupe « Agents », avec son icône");
+  verifier(PAGES.some(g => g.groupe === "Rendre compte" && g.pages.some(p => p[0] === "evaluation")) && typeof ICONES.evaluation === "string", "page inscrite dans le groupe « Rendre compte », avec son icône");
   const G0 = grillesChargees, nom0 = etat.fichier, autre = JSON.parse(JSON.stringify(G0)); autre.CONSO[2][2] += 1;   // un autre classeur : le même, rechargé, retrouverait les passes gardées
   charger(autre, d1904Charge, "autre.xlsm", null);
   verifier(evl.passes.length === 0 && evl.accord === false && evl.modele === etat.modele, "nouveau classeur : passes et accord remis à zéro");

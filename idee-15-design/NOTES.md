@@ -1,6 +1,24 @@
-# Module « Design » (idee-15-design, préfixe `dsn`) : direction artistique « Signal »
+# Module « Design » (idee-15-design, préfixe `dsn`) : direction artistique « Courbe de charge »
 
-## Direction « Signal » (28 novembre 2026)
+## Direction « Courbe de charge » (30 novembre 2026)
+
+Elle remplace « Signal » dans tout le tableau de bord, après la page d'accueil (idee-20-vitrine). Choisie sur maquettes (page d'accueil, vue d'ensemble, dérives, intégration, tableau, hors horaires), d'après les guides de SaaSFrame. Aucun calcul n'est touché.
+
+- **Couleurs** (`DSN_THEME`) : en clair, fond teinté `#F5F6F1`, cartes blanches, accent encre `#0E1512` (texte d'accent vert profond `#145C3F`) ; en sombre, fond encre `#0E1512`, cartes `#131B17`, accent vif `#C6F35E`. Contrastes AA mesurés par `test.js` dans les deux thèmes.
+- **Menu** : fond encre dans les deux thèmes (`.panneau` redéfinit ses jetons, ses boutons et réglages suivent). Il est rangé par intention : **Piloter** (vue d'ensemble, dérives, hors horaires), **Comprendre** (site, UES, facteurs influents, graphiques, arborescence), **Anticiper** (prévision, simulateur), **Rendre compte** (revue, évaluation), **Données**, **Aide**. `dsnRegrouper` réécrit `PAGES` au chargement ; une page inconnue de `DSN_MENU` garde son groupe d'origine.
+- **Barre du haut** (`dsnHaut`, posée par `coeur.py` à la place du surtitre numéroté) : fichier / page à gauche, « Données jusqu'au … · relevés hebdomadaires » à droite. Le titre de la page reste le seul `h1`, à 24 px.
+- **Cartes** : la page est posée sur le fond, chaque `.carte` est un panneau à filet et coins de 12 px ; la « feuille » blanche unique disparaît.
+- **Étiquettes** : plus de capitales à chasse fixe (titres de groupes, libellés des tuiles, en-têtes de tableaux) ; texte courant, 12 px, graisse 500. La chasse fixe reste pour le code et les extraits de fichier.
+- **Polices** : Schibsted Grotesk et Spline Sans Mono, sous-ensemble latin de Google Fonts (46 864 et 36 528 octets), embarquées en base64 par `coeur.py` ; licence SIL Open Font License 1.1, textes dans `polices/`. Geist n'est plus embarquée (la page pèse environ 75 Ko de moins qu'avec les quatre polices).
+- **Chiffres** : `tabular-nums` est neutralisé par une règle unique (`body * { font-variant-numeric: normal !important; }`). Les chiffres à largeur fixe de Schibsted Grotesk écartent aussi la virgule (« 43 , 2 »). Conséquence : dans les tableaux, les chiffres ne sont plus alignés colonne par colonne au pixel près.
+- **Graphiques** : la palette des séries (`--s1`…`--s8`) ne change pas. Une première série verte, à côté de l'orange de la deuxième, échoue au contrôle de daltonisme du guide de visualisation (ΔE 5,0 à 6,5 en protanopie et deutéranopie) ; le bleu reste donc la première série. Palette sombre revalidée sur la nouvelle carte `#131B17` : tout passe.
+- **Marque** : la courbe de charge sur un carré vif, la même que sur la page d'accueil, dans le menu et en icône d'onglet.
+- **Vérifié** dans le navigateur : vue d'ensemble, site, dérives, prévision, simulateur, revue, graphiques, intégration, en clair et en sombre ; huit pages à 375 px sans débordement horizontal ; français et anglais ; aucune erreur de console.
+
+Limites : les pages gardent leur structure d'avant (pas de file à traiter avec panneau de détail pour les dérives, pas de bandeau d'indicateurs unique) ; seuls l'habillage, le menu et la barre du haut changent. Les règles de « Signal » restent dans `module.css`, surchargées par le bloc de fin.
+
+## Direction « Signal » (28 novembre 2026), remplacée
+
 
 Choisie parmi trois directions (Signal, Relevé, Graphite) dessinées sur la Vue d'ensemble ; inspirée du langage visuel de Didit (didit.me), sans reprendre ni son logo, ni ses illustrations, ni sa police propriétaire. Elle remplace le thème « Lumière » décrit plus bas ; la structure du module (jetons dans `DSN_THEME`, règles dans `module.css`) ne change pas, aucun calcul n'est touché.
 

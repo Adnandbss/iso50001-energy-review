@@ -119,7 +119,7 @@ async function test() {
   txt = page("horaires");
   verifier(txt.includes("de la consommation a lieu hors horaires (lun.–ven., 08:00–18:00)") && txt.includes(fmtPct(H.series[0].part)) && txt.includes("Journée type") && txt.includes("Mois par mois") && txt.includes("193 relevé(s) signalé(s) comme figés, sauts ou négatifs sont écartés") && txt.includes("Horaires déduits des relevés") && txt.includes("1 kW de talon en moins") && txt.includes(fmtEnergie(1000 * 118 * 365.25 / 7)) && !txt.includes("intégrez de nouveau"),
     "page Hors horaires : la réponse d'abord, les tuiles, la journée type, le mois par mois, l'origine des horaires");
-  verifier(PAGES.find(g => g.groupe === "Analyse").pages.some(p => p[0] === "horaires"), "la page est au menu, dans le groupe Analyse");
+  verifier(PAGES.find(g => g.groupe === "Piloter").pages.some(p => p[0] === "horaires"), "la page est au menu, dans le groupe Piloter");
   // la personne corrige les horaires
   cliquer(trouver(app_, n => n.tagName === "BUTTON" && n.textContent === "sam.")[0]);
   verifier(sv.choisi && sv.horaires.regles.jours[5] === true && sv.horaires.regles.source === "choisi" && sv.horaires.series[0].part < H.series[0].part && texteDe(app_).includes("Horaires choisis par vous"), "samedi déclaré travaillé : l'analyse est refaite, la part hors horaires baisse, l'origine des horaires est dite");
