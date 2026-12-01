@@ -109,6 +109,14 @@ async function test() {
   verifier(P.total === P.liste.length && P.liste[0].type === "fige" && P.liste.every(p => p.cle), "liste classée par type, le compteur figé d'abord ; chaque ligne a sa clé de suivi");
   let txt = texteDe(itgNoeud);
   verifier(txt.includes("Problèmes de données") && txt.includes("Compteur figé") && txt.includes("192 relevés de suite à 12,3 kWh") && txt.includes("Relevés absents") && txt.includes("page Hors horaires") && !txt.includes("à traiter"), "étape 2 : la liste est affichée avec ses dates et ce qu'il faut en faire ; pas encore de suivi");
+  if (typeof dsnEtapesItg === "function") {                                // module Design : étapes du parcours et bilan de lecture, avant le détail
+    const etapes = () => trouver(itgNoeud, n => n.classList.contains("dsn-etape")).map(n => n.className.replace("dsn-etape dsn-", "")).join(), bilan = texteDe(trouver(itgNoeud, n => n.classList.contains("dsn-bilan"))[0]);
+    verifier(etapes() === "fait,cours,attente,attente" && trouver(itgNoeud, n => n.attrs["aria-current"] === "step").length === 1, "étapes de l'intégration : fichier lu, rôles à vérifier, modèles et tableau de bord en attente (" + etapes() + ")");
+    verifier(bilan.includes(nf(N8 - 20, 0) + " relevés") && bilan.includes("un toutes les 15 min") && bilan.includes("56 jours") && bilan.includes("1 consommation(s), 2 facteur(s)") && bilan.includes("20 relevé(s)") && bilan.includes("193 relevé(s)"),
+      "bilan de lecture : relevés lus, 56 jours à charger, 20 relevés absents, 193 relevés signalés (192 figés, 1 saut)");
+    cliquer(bouton(itgNoeud, "Calculer les modèles de référence"));
+    verifier(etapes() === "fait,fait,cours,attente" && texteDe(itgNoeud).includes("prêt à charger"), "modèles calculés : l'étape Modèles devient courante, le tableau de bord est prêt à charger");
+  }
   cliquer(bouton(itgNoeud, "Calculer les modèles de référence")); cliquer(bouton(itgNoeud, "Charger le tableau de bord"));
   const m = etat.modele, H = sv.horaires;
   verifier(!!m && !!grillesChargees.SURVEILLANCE && !!sv.fin && sv.fin.series.length === 1 && !!sv.problemes && sv.problemes.liste.some(p => p.type === "fige" && p.role === "c" && p.serie === m.series[0].nom), "après chargement : la liste suit dans le tableau de bord, sous le nom de la série ; les relevés fins restent en mémoire");

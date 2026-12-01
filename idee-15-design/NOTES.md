@@ -15,7 +15,17 @@ Elle remplace « Signal » dans tout le tableau de bord, après la page d'accuei
 - **Marque** : la courbe de charge sur un carré vif, la même que sur la page d'accueil, dans le menu et en icône d'onglet.
 - **Vérifié** dans le navigateur : vue d'ensemble, site, dérives, prévision, simulateur, revue, graphiques, intégration, en clair et en sombre ; huit pages à 375 px sans débordement horizontal ; français et anglais ; aucune erreur de console.
 
-Limites : les pages gardent leur structure d'avant (pas de file à traiter avec panneau de détail pour les dérives, pas de bandeau d'indicateurs unique) ; seuls l'habillage, le menu et la barre du haut changent. Les règles de « Signal » restent dans `module.css`, surchargées par le bloc de fin.
+### Pages au nouveau design (même date)
+
+Les pages gardent leurs éléments et leurs calculs ; ils sont rangés autrement, d'après les maquettes.
+
+- **Indicateurs** : sur toutes les pages, les tuiles forment un seul bandeau à cases (`.tuiles`).
+- **Vue d'ensemble** : la décision de tête dans un encadré, avec le bouton de la première action à faire (ajouté dans `accPage`, idee-10) ; puis les trois indicateurs en bandeau ; puis la barre de question.
+- **Dérives** : sur un écran d'au moins 1 180 px, la dérive ouverte s'affiche dans un panneau à droite de la file (`:has()` et position absolue, aucun changement du document : sur un écran plus étroit, le détail reste sous sa ligne). Le panneau prend la hauteur de la file (560 px au moins) et défile s'il est plus long.
+- **Intégration** : au-dessus du détail, les quatre étapes du parcours (`dsnEtapesItg`) et le bilan de lecture (`dsnBilanItg`) : relevés lus, ce qui sera chargé, relevés absents, relevés signalés. Les deux lisent l'état de l'intégration, sans rien recalculer.
+- **Compteurs et usages** : nouvelle page, module `idee-21-compteurs`.
+
+Limites : pas d'onglets d'état sur la file des dérives (les filtres d'avant restent) ; pas d'écran de chargement par étapes à l'intégration, le calcul des modèles se faisant d'un seul tenant, sans laisser la page se redessiner ; les pages Prévision, Simulateur, Revue, Évaluation, Facteurs influents, Graphiques et Arborescence n'ont que l'habillage commun et le bandeau d'indicateurs. Les règles de « Signal » restent dans `module.css`, surchargées par les blocs de fin.
 
 ## Direction « Signal » (28 novembre 2026), remplacée
 
