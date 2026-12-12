@@ -9,6 +9,7 @@ Entrées (produites par `node labo/scripts/mesurer.js --exporter`) :
 Usage :
   python3 labo/scripts/chronos3.py --controle                    sans modèle : refait les totaux de la page à partir de l'export
   python labo/scripts/chronos3.py --modeles tiny,base            prévisions (gardées dans labo/resultats/chronos3-<modèle>-<variante>.jsonl)
+  python labo/scripts/chronos3.py --controle-lot tiny,base       avec le modèle : une prévision ne dépend pas des autres prévisions de son lot
   python labo/scripts/chronos3.py --resumer                      écrit labo/resultats/CHRONOS.md et CHRONOS.json à partir des prévisions gardées
 
 Ce que le modèle reçoit à l'origine o : les semaines 0 à o, rien d'autre. Trois variantes :
@@ -37,6 +38,9 @@ TRANCHES = ["tout", "k01_04", "k05_13", "k14_26", "k27_52"]
 # variantes du laboratoire reprises comme repères : la page mesurée honnêtement, sa fourchette recalibrée, et la meilleure variante du laboratoire
 PAGE = {"actuelle": ("page", "Page, protocole strict"), "bande_conforme": ("page_conforme", "Page, fourchette recalibrée"),
         "cal_fixe_conforme": ("labo_calendrier", "Laboratoire, calendrier imposé + fourchette recalibrée")}
+# options de chaque appel au modèle ; cross_learning=False : chaque série est prévue seule (voir le commentaire dans prevoir)
+ARGUMENTS = dict(prediction_length=52, quantile_levels=[0.1, 0.5, 0.9], id_column="id", timestamp_column="timestamp", target="target", cross_learning=False, freq="W-MON")
+OPTIONS = json.dumps(ARGUMENTS, sort_keys=True)
 # fermeture des écoles et des crèches en Norvège au printemps 2020 (section 5 du rapport), en millisecondes UTC
 FERMETURE = (1583712000000, 1588550400000)
 
@@ -152,18 +156,44 @@ def combler(v):
     return out
 
 
-def prevoir(series, modele, variante, appareil, lot):
+def cadres(S, o, variante):
+    """Ce que le modèle reçoit pour la série S à l'origine o : les semaines 0 à o, et pour « meteo_normales » les normales des 52 semaines suivantes."""
     import numpy as np
+    import pandas as pd
+    cle = "%s|%s|%d" % (S["id"], S["serie"], o)
+    bloc = {"id": cle, "timestamp": pd.to_datetime(S["dates"][:o + 1], unit="ms"), "target": [np.nan if v is None else float(v) for v in S["conso"][:o + 1]]}
+    if variante != "seul":
+        bloc["tmoy"] = combler(S["tmoy"][:o + 1])
+        bloc["dj17"] = combler(S["dj17"][:o + 1])
+    futur = None
+    if variante == "meteo_normales":
+        tf = pd.to_datetime([S["dates"][o] + 7 * k * JOUR for k in range(1, 53)], unit="ms")
+        futur = pd.DataFrame({"id": cle, "timestamp": tf, "dj17": normales(S, o, 52)})
+    return pd.DataFrame(bloc), futur
+
+
+def signature(S, o, variante):
+    """Empreinte de ce que le modèle reçoit et des options : une prévision gardée dont l'empreinte diffère est refaite."""
+    import hashlib
+    contenu = [OPTIONS, variante, S["dates"][0], o, S["conso"][:o + 1]]
+    if variante != "seul":
+        contenu += [S["tmoy"][:o + 1], S["dj17"][:o + 1]]
+    return hashlib.sha1(json.dumps(contenu).encode()).hexdigest()[:12]
+
+
+def prevoir(series, modele, variante, appareil, lot):
     import pandas as pd
     from chronos import Chronos3Pipeline
 
     chemin = os.path.join(RES, "chronos3-%s-%s.jsonl" % (modele, variante))
-    deja = set()
+    deja = {}
     if os.path.exists(chemin):
         with open(chemin, encoding="utf-8") as f:
-            deja = {(x["id"], x["serie"], x["o"]) for x in map(json.loads, f)}
-    a_faire = [(S, o) for S in series for o in sorted(S["origines"]) if (S["id"], S["serie"], o) not in deja]
-    print("%s / %s : %d prévisions à faire, %d déjà gardées" % (modele, variante, len(a_faire), len(deja)))
+            deja = {(x["id"], x["serie"], x["o"]): x.get("sig") for x in map(json.loads, f)}
+    # une prévision gardée n'est reprise que si elle a été faite avec les mêmes entrées et les mêmes options ; celles d'avant l'empreinte sont reprises et comptées
+    a_faire = [(S, o) for S in series for o in sorted(S["origines"])
+               if deja.get((S["id"], S["serie"], o), "absente") not in (None, signature(S, o, variante))]
+    print("%s / %s : %d prévisions à faire, %d déjà gardées dont %d sans empreinte" % (modele, variante, len(a_faire), len(deja), sum(1 for v in deja.values() if v is None)))
     if not a_faire:
         return
     pipeline = Chronos3Pipeline.from_pretrained("amazon/chronos-3-" + modele, device_map=appareil)
@@ -171,21 +201,16 @@ def prevoir(series, modele, variante, appareil, lot):
     with open(chemin, "a", encoding="utf-8") as sortie:
         for d in range(0, len(a_faire), lot):
             morceau, ctx, fut = a_faire[d:d + lot], [], []
+            sigs = {}
             for S, o in morceau:
-                cle = "%s|%s|%d" % (S["id"], S["serie"], o)
-                ts = pd.to_datetime(S["dates"][:o + 1], unit="ms")
-                bloc = {"id": cle, "timestamp": ts, "target": [np.nan if v is None else float(v) for v in S["conso"][:o + 1]]}
-                if variante != "seul":
-                    bloc["tmoy"] = combler(S["tmoy"][:o + 1])
-                    bloc["dj17"] = combler(S["dj17"][:o + 1])
-                ctx.append(pd.DataFrame(bloc))
-                if variante == "meteo_normales":
-                    tf = pd.to_datetime([S["dates"][o] + 7 * k * JOUR for k in range(1, 53)], unit="ms")
-                    fut.append(pd.DataFrame({"id": cle, "timestamp": tf, "dj17": normales(S, o, 52)}))
+                c, f = cadres(S, o, variante)
+                ctx.append(c)
+                sigs["%s|%s|%d" % (S["id"], S["serie"], o)] = signature(S, o, variante)
+                if f is not None:
+                    fut.append(f)
             # cross_learning=False est indispensable : par défaut, les séries d'un même lot partagent leur information, or un lot réunit ici
             # la même série vue de plusieurs origines : l'historique d'une origine tardive contient les semaines qu'une origine précoce doit prévoir
-            arguments = dict(prediction_length=52, quantile_levels=[0.1, 0.5, 0.9], id_column="id", timestamp_column="timestamp", target="target",
-                             cross_learning=False, freq="W-MON")
+            arguments = dict(ARGUMENTS)
             if fut:
                 arguments["future_df"] = pd.concat(fut, ignore_index=True)
             pred = pipeline.predict_df(pd.concat(ctx, ignore_index=True), **arguments)
@@ -193,10 +218,73 @@ def prevoir(series, modele, variante, appareil, lot):
                 ident, serie, o = cle.split("|")
                 g = g.sort_values("timestamp")
                 sortie.write(json.dumps({"id": ident, "serie": serie, "o": int(o), "q10": [float(v) for v in g["0.1"]], "q50": [float(v) for v in g["0.5"]],
-                                         "q90": [float(v) for v in g["0.9"]]}, ensure_ascii=False) + "\n")
+                                         "q90": [float(v) for v in g["0.9"]], "sig": sigs[cle]}, ensure_ascii=False) + "\n")
             sortie.flush()
             fait += len(morceau)
             print("  %d / %d, %.0f s" % (fait, len(a_faire), time.time() - t0), flush=True)
+
+
+def controle_lot(series, modele, appareil, batiment="6412", n=24, lot=64):
+    """Avec le modèle, pour chaque variante et sur un bâtiment :
+    1. la prévision d'une origine ne doit pas dépendre des autres prévisions du même lot : n origines sont prévues seules, puis dans un lot
+       de `lot` origines des mêmes séries, sans puis avec partage entre séries ;
+    2. les prévisions gardées du bâtiment doivent être celles que le modèle redonne aujourd'hui (toutes ses origines sont rejouées).
+    Écart d'une prévision : plus grand |médiane − médiane de comparaison| de ses 52 semaines, rapporté à la moyenne de la médiane.
+    Écrit labo/resultats/CHRONOS-controle.json (versionné), que --resumer reprend."""
+    import pandas as pd
+    import chronos
+    from chronos import Chronos3Pipeline
+    S2 = [S for S in series if S["id"] == batiment] or series[:1]
+    tous = [(S, o) for S in S2 for o in sorted(S["origines"])]
+    choisis = [tous[round(i * (len(tous) - 1) / (n - 1))] for i in range(n)]
+    reste = [x for x in tous if x not in choisis]
+    plein = choisis + reste[::max(1, len(reste) // (lot - n))][:lot - n]
+    pipeline = Chronos3Pipeline.from_pretrained("amazon/chronos-3-" + modele, device_map=appareil)
+
+    def medianes(paires_, partage, variante):
+        c = [cadres(S, o, variante) for S, o in paires_]
+        arguments = dict(ARGUMENTS, cross_learning=partage)
+        if c[0][1] is not None:
+            arguments["future_df"] = pd.concat([f for _, f in c], ignore_index=True)
+        pred = pipeline.predict_df(pd.concat([x for x, _ in c], ignore_index=True), **arguments)
+        return {cle: [float(v) for v in g.sort_values("timestamp")["0.5"]] for cle, g in pred.groupby("id", sort=False)}
+
+    def ecart(a, b):
+        return max(max(abs(x - y) for x, y in zip(a[c], v)) / (sum(abs(x) for x in v) / len(v)) for c, v in b.items())
+
+    r = dict(modele=modele, batiment=S2[0]["id"], series=len(S2), previsions_seules=len(choisis), taille_du_lot=len(plein), paquet=getattr(chronos, "__version__", None),
+             parametres=sum(p.numel() for p in pipeline.model.parameters()) if hasattr(pipeline, "model") else None, variantes={})
+    for variante in VARIANTES:
+        seules = {}
+        for S, o in choisis:
+            seules.update(medianes([(S, o)], False, variante))
+        v = dict(ecart_max_sans_partage=ecart(medianes(plein, False, variante), seules), ecart_max_avec_partage=ecart(medianes(plein, True, variante), seules))
+        # les prévisions gardées du bâtiment, rejouées
+        chemin = os.path.join(RES, "chronos3-%s-%s.jsonl" % (modele, variante))
+        if os.path.exists(chemin):
+            with open(chemin, encoding="utf-8") as f:
+                gardees = {"%s|%s|%d" % (x["id"], x["serie"], x["o"]): x["q50"] for x in map(json.loads, f) if x["id"] == S2[0]["id"]}
+            rejouees = {}
+            for d in range(0, len(tous), lot):
+                rejouees.update(medianes(tous[d:d + lot], False, variante))
+            communes = {c: q for c, q in gardees.items() if c in rejouees}
+            v.update(gardees_rejouees=len(communes), ecart_max_gardees=ecart(rejouees, communes))
+        r["variantes"][variante] = v
+        print("contrôle du lot (%s, %s, bâtiment %s) : %d prévisions seules puis dans un lot de %d ; écart maximal %.1e sans partage, %.1f %% avec partage ; "
+              "%s prévisions gardées rejouées, écart maximal %s" % (modele, variante, r["batiment"], len(choisis), len(plein), v["ecart_max_sans_partage"],
+                                                                   100 * v["ecart_max_avec_partage"], v.get("gardees_rejouees", "aucune"),
+                                                                   "%.1e" % v["ecart_max_gardees"] if "ecart_max_gardees" in v else "—"), flush=True)
+    chemin = os.path.join(RES, "CHRONOS-controle.json")
+    garde = {}
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as f:
+            garde = json.load(f)
+    garde[modele] = r
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump(garde, f, ensure_ascii=False, indent=1)
+    for variante, v in r["variantes"].items():
+        assert v["ecart_max_sans_partage"] < 1e-4, "une prévision dépend de son lot alors que le partage est coupé (%s)" % variante
+        assert v.get("ecart_max_gardees", 0) < 1e-4, "des prévisions gardées ne sont pas celles que le modèle redonne (%s)" % variante
 
 
 # ---------------------------------------------------------------- résumé
@@ -236,7 +324,7 @@ def mesurer(series, modele, variante):
                     ajouter(acc.setdefault(tr, vide()), a, c, b, h, nv)
             for tr, g in acc.items():
                 out[(S["id"], S["serie"], H, tr)] = indicateurs(g)
-    return out, manque
+    return out, manque, len(P)
 
 
 def wilcoxon(d):
@@ -289,22 +377,23 @@ def pc(v, signe=False):
     return "—" if v is None else (("%+.1f" if signe else "%.1f") % (100 * v)).replace(".", ",") + " %"
 
 
-def resumer(series):
+def resumer(series, partiel=False):
     page = mesures_page()
     ref = {code: {} for code, _ in PAGE.values()}
     for (i, s, var, H, tr), g in page.items():
         ref[PAGE[var][0]][(i, s, H, tr)] = indicateurs_page(g)
     methodes = [(code, nom, ref[code]) for code, nom in PAGE.values()]
-    manques = {}
+    manques, gardees = {}, {}
     for modele in ["tiny", "mini", "small", "base", "large"]:
         for variante in VARIANTES:
             r = mesurer(series, modele, variante)
             if r:
                 methodes.append(("%s/%s" % (modele, variante), "Chronos-3 %s, %s" % (modele, variante.replace("_", " ")), r[0]))
                 manques["%s/%s" % (modele, variante)] = r[1]
+                gardees["%s/%s" % (modele, variante)] = r[2]
     cles_series = [(S["id"], S["serie"]) for S in series]
     cat = {(S["id"], S["serie"]): (S["categorie"], S["energie"]) for S in series}
-    donnees = {"horizons": HORIZONS, "series": len(series), "methodes": {}, "manques": manques}
+    donnees = {"horizons": HORIZONS, "series": len(series), "origines": sum(len(S["origines"]) for S in series), "methodes": {}, "previsions_gardees": gardees, "manques": manques}
     L = ["# Chronos-3 face à la méthode de la page, sur les 51 compteurs de Drammen", "",
          "*Généré par `labo/scripts/chronos3.py --resumer`. Protocole, lecture et limites : `labo/RAPPORT.md`, section 12.*", "",
          "Médiane des séries (chaque compteur pèse autant). Mêmes origines et mêmes échéances pour toutes les méthodes. "
@@ -325,7 +414,7 @@ def resumer(series):
             mn = sum(1 for x in ok if x["wape"] < 0.9 * x["wape_naive"])
             pn = sum(1 for x in ok if x["wape"] > 1.1 * x["wape_naive"])
             mp = pp = am = dg = 0
-            ecarts = []
+            ecarts, pires = [], []
             for (i, s), x in zip(cles_series, lignes):
                 b = base.get((i, s, H, "tout"))
                 if x and b:
@@ -334,11 +423,13 @@ def resumer(series):
                     am += x["wape"] < 0.99 * b["wape"]
                     dg += x["wape"] > 1.01 * b["wape"]
                     ecarts.append(x["wape"] - b["wape"])
+                    if x["wape"] > 1.1 * b["wape"] and "/" in code:
+                        pires.append(dict(id=i, serie=s, famille=" ".join(cat[(i, s)]), wape=x["wape"], wape_page=b["wape"]))
             p = None if code == "page" else wilcoxon(ecarts)
             couv = sum(1 for x in ok if 0.7 <= x["couverture"] <= 0.9)
             m = {k: mediane([x[k] for x in ok]) for k in ("wape", "mape", "biais", "couverture", "largeur", "score", "wape_naive")}
             donnees["methodes"].setdefault(code, {})[str(H)] = dict(m, series=len(ok), mieux_naive=mn, pire_naive=pn, mieux_page=mp, pire_page=pp,
-                                                                     ameliorees=am, degradees=dg, p=p, ecart_median=mediane(ecarts), bien_couvertes=couv,
+                                                                     ameliorees=am, degradees=dg, p=p, pires_que_la_page=pires, ecart_median=mediane(ecarts), bien_couvertes=couv,
                                                                      paires=sum(x["n"] for x in ok))
             sans = code.startswith("page")
             L.append("| %s | %s | %s | %s | %s | %s | %s | %d / %d | %d / %d | %s | %s | %s |" % (
@@ -372,9 +463,36 @@ def resumer(series):
         v = [cumul.get((g, code)) for g in groupes]
         L.append("| %s | %s |" % (nom, " | ".join("—" if x is None or not x[1] else "%s (biais %s)" % (pc(x[0] / x[1]), pc(x[2] / x[1], True)) for x in v)))
         donnees.setdefault("fermeture_26", {})[code] = {g: (None if x is None or not x[1] else dict(wape=x[0] / x[1], biais=x[2] / x[1])) for g, x in zip(groupes, v)}
-    with open(os.path.join(RES, "CHRONOS.md"), "w", encoding="utf-8") as f:
+    L += ["", "## Séries nettement moins bien prévues que par la page (erreur plus haute de plus de 10 %), avec la météo passée", "",
+          "| Méthode | Horizon | Bâtiment | Série | Erreur | Erreur de la page |", "|---|---:|---|---|---:|---:|"]
+    for code, nom, _ in methodes:
+        if code.endswith("/meteo_passee"):
+            for H in HORIZONS:
+                for x in donnees["methodes"][code][str(H)]["pires_que_la_page"]:
+                    L.append("| %s | %d semaines | %s | %s (%s) | %s | %s |" % (nom, H, x["id"], x["serie"], x["famille"], pc(x["wape"]), pc(x["wape_page"])))
+    L += ["", "## Calcul", "", "%d origines sur %d séries. Prévisions gardées et manquantes par méthode :" % (donnees["origines"], len(series)), ""]
+    L += ["- %s : %d gardées, %d paires sans prévision" % (code.replace("/", ", "), gardees[code], manques[code]) for code in gardees]
+    chemin_controle = os.path.join(RES, "CHRONOS-controle.json")
+    if os.path.exists(chemin_controle):
+        with open(chemin_controle, encoding="utf-8") as f:
+            donnees["controle_lot"] = json.load(f)
+        L += ["", "## Contrôles avec le modèle (`--controle-lot`)", "",
+              "Sur un bâtiment, pour chaque variante. Lot : la même prévision faite seule, puis dans un lot d'autres origines des mêmes séries. "
+              "Prévisions gardées : toutes celles du bâtiment sont rejouées et comparées à celles qui ont servi aux tableaux. "
+              "Écart : plus grand écart entre les deux médianes sur les 52 semaines, rapporté à la moyenne de la prévision.", "",
+              "| Modèle | Paramètres | Variante | Bâtiment | Prévisions seules | Taille du lot | Écart maximal sans partage entre séries (réglage utilisé) | Écart maximal avec partage (réglage par défaut du modèle) | Prévisions gardées rejouées | Écart maximal avec les gardées |",
+              "|---|---:|---|---|---:|---:|---:|---:|---:|---:|"]
+        sci = lambda x: "—" if x is None else ("%.1e" % x).replace(".", ",")
+        for m, r in donnees["controle_lot"].items():
+            for variante, v in r["variantes"].items():
+                L.append("| %s | %s | %s | %s | %d | %d | %s | %s | %s | %s |" % (
+                    m, ("%.1f millions" % (r["parametres"] / 1e6)).replace(".", ",") if r.get("parametres") else "—", variante.replace("_", " "), r["batiment"],
+                    r["previsions_seules"], r["taille_du_lot"], sci(v["ecart_max_sans_partage"]), pc(v["ecart_max_avec_partage"]), v.get("gardees_rejouees", "—"), sci(v.get("ecart_max_gardees"))))
+    # un résumé sur une partie des bâtiments (--series) ne remplace jamais les fichiers versionnés
+    nom = "CHRONOS-partiel" if partiel else "CHRONOS"
+    with open(os.path.join(RES, nom + ".md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
-    with open(os.path.join(RES, "CHRONOS.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(RES, nom + ".json"), "w", encoding="utf-8") as f:
         json.dump(donnees, f, ensure_ascii=False, indent=1)
     print("\n".join(L))
 
@@ -382,6 +500,7 @@ def resumer(series):
 def main():
     A = argparse.ArgumentParser()
     A.add_argument("--controle", action="store_true")
+    A.add_argument("--controle-lot", default="", help="modèles (tiny,base) : vérifie qu'une prévision ne dépend pas de son lot")
     A.add_argument("--resumer", action="store_true")
     A.add_argument("--modeles", default="")
     A.add_argument("--variantes", default=",".join(VARIANTES))
@@ -393,11 +512,13 @@ def main():
     if a.series:
         series = [S for S in series if S["id"] in a.series.split(",")]
     controle(series)
+    for modele in [m for m in a.controle_lot.split(",") if m]:
+        controle_lot(charger(), modele, a.appareil)
     for modele in [m for m in a.modeles.split(",") if m]:
         for variante in a.variantes.split(","):
             prevoir(series, modele, variante, a.appareil, a.lot)
-    if a.resumer or a.modeles:
-        resumer(series)
+    if a.resumer or a.modeles or a.controle_lot:
+        resumer(series, partiel=bool(a.series))
 
 
 if __name__ == "__main__":

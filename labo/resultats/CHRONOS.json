@@ -5,6 +5,7 @@
   52
  ],
  "series": 51,
+ "origines": 7319,
  "methodes": {
   "page": {
    "13": {
@@ -23,6 +24,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 38,
     "paires": 93674
@@ -43,6 +45,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 40,
     "paires": 170307
@@ -63,6 +66,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 37,
     "paires": 275536
@@ -104,6 +108,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 47,
     "paires": 93674
@@ -124,6 +129,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 44,
     "paires": 170307
@@ -144,6 +150,7 @@
     "ameliorees": 0,
     "degradees": 0,
     "p": null,
+    "pires_que_la_page": [],
     "ecart_median": 0.0,
     "bien_couvertes": 43,
     "paires": 275536
@@ -166,6 +173,7 @@
     "ameliorees": 28,
     "degradees": 6,
     "p": 1.4874297841638295e-05,
+    "pires_que_la_page": [],
     "ecart_median": -0.002365722794294589,
     "bien_couvertes": 47,
     "paires": 93674
@@ -186,6 +194,7 @@
     "ameliorees": 32,
     "degradees": 6,
     "p": 5.464092320828229e-06,
+    "pires_que_la_page": [],
     "ecart_median": -0.002763970006058769,
     "bien_couvertes": 45,
     "paires": 170307
@@ -206,6 +215,7 @@
     "ameliorees": 34,
     "degradees": 4,
     "p": 5.055926560748603e-07,
+    "pires_que_la_page": [],
     "ecart_median": -0.004062587719559085,
     "bien_couvertes": 41,
     "paires": 275536
@@ -247,6 +257,43 @@
     "ameliorees": 29,
     "degradees": 16,
     "p": 0.02827920241871018,
+    "pires_que_la_page": [
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.34228526179217406,
+      "wape_page": 0.29073119494019606
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.17409228365597287,
+      "wape_page": 0.15759177038101843
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.3967390331892932,
+      "wape_page": 0.357125138712053
+     },
+     {
+      "id": "6436",
+      "serie": "Chaleur",
+      "famille": "Maison de retraite Chaleur",
+      "wape": 0.3314829533948711,
+      "wape_page": 0.2952051634826059
+     },
+     {
+      "id": "6445",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.28390030197361077,
+      "wape_page": 0.2545113728689593
+     }
+    ],
     "ecart_median": -0.003208525601692949,
     "bien_couvertes": 49,
     "paires": 93674
@@ -267,6 +314,141 @@
     "ameliorees": 11,
     "degradees": 35,
     "p": 0.0010015645649263938,
+    "pires_que_la_page": [
+     {
+      "id": "6400",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.26138072519631084,
+      "wape_page": 0.21620807875793557
+     },
+     {
+      "id": "6399",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.1903575321455389,
+      "wape_page": 0.16193590957270937
+     },
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.40211291475386585,
+      "wape_page": 0.30312452145620244
+     },
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1653883735555757,
+      "wape_page": 0.1409904862727713
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.20309337768271582,
+      "wape_page": 0.1599103842577121
+     },
+     {
+      "id": "6409",
+      "serie": "Chaleur",
+      "famille": "Crèche Chaleur",
+      "wape": 0.2447653137911016,
+      "wape_page": 0.21075376687525163
+     },
+     {
+      "id": "6414",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.2971115973451937,
+      "wape_page": 0.2698078616127789
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.171927229146523,
+      "wape_page": 0.1445948896182621
+     },
+     {
+      "id": "6412",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.13927803304899933,
+      "wape_page": 0.12227875596129346
+     },
+     {
+      "id": "6420",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.23823745206963226,
+      "wape_page": 0.2134728426341498
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.6017601177851574,
+      "wape_page": 0.35185473206765194
+     },
+     {
+      "id": "6433",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18104411340805038,
+      "wape_page": 0.16065084475314473
+     },
+     {
+      "id": "6431",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.2286117440891609,
+      "wape_page": 0.20566716788790884
+     },
+     {
+      "id": "6429",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.2641734894773334,
+      "wape_page": 0.2000270530179974
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.18125852768846745,
+      "wape_page": 0.14551352088172054
+     },
+     {
+      "id": "6436",
+      "serie": "Chaleur",
+      "famille": "Maison de retraite Chaleur",
+      "wape": 0.4360022543710234,
+      "wape_page": 0.29565610855720276
+     },
+     {
+      "id": "6443",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1917168771890175,
+      "wape_page": 0.16853345670696634
+     },
+     {
+      "id": "6444",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.37633620401718765,
+      "wape_page": 0.26074070193754556
+     },
+     {
+      "id": "6445",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.3384578603749009,
+      "wape_page": 0.26620599430267544
+     }
+    ],
     "ecart_median": 0.010122600486135142,
     "bien_couvertes": 43,
     "paires": 170307
@@ -287,6 +469,176 @@
     "ameliorees": 8,
     "degradees": 41,
     "p": 9.02916740042059e-07,
+    "pires_que_la_page": [
+     {
+      "id": "6400",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.27448417861311136,
+      "wape_page": 0.22486719701673616
+     },
+     {
+      "id": "6399",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.19862842220386823,
+      "wape_page": 0.16432684413520735
+     },
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.4127640375490677,
+      "wape_page": 0.28874635576465935
+     },
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.15936837085408626,
+      "wape_page": 0.13405977970687946
+     },
+     {
+      "id": "6410",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.12081808420740865,
+      "wape_page": 0.10858725651268454
+     },
+     {
+      "id": "6413",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.1739706679157619,
+      "wape_page": 0.1429638564097512
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.211738136946759,
+      "wape_page": 0.1613908302400524
+     },
+     {
+      "id": "6409",
+      "serie": "Chaleur",
+      "famille": "Crèche Chaleur",
+      "wape": 0.2571857253769579,
+      "wape_page": 0.22507058573174712
+     },
+     {
+      "id": "6414",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.31202663018050847,
+      "wape_page": 0.2749420988648147
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.18348141684260774,
+      "wape_page": 0.14580478363400956
+     },
+     {
+      "id": "6412",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.1460805643126965,
+      "wape_page": 0.12017656319782216
+     },
+     {
+      "id": "6420",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.2396312174719163,
+      "wape_page": 0.21404762904560354
+     },
+     {
+      "id": "6423",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.10953213760443836,
+      "wape_page": 0.09937949582762332
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.7478814904760807,
+      "wape_page": 0.36738306531557785
+     },
+     {
+      "id": "6433",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18471667039817763,
+      "wape_page": 0.16526723291204176
+     },
+     {
+      "id": "6431",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.23356257058882288,
+      "wape_page": 0.2032242644595834
+     },
+     {
+      "id": "6429",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.26002795349082114,
+      "wape_page": 0.20298736083630928
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.1913132953793047,
+      "wape_page": 0.1435463584485278
+     },
+     {
+      "id": "6439",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.2305830394359365,
+      "wape_page": 0.19772141070267157
+     },
+     {
+      "id": "6436",
+      "serie": "Chaleur",
+      "famille": "Maison de retraite Chaleur",
+      "wape": 0.4087331290765396,
+      "wape_page": 0.30262628300872074
+     },
+     {
+      "id": "6441",
+      "serie": "Électricité importée",
+      "famille": "Bureaux Électricité",
+      "wape": 0.17643806658738498,
+      "wape_page": 0.15393487773520553
+     },
+     {
+      "id": "6443",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.20167154495449863,
+      "wape_page": 0.1728233167942847
+     },
+     {
+      "id": "6444",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.381299208273762,
+      "wape_page": 0.2720060674528343
+     },
+     {
+      "id": "6445",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.3371768476005331,
+      "wape_page": 0.27582710864243704
+     }
+    ],
     "ecart_median": 0.01469885341183208,
     "bien_couvertes": 27,
     "paires": 275536
@@ -328,6 +680,7 @@
     "ameliorees": 41,
     "degradees": 8,
     "p": 1.7793931594844992e-07,
+    "pires_que_la_page": [],
     "ecart_median": -0.017979137767172637,
     "bien_couvertes": 50,
     "paires": 93674
@@ -348,6 +701,36 @@
     "ameliorees": 33,
     "degradees": 14,
     "p": 0.0008470190329652461,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.15854360285714403,
+      "wape_page": 0.1409904862727713
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.17696843874458618,
+      "wape_page": 0.1599103842577121
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.4032648581851162,
+      "wape_page": 0.35185473206765194
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.1657266017050941,
+      "wape_page": 0.14551352088172054
+     }
+    ],
     "ecart_median": -0.00782421006941797,
     "bien_couvertes": 49,
     "paires": 170307
@@ -368,6 +751,64 @@
     "ameliorees": 26,
     "degradees": 20,
     "p": 0.21947543918114765,
+    "pires_que_la_page": [
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.32923656364785514,
+      "wape_page": 0.28874635576465935
+     },
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.15473030834479615,
+      "wape_page": 0.13405977970687946
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18387432889429703,
+      "wape_page": 0.1613908302400524
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16964507176437654,
+      "wape_page": 0.14580478363400956
+     },
+     {
+      "id": "6412",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.13745189684400808,
+      "wape_page": 0.12017656319782216
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.4830092170211079,
+      "wape_page": 0.36738306531557785
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.17270499902100922,
+      "wape_page": 0.1435463584485278
+     },
+     {
+      "id": "6439",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.22439291121116142,
+      "wape_page": 0.19772141070267157
+     }
+    ],
     "ecart_median": -0.002709578498447829,
     "bien_couvertes": 46,
     "paires": 275536
@@ -409,6 +850,15 @@
     "ameliorees": 34,
     "degradees": 7,
     "p": 9.676608439423973e-06,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1517092880708625,
+      "wape_page": 0.13719473039814484
+     }
+    ],
     "ecart_median": -0.008866836323023125,
     "bien_couvertes": 8,
     "paires": 93674
@@ -429,6 +879,22 @@
     "ameliorees": 28,
     "degradees": 13,
     "p": 0.0012620493201693783,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1555223559341425,
+      "wape_page": 0.1409904862727713
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.17717130061542646,
+      "wape_page": 0.1599103842577121
+     }
+    ],
     "ecart_median": -0.003833239136311506,
     "bien_couvertes": 9,
     "paires": 170307
@@ -449,6 +915,22 @@
     "ameliorees": 24,
     "degradees": 22,
     "p": 0.11531590882949794,
+    "pires_que_la_page": [
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1795879945687642,
+      "wape_page": 0.1613908302400524
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.44673933207627975,
+      "wape_page": 0.36738306531557785
+     }
+    ],
     "ecart_median": -0.0012618119716244769,
     "bien_couvertes": 10,
     "paires": 275536
@@ -490,6 +972,22 @@
     "ameliorees": 36,
     "degradees": 13,
     "p": 0.0011435716547921748,
+    "pires_que_la_page": [
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.3246129529184157,
+      "wape_page": 0.29073119494019606
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.1693889350278948,
+      "wape_page": 0.1479557392718235
+     }
+    ],
     "ecart_median": -0.010021918423397641,
     "bien_couvertes": 47,
     "paires": 93674
@@ -510,6 +1008,113 @@
     "ameliorees": 25,
     "degradees": 22,
     "p": 0.5423419454494496,
+    "pires_que_la_page": [
+     {
+      "id": "6399",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.1849749531939182,
+      "wape_page": 0.16193590957270937
+     },
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.3822029766745228,
+      "wape_page": 0.30312452145620244
+     },
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.15534772607951064,
+      "wape_page": 0.1409904862727713
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18809391388017113,
+      "wape_page": 0.1599103842577121
+     },
+     {
+      "id": "6409",
+      "serie": "Chaleur",
+      "famille": "Crèche Chaleur",
+      "wape": 0.23428041229715446,
+      "wape_page": 0.21075376687525163
+     },
+     {
+      "id": "6414",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.30604080638434966,
+      "wape_page": 0.2698078616127789
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.1716413458791401,
+      "wape_page": 0.1445948896182621
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.5629447160435733,
+      "wape_page": 0.35185473206765194
+     },
+     {
+      "id": "6433",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.17685177968815757,
+      "wape_page": 0.16065084475314473
+     },
+     {
+      "id": "6429",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.2543521784921369,
+      "wape_page": 0.2000270530179974
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.19504109586731647,
+      "wape_page": 0.14551352088172054
+     },
+     {
+      "id": "6436",
+      "serie": "Chaleur",
+      "famille": "Maison de retraite Chaleur",
+      "wape": 0.3833456898079924,
+      "wape_page": 0.29565610855720276
+     },
+     {
+      "id": "6441",
+      "serie": "Électricité importée",
+      "famille": "Bureaux Électricité",
+      "wape": 0.17746995683798308,
+      "wape_page": 0.15430494883921156
+     },
+     {
+      "id": "6444",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.3889547828951107,
+      "wape_page": 0.26074070193754556
+     },
+     {
+      "id": "6445",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.32704792588972836,
+      "wape_page": 0.26620599430267544
+     }
+    ],
     "ecart_median": -0.0013555612754053148,
     "bien_couvertes": 34,
     "paires": 170307
@@ -530,6 +1135,99 @@
     "ameliorees": 21,
     "degradees": 27,
     "p": 0.07190713029466289,
+    "pires_que_la_page": [
+     {
+      "id": "6399",
+      "serie": "Électricité importée",
+      "famille": "Maison de retraite Électricité",
+      "wape": 0.19133733344332218,
+      "wape_page": 0.16432684413520735
+     },
+     {
+      "id": "6404",
+      "serie": "Chaleur",
+      "famille": "École Chaleur",
+      "wape": 0.40800024845924077,
+      "wape_page": 0.28874635576465935
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18539127021430413,
+      "wape_page": 0.1613908302400524
+     },
+     {
+      "id": "6414",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.3175866023101476,
+      "wape_page": 0.2749420988648147
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.17343814600607485,
+      "wape_page": 0.14580478363400956
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.7164250971627912,
+      "wape_page": 0.36738306531557785
+     },
+     {
+      "id": "6433",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18258804941217138,
+      "wape_page": 0.16526723291204176
+     },
+     {
+      "id": "6429",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.24777467205758422,
+      "wape_page": 0.20298736083630928
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.19903256740277245,
+      "wape_page": 0.1435463584485278
+     },
+     {
+      "id": "6436",
+      "serie": "Chaleur",
+      "famille": "Maison de retraite Chaleur",
+      "wape": 0.3532363951071813,
+      "wape_page": 0.30262628300872074
+     },
+     {
+      "id": "6441",
+      "serie": "Électricité importée",
+      "famille": "Bureaux Électricité",
+      "wape": 0.18322391893174536,
+      "wape_page": 0.15393487773520553
+     },
+     {
+      "id": "6444",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.4014048803971468,
+      "wape_page": 0.2720060674528343
+     },
+     {
+      "id": "6445",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.33008968833242786,
+      "wape_page": 0.27582710864243704
+     }
+    ],
     "ecart_median": 0.004782561945784858,
     "bien_couvertes": 19,
     "paires": 275536
@@ -571,6 +1269,7 @@
     "ameliorees": 47,
     "degradees": 4,
     "p": 1.5748040649299355e-09,
+    "pires_que_la_page": [],
     "ecart_median": -0.020664871690861647,
     "bien_couvertes": 50,
     "paires": 93674
@@ -591,6 +1290,22 @@
     "ameliorees": 44,
     "degradees": 5,
     "p": 3.4115331382089664e-07,
+    "pires_que_la_page": [
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.3943366885990851,
+      "wape_page": 0.35185473206765194
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16050611186026048,
+      "wape_page": 0.14551352088172054
+     }
+    ],
     "ecart_median": -0.014117135696325472,
     "bien_couvertes": 49,
     "paires": 170307
@@ -611,6 +1326,22 @@
     "ameliorees": 43,
     "degradees": 6,
     "p": 1.5928869856463024e-06,
+    "pires_que_la_page": [
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.49980193380030397,
+      "wape_page": 0.36738306531557785
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16168382428367264,
+      "wape_page": 0.1435463584485278
+     }
+    ],
     "ecart_median": -0.012951709368258887,
     "bien_couvertes": 36,
     "paires": 275536
@@ -652,6 +1383,29 @@
     "ameliorees": 28,
     "degradees": 13,
     "p": 0.001106422296780596,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1574190467282454,
+      "wape_page": 0.13719473039814484
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.1736510020325384,
+      "wape_page": 0.15759177038101843
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.168138354263805,
+      "wape_page": 0.1479557392718235
+     }
+    ],
     "ecart_median": -0.006190774386519354,
     "bien_couvertes": 6,
     "paires": 93674
@@ -672,6 +1426,29 @@
     "ameliorees": 27,
     "degradees": 18,
     "p": 0.015193736827439186,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.16285614156523456,
+      "wape_page": 0.1409904862727713
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.17883831256238172,
+      "wape_page": 0.1599103842577121
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16438763644399662,
+      "wape_page": 0.14551352088172054
+     }
+    ],
     "ecart_median": -0.004446029240232852,
     "bien_couvertes": 10,
     "paires": 170307
@@ -692,6 +1469,50 @@
     "ameliorees": 23,
     "degradees": 24,
     "p": 0.3833543702636383,
+    "pires_que_la_page": [
+     {
+      "id": "6396",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.15012256086838885,
+      "wape_page": 0.13405977970687946
+     },
+     {
+      "id": "6409",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.18418678908991315,
+      "wape_page": 0.1613908302400524
+     },
+     {
+      "id": "6418",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16436142520494693,
+      "wape_page": 0.14580478363400956
+     },
+     {
+      "id": "6428",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.4985305915354564,
+      "wape_page": 0.36738306531557785
+     },
+     {
+      "id": "6438",
+      "serie": "Électricité importée",
+      "famille": "École Électricité",
+      "wape": 0.16078277644313776,
+      "wape_page": 0.1435463584485278
+     },
+     {
+      "id": "6439",
+      "serie": "Électricité importée",
+      "famille": "Crèche Électricité",
+      "wape": 0.21790860917545776,
+      "wape_page": 0.19772141070267157
+     }
+    ],
     "ecart_median": -0.000293970453282999,
     "bien_couvertes": 11,
     "paires": 275536
@@ -716,6 +1537,14 @@
     "École": 0.20824894105713465
    }
   }
+ },
+ "previsions_gardees": {
+  "tiny/seul": 7319,
+  "tiny/meteo_passee": 7319,
+  "tiny/meteo_normales": 7319,
+  "base/seul": 7319,
+  "base/meteo_passee": 7319,
+  "base/meteo_normales": 7319
  },
  "manques": {
   "tiny/seul": 0,
@@ -868,6 +1697,66 @@
    "École": {
     "wape": 0.349298727811805,
     "biais": 0.28762021533281046
+   }
+  }
+ },
+ "controle_lot": {
+  "tiny": {
+   "modele": "tiny",
+   "batiment": "6412",
+   "series": 2,
+   "previsions_seules": 24,
+   "taille_du_lot": 64,
+   "paquet": "3.0.0",
+   "parametres": 24742254,
+   "variantes": {
+    "seul": {
+     "ecart_max_sans_partage": 1.1908634840051601e-06,
+     "ecart_max_avec_partage": 0.4686947091339869,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 0.0
+    },
+    "meteo_passee": {
+     "ecart_max_sans_partage": 1.1947208502184979e-06,
+     "ecart_max_avec_partage": 0.2745701779557822,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 0.0
+    },
+    "meteo_normales": {
+     "ecart_max_sans_partage": 7.260801748585375e-07,
+     "ecart_max_avec_partage": 0.19588100197311764,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 0.0
+    }
+   }
+  },
+  "base": {
+   "modele": "base",
+   "batiment": "6412",
+   "series": 2,
+   "previsions_seules": 24,
+   "taille_du_lot": 64,
+   "paquet": "3.0.0",
+   "parametres": 473358766,
+   "variantes": {
+    "seul": {
+     "ecart_max_sans_partage": 1.0042496093625933e-06,
+     "ecart_max_avec_partage": 0.3580233544845092,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 8.021350119098538e-07
+    },
+    "meteo_passee": {
+     "ecart_max_sans_partage": 4.197129283027166e-07,
+     "ecart_max_avec_partage": 0.28622991739355425,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 7.365259408800648e-07
+    },
+    "meteo_normales": {
+     "ecart_max_sans_partage": 3.8442699335233135e-07,
+     "ecart_max_avec_partage": 0.18359026526404978,
+     "gardees_rejouees": 286,
+     "ecart_max_gardees": 5.970407491563221e-07
+    }
    }
   }
  }

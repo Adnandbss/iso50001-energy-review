@@ -105,3 +105,48 @@ Erreur cumulée (Σ|prévu − réel| ÷ Σ réel) et biais sur les seules semai
 | Chronos-3 base, seul | 18,2 % (biais +4,6 %) | 22,4 % (biais +13,2 %) | 7,3 % (biais -2,3 %) | 27,1 % (biais +19,2 %) |
 | Chronos-3 base, meteo passee | 18,7 % (biais +12,3 %) | 26,9 % (biais +21,2 %) | 7,8 % (biais +1,8 %) | 31,9 % (biais +26,9 %) |
 | Chronos-3 base, meteo normales | 20,9 % (biais +13,6 %) | 29,3 % (biais +23,0 %) | 8,5 % (biais +1,5 %) | 34,9 % (biais +28,8 %) |
+
+## Séries nettement moins bien prévues que par la page (erreur plus haute de plus de 10 %), avec la météo passée
+
+| Méthode | Horizon | Bâtiment | Série | Erreur | Erreur de la page |
+|---|---:|---|---|---:|---:|
+| Chronos-3 tiny, meteo passee | 26 semaines | 6396 | Électricité importée (Crèche Électricité) | 15,9 % | 14,1 % |
+| Chronos-3 tiny, meteo passee | 26 semaines | 6409 | Électricité importée (Crèche Électricité) | 17,7 % | 16,0 % |
+| Chronos-3 tiny, meteo passee | 26 semaines | 6428 | Électricité importée (Crèche Électricité) | 40,3 % | 35,2 % |
+| Chronos-3 tiny, meteo passee | 26 semaines | 6438 | Électricité importée (École Électricité) | 16,6 % | 14,6 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6404 | Chaleur (École Chaleur) | 32,9 % | 28,9 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6396 | Électricité importée (Crèche Électricité) | 15,5 % | 13,4 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6409 | Électricité importée (Crèche Électricité) | 18,4 % | 16,1 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6418 | Électricité importée (École Électricité) | 17,0 % | 14,6 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6412 | Électricité importée (Maison de retraite Électricité) | 13,7 % | 12,0 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6428 | Électricité importée (Crèche Électricité) | 48,3 % | 36,7 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6438 | Électricité importée (École Électricité) | 17,3 % | 14,4 % |
+| Chronos-3 tiny, meteo passee | 52 semaines | 6439 | Électricité importée (Crèche Électricité) | 22,4 % | 19,8 % |
+| Chronos-3 base, meteo passee | 26 semaines | 6428 | Électricité importée (Crèche Électricité) | 39,4 % | 35,2 % |
+| Chronos-3 base, meteo passee | 26 semaines | 6438 | Électricité importée (École Électricité) | 16,1 % | 14,6 % |
+| Chronos-3 base, meteo passee | 52 semaines | 6428 | Électricité importée (Crèche Électricité) | 50,0 % | 36,7 % |
+| Chronos-3 base, meteo passee | 52 semaines | 6438 | Électricité importée (École Électricité) | 16,2 % | 14,4 % |
+
+## Calcul
+
+7319 origines sur 51 séries. Prévisions gardées et manquantes par méthode :
+
+- tiny, seul : 7319 gardées, 0 paires sans prévision
+- tiny, meteo_passee : 7319 gardées, 0 paires sans prévision
+- tiny, meteo_normales : 7319 gardées, 0 paires sans prévision
+- base, seul : 7319 gardées, 0 paires sans prévision
+- base, meteo_passee : 7319 gardées, 0 paires sans prévision
+- base, meteo_normales : 7319 gardées, 0 paires sans prévision
+
+## Contrôles avec le modèle (`--controle-lot`)
+
+Sur un bâtiment, pour chaque variante. Lot : la même prévision faite seule, puis dans un lot d'autres origines des mêmes séries. Prévisions gardées : toutes celles du bâtiment sont rejouées et comparées à celles qui ont servi aux tableaux. Écart : plus grand écart entre les deux médianes sur les 52 semaines, rapporté à la moyenne de la prévision.
+
+| Modèle | Paramètres | Variante | Bâtiment | Prévisions seules | Taille du lot | Écart maximal sans partage entre séries (réglage utilisé) | Écart maximal avec partage (réglage par défaut du modèle) | Prévisions gardées rejouées | Écart maximal avec les gardées |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|
+| tiny | 24,7 millions | seul | 6412 | 24 | 64 | 1,2e-06 | 46,9 % | 286 | 0,0e+00 |
+| tiny | 24,7 millions | meteo passee | 6412 | 24 | 64 | 1,2e-06 | 27,5 % | 286 | 0,0e+00 |
+| tiny | 24,7 millions | meteo normales | 6412 | 24 | 64 | 7,3e-07 | 19,6 % | 286 | 0,0e+00 |
+| base | 473,4 millions | seul | 6412 | 24 | 64 | 1,0e-06 | 35,8 % | 286 | 8,0e-07 |
+| base | 473,4 millions | meteo passee | 6412 | 24 | 64 | 4,2e-07 | 28,6 % | 286 | 7,4e-07 |
+| base | 473,4 millions | meteo normales | 6412 | 24 | 64 | 3,8e-07 | 18,4 % | 286 | 6,0e-07 |

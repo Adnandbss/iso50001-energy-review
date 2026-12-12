@@ -1,0 +1,60 @@
+{
+ "tiny": {
+  "modele": "tiny",
+  "batiment": "6412",
+  "series": 2,
+  "previsions_seules": 24,
+  "taille_du_lot": 64,
+  "paquet": "3.0.0",
+  "parametres": 24742254,
+  "variantes": {
+   "seul": {
+    "ecart_max_sans_partage": 1.1908634840051601e-06,
+    "ecart_max_avec_partage": 0.4686947091339869,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 0.0
+   },
+   "meteo_passee": {
+    "ecart_max_sans_partage": 1.1947208502184979e-06,
+    "ecart_max_avec_partage": 0.2745701779557822,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 0.0
+   },
+   "meteo_normales": {
+    "ecart_max_sans_partage": 7.260801748585375e-07,
+    "ecart_max_avec_partage": 0.19588100197311764,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 0.0
+   }
+  }
+ },
+ "base": {
+  "modele": "base",
+  "batiment": "6412",
+  "series": 2,
+  "previsions_seules": 24,
+  "taille_du_lot": 64,
+  "paquet": "3.0.0",
+  "parametres": 473358766,
+  "variantes": {
+   "seul": {
+    "ecart_max_sans_partage": 1.0042496093625933e-06,
+    "ecart_max_avec_partage": 0.3580233544845092,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 8.021350119098538e-07
+   },
+   "meteo_passee": {
+    "ecart_max_sans_partage": 4.197129283027166e-07,
+    "ecart_max_avec_partage": 0.28622991739355425,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 7.365259408800648e-07
+   },
+   "meteo_normales": {
+    "ecart_max_sans_partage": 3.8442699335233135e-07,
+    "ecart_max_avec_partage": 0.18359026526404978,
+    "gardees_rejouees": 286,
+    "ecart_max_gardees": 5.970407491563221e-07
+   }
+  }
+ }
+}
