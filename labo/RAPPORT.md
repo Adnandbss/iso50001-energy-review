@@ -1,6 +1,6 @@
 # Laboratoire : la prévision du tableau de bord mise à l'épreuve sur 45 bâtiments réels
 
-*Novembre 2026. Données : COFACTOR Drammen (Norvège) ; seconde validation sur une aciérie (UCI, section 11) ; voir les sources en fin de document. Le laboratoire n'a pas modifié la plateforme ; le 28 novembre, les deux corrections et la fourchette recalibrée y ont été reportées (section 9).*
+*Novembre 2026. Données : COFACTOR Drammen (Norvège) ; seconde validation sur une aciérie (UCI, section 11) ; comparaison avec le modèle de fondation Chronos-3 d'Amazon (section 12, décembre 2026) ; voir les sources en fin de document. Le laboratoire n'a pas modifié la plateforme ; le 28 novembre, les deux corrections et la fourchette recalibrée y ont été reportées (section 9).*
 
 ## En bref
 
@@ -12,6 +12,7 @@
 - **Deux défauts de la Vue d'ensemble** reproduits avec le code de la page sur le bâtiment 6412 : « le site consomme 440 % de plus que sa référence » à cause d'une seule semaine de chaleur aberrante (5,57 GWh au lieu d'environ 12 MWh), et « une surconsommation en cours coûte 0 Wh par mois ». Le second ne vient pas de l'absence de prix pour la chaleur, contrairement à la première hypothèse : il apparaît aussi avec un prix. Causes et correctifs en section 6.
 - **Reporté dans la plateforme le 28 novembre 2026** (section 9) : le test affiché par la page recale désormais le modèle à chaque origine et donne exactement les chiffres du protocole strict (20,0 % à 6 mois, 34 séries meilleures que la naïve) ; sa fourchette recalibrée couvre 81,1 % des réels ; les deux défauts de la Vue d'ensemble sont corrigés. Le calendrier imposé n'est pas reporté : il dépend du pays et du site.
 - **Fiabilité de la détection des dérives** (section 10), mesurée en injectant des hausses dans les mêmes séries réelles et en laissant la page les détecter : une hausse durable de **20 %** est repérée en **3 semaines** en médiane (67 % des cas en 4 semaines), une hausse de 10 % en 5 semaines ; **3 à 5 % se distinguent à peine du bruit**. Sans aucune dérive, la page ouvre une surconsommation environ **1,5 fois par an** et par série, si bien qu'elle alerte dans la moitié des fenêtres de 26 semaines : les critères fixés d'avance ne sont pas remplis, la page Dérives n'affiche donc pas de phrase de fiabilité.
+- **Un modèle de fondation fait mieux, à condition de lui donner la météo** (section 12, 11 décembre 2026). Chronos-3 d'Amazon, sans aucun réglage, sur les mêmes origines et les mêmes échéances : avec la météo des semaines connues, le modèle `base` se trompe de **18,4 %** à 6 mois contre 20,0 % pour la page, et fait mieux sur **44 séries sur 51** ; sa fourchette contient 82,7 % des réels en étant plus étroite que celle de la page. Sans météo, il ne bat plus la page au-delà de 3 mois. Le gain vient surtout des 4 premières semaines (14,9 % contre 20,1 %) ; au-delà de 3 mois, les deux méthodes se valent. Le modèle pèse 947 Mo et demande Python : il ne peut pas entrer dans la page, il sert de repère.
 
 Relancer tout : `DRAMMEN_DONNEES=/chemin/vers/drammen labo/scripts/lancer.sh` (8 à 13 minutes sur 8 cœurs, dont 2 à 3 pour la détection des dérives ; Python et Node, bibliothèques standard, aucun appel réseau).
 
@@ -211,6 +212,7 @@ Reproduits par `labo/scripts/defauts.js` avec le code de la page. Le laboratoire
 | `labo/scripts/derives.js` | Détection : un banc par bâtiment, en parallèle ; agrégation, contrôle C3, `FIABILITE.json` et `FIABILITE.md` (versionnés), `derives-cas.csv` ; `--verifier` |
 | `labo/scripts/derives-test.js` | Tests des aides de `derives-commun.js`, en Node pur |
 | `labo/resultats/FIABILITE.json`, `FIABILITE.md` | Fiabilité de la détection : chiffres agrégés et tableaux générés |
+| `labo/scripts/chronos3.py` | Chronos-3 (section 12) : prévisions du modèle sur les origines exportées par `mesurer.js --exporter`, contrôle, `CHRONOS.md` et `CHRONOS.json` (versionnés) |
 
 Pour une partie des bâtiments : `node labo/scripts/mesurer.js --batiments 6412,6416` (écrit `mesures-partiel.jsonl` et `detail-partiel.csv`).
 
@@ -429,8 +431,96 @@ La correction du premier défaut touche `idee-6-integration`, que d'autres trava
 | `labo/scripts/mesurer_acier.js` | Lance le banc ; `acier-mesures.jsonl`, `acier_detail.csv` (ignorés) |
 | `labo/scripts/resumer_acier.js` | `ACIER.md` (versionné) |
 
+## 12. Un modèle de fondation comme repère : Chronos-3 (Amazon)
+
+*11 décembre 2026. Chiffres complets : `labo/resultats/CHRONOS.md` et `CHRONOS.json`, générés par `labo/scripts/chronos3.py`. Rien n'est reporté dans la plateforme.*
+
+### Question
+
+La page prévoit avec une équation calée sur le site (la consommation en fonction de la météo), puis rejoue la météo des années passées. Un modèle de fondation pour séries temporelles, entraîné sur des millions d'autres séries et jamais réglé sur celles-ci, fait-il mieux sur les mêmes 51 compteurs ? Chronos-3 est sorti début décembre 2026 (cinq tailles, licence Apache 2.0) ; il rend des quantiles et accepte des facteurs externes.
+
+### Protocole
+
+- **Mêmes séries, mêmes origines, mêmes échéances que la page.** `node labo/scripts/mesurer.js --exporter` écrit pour chaque série ce que la page connaît, les origines que `prevRetro` retient et la prévision du protocole strict à chaque origine. `chronos3.py` relit ces fichiers. Contrôle : avec la prévision exportée, le script redonne les totaux de la page à l'identique (612 totaux, 539 517 paires, écart 0).
+- **Ce que le modèle reçoit à l'origine : les semaines connues, rien d'autre.** Trois variantes : la consommation seule ; la consommation avec la température et les degrés-jours base 17 des semaines connues (« météo passée ») ; la même chose, plus les degrés-jours « normaux » des semaines à prévoir, c'est-à-dire la moyenne des mêmes semaines des années connues (« météo normale »). Aucune variante ne voit la météo réelle des semaines à prévoir, pas plus que la page.
+- **Prévision et fourchette.** Le point prévu est la médiane du modèle, la fourchette à 80 % va de son quantile 10 % à son quantile 90 %, sans recalibrage. Les prévisions négatives sont ramenées à zéro.
+- **Deux tailles** : `tiny` (25 millions de paramètres, 50 Mo) et `base` (473 millions, 947 Mo), version 3.0.0 du paquet `chronos-forecasting`, sur le processeur d'un Mac M2. 7 319 prévisions par variante, aucune manquante.
+- **Indicateurs** : ceux de la section 2. La semaine aberrante du 6412 est hors du score pour toutes les méthodes.
+- **Chiffres de la page** : remesurés le 11 décembre avec la page du jour, soit 19,6 / 20,0 / 19,8 % à 3, 6 et 12 mois. La section 3 donne 19,4 / 20,0 / 19,7 %, mesurés le 28 novembre : le calage de l'intégration a changé depuis. Les sections 3 à 5 n'ont pas été remesurées.
+
+**Un piège de l'outil, évité.** Par défaut, Chronos-3 fait circuler l'information entre les séries d'un même lot (`cross_learning=True`). Or un lot réunit ici la même série vue de plusieurs origines : l'historique d'une origine tardive contient les semaines qu'une origine précoce doit prévoir. Sur le bâtiment 6412, la prévision changeait jusqu'à 15,8 % selon ce que le lot contenait. Toutes les prévisions sont faites avec `cross_learning=False` ; la prévision d'une série seule et celle de la même série dans un lot de 64 sont alors identiques à 5 × 10⁻⁷ près.
+
+**Le modèle a-t-il déjà vu ces données ?** La liste des données d'entraînement publiée par Amazon (arrêtée au 15 janvier 2025) ne cite ni Drammen ni COFACTOR. Elle cite en revanche l'aciérie de l'UCI (section 11), qui n'est donc pas utilisée ici. Je ne peux pas vérifier cette liste au-delà de ce qu'elle déclare.
+
+### Résultats
+
+Médiane des 51 séries. « Améliorées / dégradées » : erreur de la série plus basse ou plus haute de plus de 1 % (relatif) que celle de la page.
+
+| Méthode | Erreur à 3 mois | Erreur à 6 mois | Erreur à 12 mois | Améliorées / dégradées à 6 mois | Couverture à 6 mois | Largeur ÷ réel | Score d'intervalle |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Méthode naïve | 22,6 % | 22,9 % | 22,3 % | | | | |
+| Page, protocole strict | 19,6 % | 20,0 % | 19,8 % | – | 77,5 % | 60 % | 0,896 |
+| Page, fourchette recalibrée | 19,6 % | 20,0 % | 19,8 % | – | 81,9 % | 72 % | 0,962 |
+| Laboratoire : calendrier imposé + fourchette recalibrée (section 5) | 19,2 % | 19,6 % | 19,5 % | 32 / 6 | 81,8 % | 66 % | 0,918 |
+| Chronos-3 `tiny`, seul | 17,8 % | 21,2 % | 21,2 % | 11 / 35 | 86,4 % | 80 % | 1,003 |
+| Chronos-3 `tiny`, météo passée | 17,0 % | 18,6 % | 19,8 % | 33 / 14 | 82,5 % | 61 % | 0,904 |
+| Chronos-3 `tiny`, météo normale | 18,1 % | 19,6 % | 19,8 % | 28 / 13 | 58,8 % | 38 % | 0,996 |
+| Chronos-3 `base`, seul | 18,0 % | 20,1 % | 20,2 % | 25 / 22 | 87,7 % | 85 % | 1,024 |
+| **Chronos-3 `base`, météo passée** | **16,6 %** | **18,4 %** | **18,7 %** | **44 / 5** | **82,7 %** | **61 %** | **0,838** |
+| Chronos-3 `base`, météo normale | 17,8 % | 19,4 % | 20,3 % | 27 / 18 | 59,9 % | 37 % | 1,021 |
+
+Par échéance, à 6 mois (erreur médiane) :
+
+| Méthode | Semaines 1 à 4 | 5 à 13 | 14 à 26 |
+|---|---:|---:|---:|
+| Page, protocole strict | 20,1 % | 20,8 % | 19,3 % |
+| Chronos-3 `base`, seul | 15,4 % | 20,1 % | 20,7 % |
+| Chronos-3 `base`, météo passée | 14,9 % | 18,5 % | 19,2 % |
+
+### Lecture
+
+- **Avec la météo passée, le modèle `base` bat la page à tous les horizons** : −3,0, −1,6 et −1,1 point d'erreur médiane à 3, 6 et 12 mois ; 47, 44 et 43 séries améliorées contre 4, 5 et 6 dégradées (test des rangs signés sur les 51 séries : p < 0,001 aux trois horizons). Il fait nettement mieux que la naïve sur 49 séries à 6 mois, contre 34 pour la page, et jamais nettement moins bien. À 6 mois, c'est quatre fois le gain du calendrier imposé (−0,4 point), la meilleure amélioration trouvée par le laboratoire.
+- **Sa fourchette est honnête sans recalibrage, et plus étroite** : 82,7 % des réels dedans à 6 mois pour une largeur de 61 % du réel, quand la fourchette recalibrée de la page en demande 72 % pour couvrir 81,9 %. 49 séries sur 51 sont couvertes entre 70 et 90 %, contre 44. À 12 mois elle devient un peu trop large (84,3 %, 36 séries bien couvertes).
+- **Sans la météo, le modèle ne bat pas la page au-delà de 3 mois.** `tiny` seul dégrade 35 séries à 6 mois ; `base` seul fait jeu égal (25 améliorées, 22 dégradées, p = 0,54) avec une fourchette bien plus large (85 % du réel, 105 % à 12 mois). L'historique seul ne remplace pas le facteur physique : c'est la météo qui porte la prévision lointaine, pour le modèle comme pour la page.
+- **Le gain est dans les premières semaines.** De 1 à 4 semaines, les Chronos-3 sont entre 15 et 17 %, la page à 20 %. De 14 à 26 semaines, `base` avec météo et la page se valent (19,2 % et 19,3 %). La page prévoit la semaine prochaine comme elle prévoit dans six mois : son équation ignore que le site consommait, ces dernières semaines, plus ou moins que ce qu'elle annonçait. Le modèle, lui, part du niveau récent. **C'est la piste la plus utile pour la page** : ajouter à sa prévision l'écart récent au modèle, qui s'efface avec l'échéance. Elle n'a pas été essayée ici.
+- **Donner la météo normale comme si elle était connue fausse la fourchette** : 55 à 62 % de couverture au lieu de 80 %, 9 ou 10 séries bien couvertes sur 51 à 6 mois, et une erreur plus haute qu'avec la seule météo passée. Le modèle lit une courbe lisse de normales comme une certitude sur la météo à venir. La page fait l'inverse, et c'est le bon choix : elle rejoue plusieurs années réelles et l'écart entre elles élargit la fourchette.
+- **La taille compte peu jusqu'à 6 mois** : `tiny` avec météo (50 Mo) est à 17,0 % et 18,6 % à 3 et 6 mois, contre 16,6 % et 18,4 % pour `base`. À 12 mois il retombe au niveau de la page (19,8 %, 26 améliorées et 20 dégradées, p = 0,22).
+- **Par famille, à 6 mois** (`base`, météo passée, contre la page) : chaleur 24,1 % contre 28,3 % (6 séries seulement), écoles 19,0 % contre 21,5 %, crèches 18,6 % contre 20,0 %, bureaux 12,6 % contre 14,2 %, maisons de retraite 10,6 % contre 10,9 %. Deux séries sont nettement moins bien prévues que par la page : la crèche 6428 (39,4 % contre 35,2 %) et l'école 6438 (16,1 % contre 14,6 %).
+- **La fermeture du printemps 2020 reste imprévisible.** Sur les semaines du 9 mars au 4 mai 2020, `base` avec météo se trompe de 26,9 % pour les crèches et 31,9 % pour les écoles (page : 30,6 % et 38,2 % ; naïve : 24,0 % et 31,3 %), avec un biais de +21 à +27 %. `tiny` fait mieux sur ces semaines (18,0 % et 20,6 %) : le petit modèle suit de plus près les dernières valeurs. Sur 8 semaines et un seul événement, je n'en tire pas de règle.
+
+### Ce que cela change pour la plateforme
+
+- **Le modèle n'entre pas dans la page.** La page est un seul fichier HTML qui tourne dans le navigateur, sans serveur, et aucune donnée n'en sort. Chronos-3 `base` pèse 947 Mo et demande Python et PyTorch (922 Mo de bibliothèques) ; une prévision avec météo prend 0,4 seconde sur un processeur M2, soit 46 minutes pour les 7 319 prévisions du test. `tiny` est rapide (2 minutes pour le test) mais reste un modèle de 50 Mo hors du navigateur. L'utiliser voudrait dire un service à côté de la page, donc des données qui sortent du poste.
+- **La page garde ce que le modèle n'a pas : une équation qu'on peut lire.** Dans une revue énergétique ISO 50001, la consommation de référence doit être expliquée par ses facteurs, avec des coefficients qu'un auditeur peut vérifier. Chronos-3 donne un chiffre sans équation. Il peut prévoir, il ne peut pas servir de référence.
+- **Il sert de repère.** Il montre combien la page laisse de côté : environ 5 points sur le premier mois, 2 points de 5 à 13 semaines, un point au plus au-delà. Et il dit où chercher (l'écart récent au modèle), avec un objectif chiffré : 15 % à 4 semaines.
+
+### Limites
+
+- **Un modèle entraîné ailleurs n'est pas un modèle ignorant.** Chronos-3 a vu d'autres courbes de charge, et ses données d'entraînement s'arrêtent en janvier 2025, après la période testée ici (2018 à 2022). La page, elle, n'apprend que du site. C'est le principe d'un modèle de fondation, mais la comparaison ne dit pas ce qu'il vaudrait sur un type de site absent de son entraînement.
+- **Des bâtiments publics, encore.** Le seul facteur est la météo. Sur un site industriel, le facteur utile est le plan de production, connu d'avance : la variante « facteur futur connu » n'a pas pu être essayée honnêtement, puisque l'aciérie figure dans les données d'entraînement.
+- **51 séries d'une même ville** : même météo, même pandémie. Les séries ne sont pas indépendantes, les valeurs de p sont indicatives.
+- **Non essayé** : le modèle `large` (1,5 milliard de paramètres, 3 Go), le partage d'information entre compteurs d'une même date (possible sans fuite si le lot ne contient que des séries arrêtées à la même origine), le réglage du modèle sur les données du site (pas encore proposé pour cette version), un recalibrage de la fourchette « météo normale ».
+- **Une seule passe**, sur processeur. Le modèle rend des quantiles, sans tirage : relancer donne les mêmes chiffres, à l'arrondi du matériel près.
+- **Les chiffres d'Amazon sur ses propres bancs d'essai** ne sont pas repris ici : ils ne sont pas vérifiés de façon indépendante.
+
+### Reproduire
+
+Le modèle et ses bibliothèques ne sont pas dans le dépôt (`labo/donnees-brutes/` est ignoré). Après `labo/scripts/lancer.sh` :
+
+```bash
+node labo/scripts/mesurer.js --exporter
+python3 labo/scripts/chronos3.py --controle
+uv venv --python 3.12 labo/donnees-brutes/chronos/venv
+uv pip install --python labo/donnees-brutes/chronos/venv/bin/python chronos-forecasting==3.0.0
+HF_HOME=labo/donnees-brutes/chronos/modeles labo/donnees-brutes/chronos/venv/bin/python labo/scripts/chronos3.py --modeles tiny,base
+```
+
+La dernière commande télécharge les deux modèles depuis Hugging Face au premier lancement (1 Go), garde les prévisions dans `labo/resultats/chronos3-<modèle>-<variante>.jsonl` (ignorés par git, repris si le calcul est interrompu) et écrit `CHRONOS.md` et `CHRONOS.json`. Environ 2 heures sur un Mac M2, dont 1 h 45 pour `base`. `--resumer` refait les tableaux sans relancer le modèle.
+
 ## Source des données
 
 **Aciérie (section 11).** V E, S., Shin, C., & Cho, Y. (2021). *Steel Industry Energy Consumption* [Dataset]. UCI Machine Learning Repository. DOI [10.24432/C52G8C](https://doi.org/10.24432/C52G8C), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Relevés au quart d'heure de l'électricité d'une aciérie de Gwangyang (Corée du Sud), selon la description de l'UCI. Les données ont été regroupées au jour et transformées (calendrier, jours fériés) pour ce laboratoire. Elles ne sont pas redistribuées dans ce dépôt.
 
-**Bâtiments (sections 1 à 10).** COFACTOR Drammen Buildings Dataset (45 bâtiments publics de Drammen, Norvège, relevés horaires), Zenodo, DOI [10.5281/zenodo.14752397](https://doi.org/10.5281/zenodo.14752397), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Les données ont été agrégées à la semaine et transformées (degrés-jours, sommes hebdomadaires) pour ce laboratoire ; elles ne sont pas redistribuées dans ce dépôt.
+**Modèle (section 12).** Chronos-3, Amazon, modèles `amazon/chronos-3-tiny` et `amazon/chronos-3-base` sur Hugging Face, paquet `chronos-forecasting` 3.0.0, sous licence **Apache 2.0**. Ni le modèle ni ses bibliothèques ne sont redistribués dans ce dépôt.
+
+**Bâtiments (sections 1 à 10 et 12).** COFACTOR Drammen Buildings Dataset (45 bâtiments publics de Drammen, Norvège, relevés horaires), Zenodo, DOI [10.5281/zenodo.14752397](https://doi.org/10.5281/zenodo.14752397), sous licence **Creative Commons Attribution 4.0 International (CC BY 4.0)**. Les données ont été agrégées à la semaine et transformées (degrés-jours, sommes hebdomadaires) pour ce laboratoire ; elles ne sont pas redistribuées dans ce dépôt.
