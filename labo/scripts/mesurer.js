@@ -1,7 +1,8 @@
 /* Mesure de la méthode de prévision sur les 45 bâtiments de Drammen, avec le vrai code de l'outil.
    Pour chaque bâtiment : un fichier de test est fabriqué (données hebdomadaires + labo-banc.js), puis lancé par
    outillage/banc.js sur assemble.js, dans la même portée que la page. Les lignes « @@ » de sortie sont rassemblées.
-   Usage : node labo/scripts/mesurer.js [--batiments 6412,6409] [--parallele 6]
+   Usage : node labo/scripts/mesurer.js [--batiments 6412,6409] [--parallele 6] [--exporter]
+   --exporter écrit en plus labo/resultats/export.jsonl : séries, origines et prévisions du protocole strict, pour chronos3.py.
    Entrées : labo/resultats/hebdo_*.csv et batiments.csv (convertir.py). Sorties : labo/resultats/mesures.jsonl, detail.csv. */
 const fs = require("fs"), os = require("os"), path = require("path"), { spawn } = require("child_process");
 const RACINE = path.resolve(__dirname, "..", ".."), RES = path.join(RACINE, "labo", "resultats");
@@ -30,11 +31,15 @@ function lancer(b, code, dossier) {
   return new Promise((ok, ko) => {
     const csv = fs.readFileSync(path.join(RES, "hebdo_" + b.id + ".csv"), "utf8");
     const f = path.join(dossier, "banc_" + b.id + ".js");
-    fs.writeFileSync(f, "const __LABO = " + JSON.stringify({ id: b.id, categorie: b.categorie, csv, variantes: VARIANTES }) + ";\n" + code);
-    const p = spawn(process.execPath, [path.join(RACINE, "outillage", "banc.js"), path.join(RACINE, "assemble.js"), f], { cwd: RACINE });
-    let out = "", err = "";
-    p.stdout.on("data", d => { out += d; }); p.stderr.on("data", d => { err += d; });
+    fs.writeFileSync(f, "const __LABO = " + JSON.stringify({ id: b.id, categorie: b.categorie, csv, variantes: VARIANTES, exporter: process.argv.includes("--exporter") }) + ";\n" + code);
+    // la sortie va dans un fichier, pas dans un tube : le banc s'arrête par process.exit, et un tube plein perdrait la fin d'une sortie volumineuse
+    const sortie = path.join(dossier, "sortie_" + b.id + ".txt"), fd = fs.openSync(sortie, "w");
+    const p = spawn(process.execPath, [path.join(RACINE, "outillage", "banc.js"), path.join(RACINE, "assemble.js"), f], { cwd: RACINE, stdio: ["ignore", fd, "pipe"] });
+    let err = "";
+    p.stderr.on("data", d => { err += d; });
     p.on("close", c => {
+      fs.closeSync(fd);
+      const out = fs.readFileSync(sortie, "utf8");
       const lignes = out.split("\n").filter(l => l.startsWith("@@")).map(l => JSON.parse(l.slice(2)));
       if (!lignes.some(l => l.type === "fin")) return ko(new Error(b.id + " : sortie incomplète (code " + c + ")\n" + (err || out).slice(-2000)));
       const echecs = /(\d+) échec\(s\)/.exec(out);
@@ -61,7 +66,9 @@ async function main() {
     }
   }));
   fs.rmSync(dossier, { recursive: true, force: true });
-  fs.writeFileSync(path.join(RES, choix ? "mesures-partiel.jsonl" : "mesures.jsonl"), tout.map(x => JSON.stringify(x)).join("\n") + "\n");
+  const estExport = x => x.type === "export" || x.type === "export_origine", exports_ = tout.filter(estExport), reste = tout.filter(x => !estExport(x));
+  if (exports_.length) fs.writeFileSync(path.join(RES, choix ? "export-partiel.jsonl" : "export.jsonl"), exports_.map(x => JSON.stringify(x)).join("\n") + "\n");
+  fs.writeFileSync(path.join(RES, choix ? "mesures-partiel.jsonl" : "mesures.jsonl"), reste.map(x => JSON.stringify(x)).join("\n") + "\n");
   // détail à plat : une ligne par série, variante, horizon et tranche
   const champs = ["n", "reel", "abs", "signe", "ape", "dans", "larg", "is", "absN", "signeN", "apeN"], rangs = [];
   for (const x of tout) if (x.type === "mesure" && x.possible) for (const [cle, g] of Object.entries(x.acc)) {

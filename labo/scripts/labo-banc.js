@@ -256,6 +256,14 @@ async function test() {
       return r;
     };
     controleOutil(points({ meteo: "dj17", cal: null }));
+    // export pour une méthode extérieure à la page (labo/scripts/chronos3.py) : la série telle que la page la connaît, les origines
+    // retenues par horizon, et la prévision centrale du protocole strict à chaque origine (pour retrouver les mêmes paires)
+    if (B.exporter) {
+      const Pts = points({ meteo: "dj17", cal: null });
+      // une ligne par origine : une seule ligne par série dépasserait le tampon de sortie (64 Ko) et serait coupée à la fin du banc
+      labSortie(Object.assign({ type: "export", dates: m.dates, conso: sr.conso, exclu: exclu.map(x => x ? 1 : 0), tmoy: Tmoy, dj17: DJ[17], ensembles }, base));
+      for (const o of U) labSortie({ type: "export_origine", id: B.id, serie: sr.nom, o, nmax: nmaxDe(o), central: Pts.res.get(o).central, naive: Array.from({ length: nmaxDe(o) }, (x, k) => naive.get(o * 100 + k + 1)) });
+    }
     // contrôle « strict » : la vraie fonction prevPrevoir, avec l'équation recalée à l'origine, redonne labPrevoir (variante actuelle)
     {
       const Pts = points({ meteo: "dj17", cal: null }), garde = { eq: L.eq[i], X: L.X, ref: sr.ref, err: sr.err };
