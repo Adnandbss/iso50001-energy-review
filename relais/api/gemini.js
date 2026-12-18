@@ -8,7 +8,7 @@
    Réglages (variables d'environnement, toutes facultatives sauf la clé) :
      GEMINI_API_KEY        clé Google AI Studio du site
      GEMINI_MODELES        modèles permis, séparés par des virgules
-     RELAIS_PAR_VISITEUR   demandes permises par visiteur et par fenêtre de 10 minutes (40)
+     RELAIS_PAR_VISITEUR   demandes permises par visiteur et par fenêtre de 10 minutes (120)
      RELAIS_TOTAL          demandes permises au total par fenêtre de 10 minutes (400)
      GEMINI_URL            adresse de l'API pour les essais contre un faux serveur ; ignorée si elle n'est pas locale,
                            pour que la clé ne puisse jamais partir ailleurs que chez Google
@@ -25,7 +25,7 @@ const reglages = () => ({
   cle: (process.env.GEMINI_API_KEY || "").trim(),
   amont: /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(process.env.GEMINI_URL || "") ? process.env.GEMINI_URL : GOOGLE,
   modeles: (process.env.GEMINI_MODELES || MODELES_DEFAUT).split(",").map(s => s.trim()).filter(Boolean),
-  parVisiteur: Number(process.env.RELAIS_PAR_VISITEUR) || 40,
+  parVisiteur: Number(process.env.RELAIS_PAR_VISITEUR) || 120,              // une passe complète du banc d'évaluation (30 questions) a demandé 88 appels (essai réel du 18/12/2026) : à 40, elle s'arrêtait deux fois
   total: Number(process.env.RELAIS_TOTAL) || 400
 });
 

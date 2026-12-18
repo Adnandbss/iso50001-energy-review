@@ -134,6 +134,17 @@ verifier(r.statut === 200, "après dix minutes, le compteur repart");
 _essais.compteurs.debut = 0;
 verifier(_essais.freiner("a", { total: 1, parVisiteur: 1 }, 0 + _essais.FENETRE * 5) === 0 && _essais.freiner("a", { total: 9, parVisiteur: 1 }, _essais.FENETRE * 5 + 1000) === 599, "délai annoncé : le reste de la fenêtre");
 
+remettre();                                                                // réglages par défaut : une passe complète du banc (88 appels lors de l'essai réel du 18/12/2026) doit passer d'un trait
+for (let i = 0; i < 120; i++) r = await demander({ ip: "198.51.100.20" });
+verifier(r.statut === 200 && appels.length === 120, "par défaut, 120 demandes du même visiteur passent");
+r = await demander({ ip: "198.51.100.20" });
+verifier(r.statut === 429 && appels.length === 120, "par défaut, la 121e demande du même visiteur est freinée");
+for (const ip of ["198.51.100.21", "198.51.100.22"]) for (let i = 0; i < 120; i++) r = await demander({ ip });
+for (let i = 0; i < 40; i++) r = await demander({ ip: "198.51.100.23" });
+verifier(r.statut === 200 && appels.length === 400, "par défaut, 400 demandes en tout passent");
+r = await demander({ ip: "198.51.100.24" });
+verifier(r.statut === 429 && appels.length === 400, "par défaut, la 401e demande est freinée, quel que soit le visiteur");
+
 // 8. Liste de modèles réglable, adresse d'essai
 remettre({ GEMINI_MODELES: " gemini-3.5-flash-lite , modele-maison ", GEMINI_URL: "http://127.0.0.1:9/v1beta/models/" });
 r = await demander({ modele: "modele-maison" });
