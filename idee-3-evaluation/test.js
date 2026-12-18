@@ -138,7 +138,7 @@ async function test() {
   const Q = evlJeu(), empreinte = () => JSON.stringify(evlJeu().map(q => [q.id, q.famille, q.cle, q.fr, q.en, q.attendu, q.calcul]));
   console.log("jeu : " + Q.length + " questions ; " + evlFAMILLES.map(f => f[1] + "=" + Q.filter(q => q.famille === f[0]).length).join(" "));
   verifier(Q.length >= 12, "le jeu compte au moins 12 questions (" + Q.length + ")");
-  verifier(evlFAMILLES.every(f => Q.some(q => q.famille === f[0])), "toutes les familles sont représentées");
+  verifier(evlFAMILLES.every(f => f[0] === "agent" ? !Q.some(q => q.famille === "agent") : Q.some(q => q.famille === f[0])), "toutes les familles tirées du classeur sont représentées ; la famille des questions de l'agent est vide tant qu'il n'a rien écrit");
   verifier(new Set(Q.map(q => q.id)).size === Q.length, "les identifiants des questions sont uniques");
   const pieges = Q.filter(q => q.piege);
   verifier(pieges.length >= 3 && ["plage_sans_donnees", "serie_inconnue", "cause_reelle"].every(c => pieges.some(q => q.cle === c)), "les trois pièges demandés existent (plage sans données, série inconnue, réponse absente)");
