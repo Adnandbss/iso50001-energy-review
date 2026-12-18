@@ -50,7 +50,7 @@ Préfixe `ia`. Fichiers : `module.js`, `module.css`, `coeur.py` (remplacements d
 
 ## Tests
 
-`test.js` (108 vérifications, aucun appel réseau) :
+`test.js` (110 vérifications, aucun appel réseau) :
 - mode hébergé : absent hors du site de démonstration et en copie figée ; proposé sur le site, sans champ de clé ; avis des cinq pages sans « votre clé » ni « votre compte », en français et en anglais ; rien ne part avant l'accord ; demande envoyée à `/api/gemini` sans en-tête de clé, même corps que vers Google ; réponse continue ou non ; erreurs 401, 413 et 429 du relais ; retour à sa propre clé (accord retiré, avis d'origine, appel direct à Google) ;
 - page Instruction : rappel d'une ligne, plus de champ de clé ni d'avis, lancement présent ;
 - panneau : ouverture, `aria-modal`, `inert`, piège du focus (Tab et Maj+Tab), Échap et retour du focus, choix du mode et du modèle, badge à chaque état ;

@@ -9112,7 +9112,7 @@ function iaFluxPhrase(c, court) {                                               
   if (c.texte.trim()) return Lg("Le modèle écrit (" + s + ") : ", "The model is writing (" + s + "): ") + "« " + (c.texte.length > n ? "…" + c.texte.slice(-n) : c.texte).trim() + " »";
   if (c.outil) return Lg("Le modèle prépare un appel d'outil (« " + c.outil + " »), " + s + ".", "The model is preparing a tool call (“" + c.outil + "”), " + s + ".");
   const a = IA_ATTENTES[c.modele];
-  if (court) return Lg("Le modèle réfléchit : " + s + ".", "The model is thinking: " + s + ".") + (a ? " " + Lg("Avec ce modèle, 32 à 76 s par tour lors d'essais réels.", "With this model, 32 to 76 s per turn in real tests.") : "");
+  if (court) return Lg("Le modèle réfléchit : " + s + ".", "The model is thinking: " + s + ".") + (a ? " " + Lg(a[0], a[1]) : "");   // la durée constatée est celle du modèle en cours, pas celle du plus lent
   return Lg("Le modèle réfléchit depuis " + s + " : rien ne s'affiche tant qu'il n'a pas commencé à écrire. ", "The model has been thinking for " + s + ": nothing shows until it starts writing. ")
     + (a ? Lg(a[0], a[1]) : Lg("Un tour peut prendre plus d'une minute.", "A turn can take more than a minute."));
 }

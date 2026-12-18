@@ -304,6 +304,9 @@ async function testFlux() {
   verifier(/:streamGenerateContent\?alt=sse$/.test(urls[0]) && !/key=/.test(urls[0]), "Gemini : appel streamGenerateContent?alt=sse, la clé reste dans l'en-tête");
   verifier(r.content.filter(b => b.type === "tool_use").length === 2 && r.content[1]._g.thoughtSignature === "sig1" && r.usage.output_tokens === 320, "Gemini : signatures gardées dans leur partie, usage du dernier fragment");
   verifier(/Le modèle réfléchit depuis 0 s/.test(phrase) && /32 à 76 s/.test(phrase), "attente honnête avec compteur, et la durée constatée pour ce modèle");
+  const attente = (modele, court) => iaFluxPhrase({ api: "gemini", modele, debut: Date.now(), texte: "", outil: null }, court);
+  verifier(/1 à 4 s/.test(attente("gemini-3.5-flash-lite", true)) && !/32 à 76/.test(attente("gemini-3.5-flash-lite", true)) && /1 à 4 s/.test(attente("gemini-3.5-flash-lite", false)), "attente : la durée annoncée est celle du modèle rapide quand c'est lui qui travaille");
+  verifier(/32 à 76 s/.test(attente("gemini-4-hydrogen", true)) && /10 à 94 s/.test(attente("gemini-3.8-flash", true)) && !/ s lors d'essais/.test(attente("gemini-3.6-flash", true)), "attente, version courte : une durée par modèle mesuré, aucune pour un modèle non mesuré");
   // 429 puis succès
   urls.length = 0;
   globalThis.fetch = async url => { urls.push(String(url)); return urls.length === 1 ? new Response(JSON.stringify({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }), { status: 429, headers: { "content-type": "application/json" } }) : reponseSSE(flG, cG); };
