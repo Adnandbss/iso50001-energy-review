@@ -131,7 +131,9 @@ function vitConfidentialite() {
   return vitBloc("vit-confidentialite", Lg("Confidentialité", "Privacy"), vitT("Vos données restent sur votre poste.", "Your data stays on your computer."),
     h("div", { class: "vit-grille3 vit-nus" },
       P(vitT("Lu dans le navigateur", "Read in the browser"), vitT("Aucun serveur ne reçoit le fichier. Tous les calculs tournent sur votre machine.", "No server receives the file. Every computation runs on your machine.")),
-      P(vitT("IA facultative, sur accord", "Optional AI, with consent"), vitT("Sans clé, un script joue la démonstration. Avec une clé, un écran liste exactement ce qui part avant chaque envoi.", "Without a key, a script plays the demo. With a key, a screen lists exactly what leaves before anything is sent.")),
+      P(vitT("IA facultative, sur accord", "Optional AI, with consent"), typeof iaRelaisOuvert === "function" && iaRelaisOuvert()                // sur le site de démonstration, le mode « Gemini hébergé » du module IA permet d'essayer une IA sans clé
+        ? vitT("Sans clé, un script joue la démonstration ; sur ce site, vous pouvez aussi essayer une vraie IA sans clé, par le relais du site. Dans tous les cas, un écran liste exactement ce qui part avant chaque envoi.", "Without a key, a script plays the demo; on this site, you can also try a real AI with no key, through the site's relay. In every case, a screen lists exactly what leaves before anything is sent.")
+        : vitT("Sans clé, un script joue la démonstration. Avec une clé, un écran liste exactement ce qui part avant chaque envoi.", "Without a key, a script plays the demo. With a key, a screen lists exactly what leaves before anything is sent.")),
       P(vitT("Un projet à emporter", "A project to take away"), vitT("Votre travail s'exporte dans un fichier, à rouvrir ou à transmettre.", "Your work exports to a file, to reopen or hand over."))));
 }
 /* L'accueil d'origine, tel quel, sous un titre : c'est là que tout se déclenche et que l'intégration d'un fichier s'affiche. */

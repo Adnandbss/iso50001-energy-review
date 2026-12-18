@@ -371,8 +371,11 @@ async function testRelais() {
   verifier(iaAdresseGemini("gemini-4-hydrogen", true) === GEMINI.url + "gemini-4-hydrogen:streamGenerateContent?alt=sse" && iaEntetesGemini("k")["x-goog-api-key"] === "k" && FOURNISSEURS.gemini.hote === "generativelanguage.googleapis.com",
     "chemin direct : adresse de Google, clé en en-tête, hôte d'origine");
 
+  const accueil = () => typeof vitConfidentialite === "function" ? texteDe(vitConfidentialite()) : null;
+  verifier(accueil() === null || (/Avec une clé, un écran liste exactement ce qui part/.test(accueil()) && !/relais du site/.test(accueil())), "page d'accueil, hors du site de démonstration : phrase d'origine sur l'IA");
   // 2. Sur le site de démonstration : le mode est proposé, sans clé
   location.protocol = "https:"; location.hostname = SITE; iaRelais.disponible = true; iaChange();
+  verifier(accueil() === null || (/essayer une vraie IA sans clé, par le relais du site/.test(accueil()) && /un écran liste exactement ce qui part avant chaque envoi/.test(accueil())), "page d'accueil, sur le site de démonstration : elle annonce l'IA sans clé, par le relais");
   verifier(boutonsDe(iaDialogue, /^Gemini hébergé \(sans clé\)$/).length === 1 && boutonsDe(iaDialogue, /^Gemini \(votre clé\)$/).length === 1 && boutonsDe(iaDialogue, /^Claude \(votre clé\)$/).length === 1 && agent.demo,
     "sur le site de démonstration : mode hébergé proposé, la démonstration sans IA reste le mode par défaut");
   agent.modeleGemini = "gemini-4-hydrogen";
@@ -380,7 +383,7 @@ async function testRelais() {
   verifier(!agent.demo && agent.fournisseur === "gemini" && iaRelais.actif && agent.modeleGemini === IA_RELAIS.modele, "choix du mode hébergé : Gemini par le relais, modèle rapide par défaut");
   let t = texteDe(iaDialogue);
   verifier(!iaDialogue.contains(champCleGemini) && !trouver(iaDialogue, n => n.tagName === "INPUT" && n.getAttribute("type") === "password").length && /Aucune clé à saisir/.test(t), "mode hébergé : aucun champ de clé dans le panneau");
-  verifier(/relais de ce site \(iso50001-energy-review\.vercel\.app, hébergé par Vercel\)/.test(t) && /N'envoyez rien de confidentiel dans ce mode/.test(t) && /clé est partagée entre tous les visiteurs/.test(t),
+  verifier(/relais de ce site \(iso50001-energy-review\.vercel\.app, hébergé par Vercel\)/.test(t) && /N'envoyez rien de confidentiel dans ce mode/.test(t) && /clé est partagée entre tous les visiteurs/.test(t) && /adresse IP y reste dix minutes en mémoire/.test(t) && !/ni votre adresse/.test(t),
     "mode hébergé : le panneau dit par où passent les données, met en garde et annonce la clé partagée");
   verifier(!DIRECT.test(t) && /avec la clé de ce site, par son relais/.test(t) && t.includes(SITE + " → generativelanguage.googleapis.com") && /compte de l'auteur de ce site/.test(t),
     "mode hébergé : les avis disent « la clé de ce site » et nomment le relais puis Google");
