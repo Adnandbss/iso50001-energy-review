@@ -531,7 +531,7 @@ function iaBilan(a) {
     const k = S.cles.filter(c => (vei.resultats.get(c) || {}).etat === "fiche").length;
     return Lg("Veille : " + k + " fiche(s) prête(s) sur " + S.cles.length, "Watch: " + k + " of " + S.cles.length + " note(s) ready");
   }
-  if (a.id === "questions") { const l = qst.lots[qst.lots.length - 1]; return !l || l.arrete ? null : l.erreur || !l.propositions.length ? Lg("Questions du banc : écriture non aboutie", "Bench questions: writing not completed") : Lg("Questions du banc : " + l.propositions.filter(x => x.ok).length + " acceptée(s) sur " + l.propositions.length, "Bench questions: " + l.propositions.filter(x => x.ok).length + " of " + l.propositions.length + " accepted"); }
+  if (a.id === "questions") { const l = qst.lots[qst.lots.length - 1]; return !l || l.arrete ? null : l.erreur || !l.propositions.length ? Lg("Questions du banc : choix non abouti", "Bench questions: selection not completed") : Lg("Questions du banc : " + l.propositions.filter(x => x.ok).length + " acceptée(s) sur " + l.propositions.length, "Bench questions: " + l.propositions.filter(x => x.ok).length + " of " + l.propositions.length + " accepted"); }
   if (a.id === "banc") return evl.vue && evl.vue.arrete === "demande" ? null : Lg("Passe du banc d'évaluation terminée", "Evaluation bench run finished");
   if (a.id === "revue") return arrete(rev.erreur) ? null : rev.revue && !rev.erreur ? Lg("Revue rédigée", "Review written") : Lg("Revue : rédaction non aboutie", "Review: writing not completed");
   if (a.id === "simulateur") return arrete(sim.erreur) ? null : sim.prop ? Lg("Réglages du simulateur proposés", "Simulator settings proposed") : Lg("Simulateur : traduction non aboutie", "Simulator: translation not completed");
