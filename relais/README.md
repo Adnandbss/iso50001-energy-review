@@ -17,7 +17,7 @@ la page appelle Google directement, avec la clé que la personne saisit, comme a
 - **N'accepte que la page du même site** (`sec-fetch-site: same-origin`) : un autre site ne peut pas se servir de la clé à travers ses visiteurs. Un script hors navigateur peut imiter cet en-tête : le frein et le quota de Google sont la vraie limite.
 - **Ne transmet que ce que la page envoie**, champ par champ : une consigne en texte, des messages faits de texte, d'appels et de résultats de fonctions, des déclarations de fonctions, et la longueur de réponse. Tout le reste est retiré : outils intégrés de Google (recherche, exécution de code), fichiers et images, réglages de réflexion. La longueur de réponse est plafonnée à 16 000 jetons, la demande à 800 Ko.
 - **Modèles permis** : ceux de la page, ou la liste de `GEMINI_MODELES`.
-- **Frein** : 40 demandes par visiteur et 400 en tout par fenêtre de 10 minutes. Le compteur vit dans la mémoire de chaque instance de la fonction : c'est un frein, pas une garantie.
+- **Frein** : 120 demandes par visiteur et 400 en tout par fenêtre de 10 minutes. La limite par visiteur laisse passer une passe complète du banc d'évaluation, qui a demandé 88 appels pour 30 questions lors d'un essai réel (18/12/2026) ; à 40, la passe s'arrêtait deux fois. Le compteur vit dans la mémoire de chaque instance de la fonction : c'est un frein, pas une garantie.
 - **Ne garde ni demande ni réponse**, et n'écrit rien dans les journaux. L'adresse IP du visiteur reste en mémoire le temps du frein (une dizaine de minutes : elle s'efface au premier appel qui suit la fin de la fenêtre), sans être écrite nulle part ; Vercel tient par ailleurs ses journaux d'accès habituels.
 - **Ne rend jamais la clé** : elle voyage en en-tête vers Google, et elle est masquée dans tout message d'erreur.
 - **Arrêt** : quand le visiteur arrête l'agent, l'appel à Google est interrompu (`supportsCancellation`).
@@ -28,7 +28,7 @@ la page appelle Google directement, avec la clé que la personne saisit, comme a
 |---|---|---|
 | `GEMINI_API_KEY` | Clé Google AI Studio du site. **Obligatoire.** Sans elle, le relais répond 401 et la page le dit. | – |
 | `GEMINI_MODELES` | Modèles permis, séparés par des virgules | les quatre modèles de la page |
-| `RELAIS_PAR_VISITEUR` | Demandes par visiteur et par 10 minutes | 40 |
+| `RELAIS_PAR_VISITEUR` | Demandes par visiteur et par 10 minutes | 120 |
 | `RELAIS_TOTAL` | Demandes en tout par 10 minutes | 400 |
 | `GEMINI_URL` | Adresse de l'API, pour les essais contre un faux serveur. Ignorée si elle n'est pas locale (`http://127.0.0.1:port/` ou `http://localhost:port/`) : la clé ne peut pas partir ailleurs que chez Google | API de Google |
 
