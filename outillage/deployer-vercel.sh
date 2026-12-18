@@ -4,14 +4,24 @@
 # qui contient des données locales (laboratoire) qui ne doivent pas quitter le poste.
 # Usage : outillage/deployer-vercel.sh [dossier de déploiement]     (par défaut : ../vercel-energy-review, à côté du dépôt)
 # Le script ne met rien en ligne : il affiche la commande à lancer ensuite.
+# Il remplace le contenu du dossier visé : il refuse donc le dépôt, tout dossier du dépôt ou qui le contient,
+# et tout dossier non vide qu'il n'a pas préparé lui-même (repère .dossier-de-deploiement) ou qui n'est pas relié à Vercel (.vercel/).
 set -e
 cd "$(dirname "$0")/.."
-D="${1:-../vercel-energy-review}"
-mkdir -p "$D"
-rsync -a --delete --exclude .vercel --exclude .gitignore --exclude .vercelignore --exclude '.env*' docs/ "$D"/
+DEPOT="$(pwd -P)"
+CIBLE="${1:-../vercel-energy-review}"
+mkdir -p "$CIBLE"
+D="$(cd "$CIBLE" && pwd -P)"
+case "$D/" in "$DEPOT/"*) echo "Refus : $D est le dépôt ou un de ses dossiers. Le dossier de déploiement doit être hors du dépôt." >&2; exit 2;; esac
+case "$DEPOT/" in "$D/"*) echo "Refus : $D contient le dépôt." >&2; exit 2;; esac
+if [ -n "$(ls -A "$D")" ] && [ ! -f "$D/.dossier-de-deploiement" ] && [ ! -f "$D/.vercel/project.json" ]; then
+  echo "Refus : $D n'est pas vide et n'a pas été préparé par ce script (ni repère .dossier-de-deploiement, ni .vercel/)." >&2; exit 2
+fi
+echo "Dossier de déploiement de la revue énergétique : son contenu est remplacé à chaque préparation." > "$D/.dossier-de-deploiement"
+rsync -a --delete --exclude .vercel --exclude .gitignore --exclude .vercelignore --exclude '.env*' --exclude .dossier-de-deploiement docs/ "$D"/
 rsync -a --delete relais/api "$D"/
 cp relais/package.json relais/vercel.json "$D"/
-printf '%s\n' '# seuls les fichiers de la page et du relais partent en ligne' '.env*' '.gitignore' '.nojekyll' > "$D/.vercelignore"
-echo "Dossier de déploiement prêt : $(cd "$D" && pwd)"
+printf '%s\n' '# seuls les fichiers de la page et du relais partent en ligne' '.env*' '.gitignore' '.nojekyll' '.dossier-de-deploiement' > "$D/.vercelignore"
+echo "Dossier de déploiement prêt : $D"
 (cd "$D" && find . -type f -not -path './.vercel/*' -not -name '.env*' | sort | sed 's/^/  /')
-echo "Pour mettre en ligne : cd \"$(cd "$D" && pwd)\" && vercel deploy --prod"
+echo "Pour mettre en ligne : cd \"$D\" && vercel deploy --prod"

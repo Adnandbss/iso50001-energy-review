@@ -27,3 +27,7 @@ labo/resultats/*.csv
 
 # sorties du banc de bout en bout (captures des écrans en échec)
 outillage/e2e/sorties/
+
+# secrets et lien de déploiement : jamais dans le dépôt (la clé du relais vit dans les réglages du projet Vercel)
+.env*
+.vercel/

@@ -9,18 +9,20 @@
      GEMINI_MODELES        modèles permis, séparés par des virgules
      RELAIS_PAR_VISITEUR   demandes permises par visiteur et par fenêtre de 10 minutes (40)
      RELAIS_TOTAL          demandes permises au total par fenêtre de 10 minutes (400)
-     GEMINI_URL            adresse de l'API, pour les essais locaux contre un faux serveur
+     GEMINI_URL            adresse de l'API pour les essais contre un faux serveur ; ignorée si elle n'est pas locale,
+                           pour que la clé ne puisse jamais partir ailleurs que chez Google
    ============================================================================ */
 
-export const maxDuration = 300;                                           // un tour de modèle lent a pris jusqu'à 94 s lors d'essais réels
+export const maxDuration = 300;                                           // un tour de modèle lent a pris jusqu'à 94 s (essais réels des 26 et 27/11/2026, IA_ATTENTES dans idee-11-ia/module.js)
 
-const MODELES_DEFAUT = "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen";
+const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models/";
+const MODELES_DEFAUT = "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen";    // les modèles de la page (GEMINI.modeles) : relais/test.mjs vérifie que les deux listes sont les mêmes
 const FENETRE = 10 * 60 * 1000, TAILLE_MAX = 800 * 1024, JETONS_MAX = 16000;
 const compteurs = { debut: 0, total: 0, visiteurs: new Map() };            // par instance de fonction : un frein, pas une garantie (voir README)
 
 const reglages = () => ({
   cle: (process.env.GEMINI_API_KEY || "").trim(),
-  amont: process.env.GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta/models/",
+  amont: /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(process.env.GEMINI_URL || "") ? process.env.GEMINI_URL : GOOGLE,
   modeles: (process.env.GEMINI_MODELES || MODELES_DEFAUT).split(",").map(s => s.trim()).filter(Boolean),
   parVisiteur: Number(process.env.RELAIS_PAR_VISITEUR) || 40,
   total: Number(process.env.RELAIS_TOTAL) || 400
@@ -38,18 +40,37 @@ function freiner(adresse, r, maintenant) {
   return 0;
 }
 
-/* Ne passe que ce que la page envoie : consigne, messages, outils, et trois réglages de génération. La longueur de réponse est plafonnée. */
+/* Ne passe que ce que la page envoie, champ par champ : une consigne en texte, des messages faits de texte, d'appels et de résultats de fonctions,
+   des déclarations de fonctions, et la longueur de réponse, plafonnée. Tout le reste est retiré : outils intégrés de Google (recherche, exécution de code),
+   fichiers et images, réglages de réflexion, contenu mis en cache. */
+const PARTIE = ["text", "thought", "thoughtSignature", "functionCall", "functionResponse"];
+const objet = v => !!v && typeof v === "object" && !Array.isArray(v);
+function parties(liste, permis) {
+  if (!Array.isArray(liste)) return null;
+  const out = [];
+  for (const p of liste) {
+    if (!objet(p)) return null;
+    const q = {};
+    for (const k of permis) if (k in p) q[k] = p[k];
+    if (Object.keys(q).length) out.push(q);
+  }
+  return out;
+}
 function nettoyer(corps) {
-  if (!corps || typeof corps !== "object" || Array.isArray(corps) || !Array.isArray(corps.contents) || !corps.contents.length) return null;
-  const propre = { contents: corps.contents };
-  if (corps.systemInstruction && typeof corps.systemInstruction === "object") propre.systemInstruction = corps.systemInstruction;
-  if (Array.isArray(corps.tools)) propre.tools = corps.tools;
-  const g = corps.generationConfig && typeof corps.generationConfig === "object" ? corps.generationConfig : {}, gen = {};
-  const demande = Number(g.maxOutputTokens);
-  gen.maxOutputTokens = Number.isFinite(demande) && demande > 0 ? Math.min(Math.floor(demande), JETONS_MAX) : JETONS_MAX;
-  if (typeof g.temperature === "number") gen.temperature = g.temperature;
-  if (g.thinkingConfig && typeof g.thinkingConfig === "object") gen.thinkingConfig = g.thinkingConfig;
-  propre.generationConfig = gen;
+  if (!objet(corps) || !Array.isArray(corps.contents) || !corps.contents.length) return null;
+  const propre = { contents: [] };
+  for (const m of corps.contents) {
+    const p = objet(m) && (m.role === "user" || m.role === "model") ? parties(m.parts, PARTIE) : null;
+    if (!p || !p.length) return null;
+    propre.contents.push({ role: m.role, parts: p });
+  }
+  if (objet(corps.systemInstruction)) { const p = parties(corps.systemInstruction.parts, ["text"]); if (p && p.length) propre.systemInstruction = { parts: p }; }
+  if (Array.isArray(corps.tools)) {
+    const f = corps.tools.filter(t => objet(t) && Array.isArray(t.functionDeclarations)).flatMap(t => t.functionDeclarations).filter(objet);
+    if (f.length) propre.tools = [{ functionDeclarations: f }];
+  }
+  const demande = Number(objet(corps.generationConfig) ? corps.generationConfig.maxOutputTokens : NaN);
+  propre.generationConfig = { maxOutputTokens: Number.isFinite(demande) && demande > 0 ? Math.min(Math.floor(demande), JETONS_MAX) : JETONS_MAX };
   return propre;
 }
 

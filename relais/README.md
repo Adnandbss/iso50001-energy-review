@@ -15,10 +15,10 @@ la page appelle Google directement, avec la clé que la personne saisit, comme a
 ## Ce que fait le relais
 
 - **N'accepte que la page du même site** (`sec-fetch-site: same-origin`) : un autre site ne peut pas se servir de la clé à travers ses visiteurs. Un script hors navigateur peut imiter cet en-tête : le frein et le quota de Google sont la vraie limite.
-- **Ne transmet que ce que la page envoie** : consigne, messages, outils, et trois réglages de génération. La longueur de réponse est plafonnée à 16 000 jetons, la demande à 800 Ko.
+- **Ne transmet que ce que la page envoie**, champ par champ : une consigne en texte, des messages faits de texte, d'appels et de résultats de fonctions, des déclarations de fonctions, et la longueur de réponse. Tout le reste est retiré : outils intégrés de Google (recherche, exécution de code), fichiers et images, réglages de réflexion. La longueur de réponse est plafonnée à 16 000 jetons, la demande à 800 Ko.
 - **Modèles permis** : ceux de la page, ou la liste de `GEMINI_MODELES`.
 - **Frein** : 40 demandes par visiteur et 400 en tout par fenêtre de 10 minutes. Le compteur vit dans la mémoire de chaque instance de la fonction : c'est un frein, pas une garantie.
-- **Ne garde rien** : ni demande, ni réponse, ni adresse de visiteur, et n'écrit rien dans les journaux.
+- **Ne garde ni demande ni réponse**, et n'écrit rien dans les journaux. L'adresse IP du visiteur reste dix minutes en mémoire, le temps du frein, sans être écrite nulle part ; Vercel tient par ailleurs ses journaux d'accès habituels.
 - **Ne rend jamais la clé** : elle voyage en en-tête vers Google, et elle est masquée dans tout message d'erreur.
 - **Arrêt** : quand le visiteur arrête l'agent, l'appel à Google est interrompu (`supportsCancellation`).
 
@@ -30,7 +30,7 @@ la page appelle Google directement, avec la clé que la personne saisit, comme a
 | `GEMINI_MODELES` | Modèles permis, séparés par des virgules | les quatre modèles de la page |
 | `RELAIS_PAR_VISITEUR` | Demandes par visiteur et par 10 minutes | 40 |
 | `RELAIS_TOTAL` | Demandes en tout par 10 minutes | 400 |
-| `GEMINI_URL` | Adresse de l'API, pour les essais contre un faux serveur | API de Google |
+| `GEMINI_URL` | Adresse de l'API, pour les essais contre un faux serveur. Ignorée si elle n'est pas locale (`http://127.0.0.1:port/` ou `http://localhost:port/`) : la clé ne peut pas partir ailleurs que chez Google | API de Google |
 
 La clé se dépose une fois, à la main, et n'entre jamais dans le dépôt :
 
@@ -48,7 +48,8 @@ vercel env add GEMINI_API_KEY production
 ## Essais et mise en ligne
 
 ```bash
-node relais/test.mjs                 # 36 vérifications, sans réseau
+node relais/test.mjs                 # sans réseau
+node relais/essai-local.mjs          # la page, le relais et un faux Gemini sur http://localhost:4310/
 outillage/deployer-vercel.sh         # prépare le dossier de déploiement, hors du dépôt
 ```
 
@@ -56,4 +57,4 @@ Le CLI Vercel envoie tout le dossier courant sans tenir compte de `.gitignore` :
 depuis le dépôt. `outillage/deployer-vercel.sh` copie la page publiée (`docs/`) et le relais dans un
 dossier à part, et affiche la commande de mise en ligne.
 
-**Non vérifié** : aucun appel réel à Gemini n'a été fait à travers le relais tant que la clé n'est pas déposée.
+**Non vérifié** : aucun appel réel à Gemini n'a été fait à travers le relais tant que la clé n'est pas déposée ; le comportement de la fonction sur Vercel (annulation, durée de 300 s, adresse du visiteur) n'a été essayé qu'en local.

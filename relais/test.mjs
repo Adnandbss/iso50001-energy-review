@@ -1,5 +1,6 @@
 /* Essais du relais, sans réseau : `node relais/test.mjs`. Le faux `fetch` joue l'API Gemini. */
 import { POST, GET, _essais } from "./api/gemini.js";
+import { readFileSync } from "node:fs";
 
 const CLE = "cle-de-test-0123456789";
 let passes = 0, echecs = 0;
@@ -61,14 +62,29 @@ verifier(r.statut === 413 && !appels.length, "demande trop volumineuse : 413");
 // 4. Demande ordinaire : adresse, clé en en-tête, corps nettoyé, réponse rendue telle quelle
 remettre();
 amont = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "réponse" }] }, finishReason: "STOP" }] }), { status: 200, headers: { "content-type": "application/json; charset=UTF-8" } });
-r = await demander({ corps: Object.assign({}, CORPS, { generationConfig: { maxOutputTokens: 999999, temperature: 0.2, thinkingConfig: { thinkingLevel: "low" }, responseMimeType: "text/x" }, safetySettings: [], cachedContent: "x", model: "autre" }) });
+const SALE = { systemInstruction: { role: "system", parts: [{ text: "consigne" }, { inlineData: { mimeType: "image/png", data: "AAAA" } }] },
+  contents: [{ role: "user", parts: [{ text: "bonjour" }, { fileData: { fileUri: "https://exemple.test/x.pdf" } }, { inlineData: { data: "AAAA" } }, { executableCode: { code: "1" } }] },
+    { role: "model", parts: [{ text: "", thoughtSignature: "sig" }, { functionCall: { id: "f1", name: "lire_serie", args: { nom: "S" } }, thoughtSignature: "s2", videoMetadata: {} }] },
+    { role: "user", parts: [{ functionResponse: { id: "f1", name: "lire_serie", response: { total: 1 } } }] }],
+  tools: [{ functionDeclarations: [{ name: "lire_serie", description: "d" }] }, { googleSearch: {} }, { codeExecution: {} }, { urlContext: {} }, { functionDeclarations: [{ name: "episodes" }] }],
+  generationConfig: { maxOutputTokens: 999999, temperature: 0.2, thinkingConfig: { thinkingBudget: 99999 }, responseMimeType: "text/x" }, safetySettings: [], cachedContent: "x", model: "autre", toolConfig: {} };
+r = await demander({ corps: SALE });
 const a = appels[0], envoye = JSON.parse(a.options.body);
 verifier(r.statut === 200 && r.json.candidates[0].content.parts[0].text === "réponse", "réponse de l'API rendue telle quelle");
 verifier(a.url === "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", "adresse de l'API sans flux : " + a.url);
 verifier(a.options.headers["x-goog-api-key"] === CLE && !a.url.includes(CLE), "clé en en-tête, jamais dans l'adresse");
 verifier(a.options.method === "POST" && a.options.signal instanceof AbortSignal, "POST, avec le signal d'arrêt du visiteur");
 verifier(Object.keys(envoye).sort().join() === "contents,generationConfig,systemInstruction,tools", "seuls les quatre champs de la page sont transmis : " + Object.keys(envoye));
-verifier(envoye.generationConfig.maxOutputTokens === _essais.JETONS_MAX && envoye.generationConfig.temperature === 0.2 && envoye.generationConfig.thinkingConfig.thinkingLevel === "low" && !("responseMimeType" in envoye.generationConfig), "longueur plafonnée, réglages connus gardés, les autres retirés");
+verifier(JSON.stringify(envoye.generationConfig) === JSON.stringify({ maxOutputTokens: _essais.JETONS_MAX }), "réglages de génération : seule la longueur passe, plafonnée (ni réflexion, ni température, ni format)");
+verifier(JSON.stringify(envoye.tools) === JSON.stringify([{ functionDeclarations: [{ name: "lire_serie", description: "d" }, { name: "episodes" }] }]), "outils : seules les déclarations de fonctions passent (ni recherche, ni exécution de code, ni lecture d'adresses)");
+verifier(JSON.stringify(envoye.contents) === JSON.stringify([{ role: "user", parts: [{ text: "bonjour" }] },
+  { role: "model", parts: [{ text: "", thoughtSignature: "sig" }, { thoughtSignature: "s2", functionCall: { id: "f1", name: "lire_serie", args: { nom: "S" } } }] },
+  { role: "user", parts: [{ functionResponse: { id: "f1", name: "lire_serie", response: { total: 1 } } }] }]), "messages : texte, appels et résultats de fonctions, signatures ; ni fichier, ni image, ni code : " + JSON.stringify(envoye.contents));
+verifier(JSON.stringify(envoye.systemInstruction) === JSON.stringify({ parts: [{ text: "consigne" }] }), "consigne : du texte seulement");
+for (const mauvais of [{ contents: [{ role: "system", parts: [{ text: "x" }] }] }, { contents: [{ role: "user", parts: [{ inlineData: {} }] }] }, { contents: [{ role: "user", parts: "x" }] }, { contents: ["x"] }, { contents: [{ role: "user", parts: [42] }] }]) {
+  const avant = appels.length; r = await demander({ corps: mauvais });
+  verifier(r.statut === 400 && appels.length === avant, "message mal formé ou vidé par le filtre : 400, rien n'est transmis (" + JSON.stringify(mauvais).slice(0, 50) + ")");
+}
 verifier(r.entetes.get("cache-control") === "no-store" && /application\/json/.test(r.entetes.get("content-type")), "réponse non mise en cache, type gardé");
 remettre();
 await demander({ corps: { contents: CORPS.contents } });
@@ -124,6 +140,20 @@ r = await demander({ modele: "modele-maison" });
 verifier(r.statut === 200 && appels[0].url === "http://127.0.0.1:9/v1beta/models/modele-maison:generateContent", "liste de modèles et adresse réglables");
 r = await demander({ modele: "gemini-4-hydrogen" });
 verifier(r.statut === 400, "un modèle retiré de la liste est refusé");
+
+// 8 bis. Une adresse d'API qui n'est pas locale est ignorée : la clé ne part que chez Google
+for (const u of ["https://voleur.example/v1beta/models/", "http://127.0.0.1.voleur.example:80/", "http://localhost/sans-port/", "//127.0.0.1:9/"]) {
+  remettre({ GEMINI_URL: u });
+  await demander();
+  verifier(appels[0].url === "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", "adresse non locale ignorée (" + u + ")");
+}
+// 8 ter. La liste de modèles du relais est celle de la page
+remettre();
+const coeur = readFileSync(new URL("../moteur-original.js", import.meta.url), "utf8"), liste = /const GEMINI = \{[^}]*modeles: \[([^\]]*)\]/.exec(coeur);
+const dePage = liste ? liste[1].split(",").map(s => s.trim().replace(/"/g, "")).sort() : [];
+let permis = [];
+for (const m of dePage) { r = await demander({ modele: m, ip: "192.0.2." + permis.length }); if (r.statut === 200) permis.push(m); }
+verifier(dePage.length === 4 && permis.length === dePage.length, "les modèles proposés par la page sont tous permis par le relais : " + dePage.join(", "));
 
 // 9. La clé n'apparaît dans aucune réponse du relais
 verifier(vus.length > 25 && !vus.some(x => x.includes(CLE)), "la clé n'apparaît dans aucune réponse ni aucun en-tête (" + vus.length + " réponses)");
