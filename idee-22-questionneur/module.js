@@ -26,9 +26,9 @@ const QST_LECTURES = {
   ecart_pct: { outil: "lire_serie", sens: ["écart à la référence, en %", "gap to the baseline, in %"], lire: qstTotal("ecart_pct", "%"),
     texte: (x, P) => ["de combien de pour cent la série « " + x.nom + " » s'écarte-t-elle de sa référence, au total" + (P[0] ? "," + P[0] : "") + " ?", "by what percentage does series “" + x.nom + "” deviate from its baseline, in total" + (P[1] ? "," + P[1] : "") + "?"] },
   reel_kwh: { outil: "lire_serie", sens: ["consommation réelle totale, en kWh", "total actual consumption, in kWh"], lire: qstTotal("reel_kwh", "kWh"),
-    texte: qstSerie("quelle est la consommation réelle totale, en kWh, sur les périodes qui ont une référence,", "what is the total actual consumption, in kWh, over the periods that have a baseline,") },   // le total de l'outil écarte les périodes sans référence
+    texte: qstSerie("quelle est la consommation réelle totale, en kWh, sur les périodes où la référence est positive,", "what is the total actual consumption, in kWh, over the periods with a positive baseline,") },   // le total de l'outil ne compte que les périodes où la référence est positive
   reference_kwh: { outil: "lire_serie", sens: ["consommation de référence totale, en kWh", "total baseline consumption, in kWh"], lire: qstTotal("reference_kwh", "kWh"),
-    texte: qstSerie("quelle est la consommation de référence totale, en kWh, sur les périodes qui ont une référence,", "what is the total baseline consumption, in kWh, over the periods that have a baseline,") },
+    texte: qstSerie("quelle est la consommation de référence totale, en kWh, sur les périodes où la référence est positive,", "what is the total baseline consumption, in kWh, over the periods with a positive baseline,") },
   nb_episodes: { outil: "episodes", sens: ["nombre d'épisodes de dérive de la série", "number of drift episodes of the series"], lire: r => r && r.analysable && r.nb_episodes ? { valeur: r.nb_episodes, unite: "", exact: true } : null,
     texte: x => ["combien d'épisodes de dérive le tableau de bord détecte-t-il sur la série « " + x.nom + " » ?", "how many drift episodes does the dashboard detect on series “" + x.nom + "”?"] },
   plus_gros_episode_kwh: { outil: "episodes", sens: ["écart, en kWh, de l'épisode de dérive le plus important de la série", "gap, in kWh, of the largest drift episode of the series"], lire: r => { const g = evlGros(r); return g ? { valeur: g.ecart_kwh, unite: "kWh" } : null; },
@@ -113,9 +113,9 @@ function qstDistance(a, b) {                                                   /
 }
 function qstProche(connu, nom) {                                               // un lecteur pourrait-il prendre « nom » pour « connu » ?
   const x = qstSerre(connu), y = qstSerre(nom);
-  return !x || !y || x.includes(y) || y.includes(x) || qstDistance(x, y) <= Math.max(2, Math.floor(Math.min(x.length, y.length) / 4));
+  return !x || !y || x.includes(y) || y.includes(x) || qstDistance(x, y) <= Math.max(1, Math.floor(Math.min(x.length, y.length) / 4));   // une lettre d'écart pour un nom court (« Gas » pour « Gaz »), deux à partir de huit lettres
 }
-const qstNomAdmis = (v, connus) => connus.includes(v) || (QST_NOM_INVENTE.test(v) && v.split(" ").length <= 5 && !connus.some(c => qstProche(c, v)));
+const qstNomAdmis = (v, connus) => connus.includes(v) || (QST_NOM_INVENTE.test(v) && v.split(" ").length <= 3 && !connus.some(c => qstProche(c, v)));
 function qstValider(p) {
   if (!p || typeof p !== "object") return qstRefus("proposition illisible", "unreadable proposal");
   const L = Object.prototype.hasOwnProperty.call(QST_LECTURES, p.lecture) ? QST_LECTURES[p.lecture] : null;

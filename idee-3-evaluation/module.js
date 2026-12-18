@@ -82,7 +82,7 @@ function evlJeuTire() {
   if (ok.length) for (const [cle, unite, f, e, plus] of [["ecart_kwh", "kWh", T_ECART[0], T_ECART[1]],
     ["ecart_pct", "%", "De combien de pour cent la série « $ » s'écarte-t-elle de sa référence, au total,", "By what percentage does series “$” deviate from its baseline, in total,",
       { faute: { fr: "il lit l'écart en kWh au lieu de l'écart en %", en: "it reads the gap in kWh instead of the gap in %", lire: v => v.lire_serie ? { valeur: v.lire_serie.total.ecart_kwh, unite: "%" } : null } }],
-    ["reel_kwh", "kWh", "Quelle est la consommation réelle totale, en kWh, sur les périodes qui ont une référence, de la série « $ »", "What is the total actual consumption, in kWh, over the periods that have a baseline, of series “$”"]])   // le total de l'outil écarte les périodes sans référence : l'énoncé le dit
+    ["reel_kwh", "kWh", "Quelle est la consommation réelle totale, en kWh, sur les périodes où la référence est positive, de la série « $ »", "What is the total actual consumption, in kWh, over the periods with a positive baseline, of series “$”"]])   // le total de l'outil ne compte que les périodes où la référence est positive : l'énoncé le dit
     essayer(() => { const A = tirer(ok), p = { nom: A.serie.nom, ...plage(A, 4, 12) }; return poser("lecture", cle, S(f, p.nom) + fr(p) + " ?", S(e, p.nom) + en(p) + "?", [() => ["lire_serie", p]], total(cle, unite), "total." + cle, p, plus); });
 
   // 2. comparaison : le site et ses UES sur une plage
