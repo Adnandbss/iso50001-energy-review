@@ -27,7 +27,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Forecast | 3–12 month forecast with an 80 % band recalibrated on past errors, year-end landing in energy, € and CO₂e, and a rolling-origin backtest against a naive method |
 | Simulator | "What if production rose 10 % and the winter were cold?" — replays the baseline models, flags extrapolation, accepts a scenario written in one sentence |
 | Review | Agents draft the ISO 50001 review from computed facts; a deterministic check and a second agent before human sign-off and PDF export |
-| Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know". An agent can write more questions: it gives the wording and a recipe of tool calls, never the answer; the page runs the recipe, computes the expected answer and refuses inconsistent questions |
+| Evaluation | A 26-question bench whose answers the page computes itself: reading, comparison, multi-step reasoning, and 7 traps where the right answer is "I cannot know". An agent can choose more questions after exploring the workbook: it gives a recipe of tool calls, never the answer nor the wording; the page writes the question from the recipe, runs it and computes the expected answer, so the two always match |
 | Integration | Any CSV, TXT or Excel export, from 10-minute readings to monthly totals, dates in most notations and layouts (split over columns, as column headers, one sheet per month) → grouped by day when finer, profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline found by exhaustive search over the candidate variables and validated on unseen months, dashboard loaded. Data problems (stuck meter, meter reset, spike, negative value, missing readings) are listed with their dates and tracked: to handle, explained, fixed at the source |
 | Outside hours | From readings finer than a day: share of consumption at night and on non-working days, base load, typical day, abnormal nights and weekends ranked by excess energy and cost. Working hours are inferred from the readings and can be corrected |
 
@@ -86,7 +86,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,769 checks across 22 suites, no network allowed. The relay has its own offline suite (`node relais/test.mjs`, 51 checks).
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,761 checks across 22 suites, no network allowed. The relay has its own offline suite (`node relais/test.mjs`, 51 checks).
 
 ## Notes
 
