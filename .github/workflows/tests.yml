@@ -28,6 +28,8 @@ jobs:
         run: python3 --version && node --version
       - name: Assemble and run every suite
         run: bash outillage/tout-tester.sh .
+      - name: Relay suite (offline)
+        run: node relais/test.mjs
 
   e2e:
     name: browser e2e (headless Chrome)
