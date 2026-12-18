@@ -392,10 +392,11 @@ function revDocument(v, E) {
 const revEnTexte = n => n.nodeType === 3 ? n.textContent : [...n.childNodes].map(revEnTexte).join("") + (/^(P|H2|H3|LI|DD)$/.test(n.tagName) || n.className === "rev-texte" ? "\n" : n.tagName === "DT" ? Lg(" : ", ": ") : "") + (/^(HEADER|SECTION)$/.test(n.tagName) ? "\n" : "");
 
 /* ---- Page ---- */
+const revCle = t => typeof iaTexte === "function" ? iaTexte(t) : t;            // mode « Gemini hébergé » du module IA : la clé est celle du site, l'avis le dit
 function revAvis() {
   const f = F();
   return h("div", { class: "avis" },
-    h("p", null, h("b", null, revT("Avant le premier envoi : ce que la revue fait quitter ce poste. ", "Before the first send: what the review sends off this computer. ")), revL("La rédaction avec {0} envoie à {1} ({2}, société {3}), avec votre clé :", "Writing with {0} sends to {1} ({2}, {3}), with your key:", f.nom, revM(f.api), f.hote, f.societe)),
+    h("p", null, h("b", null, revT("Avant le premier envoi : ce que la revue fait quitter ce poste. ", "Before the first send: what the review sends off this computer. ")), revBrut(revCle(revF("La rédaction avec {0} envoie à {1} ({2}, société {3}), avec votre clé :", "Writing with {0} sends to {1} ({2}, {3}), with your key:", f.nom, revM(f.api), f.hote, f.societe)))),
     h("ul", null,
       h("li", null, revT("le dossier de faits de l'étape 1, en entier (dépliez-le pour le lire) : noms des consommations, des énergies et des facteurs influents ; consommations, références et écarts ; qualité des modèles ; épisodes de dérive, coûts et émissions estimés ; plages des facteurs ; vos hypothèses de prix et de facteur d'émission ; dates des données ;",
         "the fact file of step 1, in full (unfold it to read it): names of the consumption series, energy types and relevant variables; consumption, baselines and gaps; model quality; drift episodes, estimated costs and emissions; ranges of the variables; your price and emission factor assumptions; dates of the data;")),

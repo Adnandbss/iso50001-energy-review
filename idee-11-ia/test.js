@@ -120,6 +120,7 @@ async function test() {
 
   /* ---- 7. Réponse en continu ---- */
   await testFlux();
+  await testRelais();
 
   /* ---- 8. Agent au travail, notification de fin (mode démonstration, sans réseau) ---- */
   champCleGemini.value = ""; agent.demo = true; iaRetirer(); iaFermer();
@@ -352,4 +353,103 @@ async function testFlux() {
   globalThis.fetch = vraiFetch;
   ATTENTES[0] = 3; ATTENTES[1] = 8;
   agent.demo = true; agent.accord = false; agent.juge = true; champCle.value = ""; champCleGemini.value = ""; agent.modeleGemini = GEMINI.modele;
+}
+
+/* ---- Gemini hébergé : sur le site de démonstration, la demande passe par le relais du site ; la page n'envoie aucune clé ---- */
+async function testRelais() {
+  const vraiFetch = globalThis.fetch, appels = [], SITE = "iso50001-energy-review.vercel.app";
+  const sseTexte = 'data: ' + JSON.stringify({ responseId: "r1", modelVersion: "gemini-3.5-flash-lite", candidates: [{ content: { role: "model", parts: [{ text: "Bonjour" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 2, totalTokenCount: 7 } }) + "\n\n";
+  const repSSE = () => new Response(sseTexte, { status: 200, headers: { "content-type": "text/event-stream" } });
+  const avisDeToutes = () => IA_FONCTIONS.map(f => texteDe(f.avis())).join("\n");
+  const DIRECT = /avec votre clé|with your key|dépend (des conditions )?de votre compte|depends on your account/;
+  agent.demo = true; agent.fournisseur = "gemini"; champCleGemini.value = ""; iaRetirer();
+
+  // 1. Ailleurs que sur le site de démonstration (fichier local, GitHub Pages) : rien ne change
+  cliquer(iaBouton);
+  verifier(!iaRelaisOuvert() && !boutonsDe(iaDialogue, /^Gemini hébergé/).length && boutonsDe(iaDialogue, /^Gemini \(API Google\)$/).length === 1 && boutonsDe(iaDialogue, /^Claude \(API Anthropic\)$/).length === 1,
+    "hors du site de démonstration : pas de mode hébergé, libellés d'origine");
+  verifier(iaAdresseGemini("gemini-4-hydrogen", true) === GEMINI.url + "gemini-4-hydrogen:streamGenerateContent?alt=sse" && iaEntetesGemini("k")["x-goog-api-key"] === "k" && FOURNISSEURS.gemini.hote === "generativelanguage.googleapis.com",
+    "chemin direct : adresse de Google, clé en en-tête, hôte d'origine");
+
+  // 2. Sur le site de démonstration : le mode est proposé, sans clé
+  location.protocol = "https:"; location.hostname = SITE; iaRelais.disponible = true; iaChange();
+  verifier(boutonsDe(iaDialogue, /^Gemini hébergé \(sans clé\)$/).length === 1 && boutonsDe(iaDialogue, /^Gemini \(votre clé\)$/).length === 1 && boutonsDe(iaDialogue, /^Claude \(votre clé\)$/).length === 1 && agent.demo,
+    "sur le site de démonstration : mode hébergé proposé, la démonstration sans IA reste le mode par défaut");
+  agent.modeleGemini = "gemini-4-hydrogen";
+  cliquer(boutonsDe(iaDialogue, /^Gemini hébergé \(sans clé\)$/)[0]);
+  verifier(!agent.demo && agent.fournisseur === "gemini" && iaRelais.actif && agent.modeleGemini === IA_RELAIS.modele, "choix du mode hébergé : Gemini par le relais, modèle rapide par défaut");
+  let t = texteDe(iaDialogue);
+  verifier(!iaDialogue.contains(champCleGemini) && !trouver(iaDialogue, n => n.tagName === "INPUT" && n.getAttribute("type") === "password").length && /Aucune clé à saisir/.test(t), "mode hébergé : aucun champ de clé dans le panneau");
+  verifier(/relais de ce site \(iso50001-energy-review\.vercel\.app, hébergé par Vercel\)/.test(t) && /N'envoyez rien de confidentiel dans ce mode/.test(t) && /clé est partagée entre tous les visiteurs/.test(t),
+    "mode hébergé : le panneau dit par où passent les données, met en garde et annonce la clé partagée");
+  verifier(!DIRECT.test(t) && /avec la clé de ce site, par son relais/.test(t) && t.includes(SITE + " → generativelanguage.googleapis.com") && /compte de l'auteur de ce site/.test(t),
+    "mode hébergé : les avis disent « la clé de ce site » et nomment le relais puis Google");
+  verifier(/la description de l'épisode à instruire/.test(t) && /Clé Gemini gratuite/.test(t) && /Ne sont pas envoyés/.test(t), "mode hébergé : le reste des avis d'origine est inchangé");
+  verifier(/IA : Gemini hébergé · gemini-3\.5-flash-lite · accord à donner/.test(iaBouton.textContent) && /Autorisez d'abord l'envoi/.test(blocageEnvoi()) && !/clé/.test(blocageEnvoi()), "avant l'accord : badge « accord à donner », aucun rappel de clé");
+  t = avisDeToutes();
+  verifier(!DIRECT.test(t) && (t.match(/avec la clé de ce site, par son relais/g) || []).length === IA_FONCTIONS.length, "avis des cinq pages, en français : aucune mention de « votre clé » ni de « votre compte »");
+  LANGUE = "en"; CACHE_TR.clear();
+  t = avisDeToutes() + "\n" + (iaChange(), texteDe(iaDialogue));
+  verifier(!DIRECT.test(t) && /with this site's key, through its relay/.test(t) && /site author's account/.test(t) && /No key to enter/.test(t) && /Send nothing confidential in this mode/.test(t) && boutonsDe(iaDialogue, /^Hosted Gemini \(no key\)$/).length === 1,
+    "mode hébergé en anglais : avis et panneau traduits, sans « your key »");
+  verifier(/AI: Gemini hosted · gemini-3\.5-flash-lite · consent needed/.test(iaBouton.textContent), "badge en anglais");
+  LANGUE = "fr"; CACHE_TR.clear(); iaChange();
+
+  // 3. Rien ne part avant l'accord ; après, la demande va au relais, sans clé
+  globalThis.fetch = async (url, o) => { appels.push({ url: String(url), o }); return repSSE(); };
+  try { await appelGemini(requeteTest, new AbortController().signal); verifier(false, "aurait dû être refusé avant l'accord"); }
+  catch (e) { verifier(/Envoi non autorisé/.test(e.message) && !appels.length, "sans accord : aucun envoi au relais"); }
+  cliquer(boutonsDe(iaDialogue, /^J'autorise ces envois pour cette session$/)[0]);
+  verifier(agent.accord === "gemini" && rev.accord === "gemini" && !blocageEnvoi() && !champCleGemini.value && /IA : Gemini hébergé · gemini-3\.5-flash-lite · prête/.test(iaBouton.textContent), "après l'accord : prête, sans aucune clé saisie");
+  let r = await appelGemini(requeteTest, new AbortController().signal);
+  const a = appels[0], entetes = Object.keys(a.o.headers).map(k => k.toLowerCase());
+  verifier(a.url === "/api/gemini?modele=gemini-3.5-flash-lite&flux=1", "la demande part au relais du site : " + a.url);
+  verifier(entetes.join() === "content-type" && !/key|cl[ée]/i.test(a.url) && a.o.credentials === "omit" && a.o.method === "POST", "aucune clé, ni en en-tête ni dans l'adresse ; pas de cookie");
+  const corps = JSON.parse(a.o.body);
+  verifier(Object.keys(corps).sort().join() === "contents,generationConfig,systemInstruction,tools" && corps.contents[0].parts[0].text === "Bonjour", "même corps de demande que vers Google");
+  verifier(r.content[0].type === "text" && r.content[0].text === "Bonjour" && r.stop_reason === "end_turn", "réponse en continu du relais lue comme celle de Google");
+  // relais qui répond sans flux : lu tel quel, sans nouvel appel
+  appels.length = 0;
+  globalThis.fetch = async (url, o) => { appels.push(String(url)); return new Response(sseTexte.slice(6), { status: 200, headers: { "content-type": "application/json" } }); };
+  r = await appelGemini(requeteTest, new AbortController().signal);
+  verifier(appels.length === 1 && r.content[0].text === "Bonjour", "réponse du relais sans flux : lue telle quelle");
+
+  // 4. Erreurs du relais : messages propres au mode hébergé
+  const erreur = async (statut, code, message) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: statut, status: code, message } }), { status: statut, headers: { "content-type": "application/json" } });
+    try { await appelGemini(requeteTest, new AbortController().signal); return ""; } catch (e) { return e.message; }
+  };
+  let m = await erreur(401, "RELAIS_NON_CONFIGURE", "L'IA hébergée n'est pas configurée sur ce site.");
+  verifier(/L'IA hébergée n'est pas disponible sur ce site pour le moment/.test(m) && /HTTP 401/.test(m) && !/Clé API Gemini refusée/.test(m), "relais sans clé : message clair, sans parler de la clé du lecteur (" + m + ")");
+  m = await erreur(413, "RELAIS_TAILLE", "Demande trop volumineuse pour la démonstration hébergée.");
+  verifier(/Demande trop volumineuse pour la démonstration hébergée : utilisez votre propre clé/.test(m), "demande trop volumineuse : message clair");
+  ATTENTES[0] = 0.01; ATTENTES[1] = 0.01; ATTENTES[2] = 0.01; ATTENTES[3] = 0.01;
+  let n = 0;
+  globalThis.fetch = async () => { n++; return n === 1 ? new Response(JSON.stringify({ error: { code: 429, status: "RELAIS_LIMITE", message: "limite" } }), { status: 429, headers: { "content-type": "application/json" } }) : repSSE(); };
+  r = await appelGemini(requeteTest, new AbortController().signal);
+  verifier(n === 2 && r.content[0].text === "Bonjour", "relais saturé : la page patiente puis réessaie");
+  m = await erreur(429, "RELAIS_LIMITE", "limite");
+  verifier(/démonstration hébergée est saturée : sa clé est partagée entre tous les visiteurs/.test(m) && !/clé gratuite a un quota/.test(m), "relais toujours saturé : message du mode hébergé (" + m.slice(0, 60) + "…)");
+  ATTENTES[0] = 3; ATTENTES[1] = 8; ATTENTES[2] = 20; ATTENTES[3] = 40;
+
+  // 5. Passer à sa propre clé change le chemin des données : l'accord est retiré, les avis redeviennent ceux d'origine
+  cliquer(boutonsDe(iaDialogue, /^Gemini \(votre clé\)$/)[0]);
+  verifier(!iaRelais.actif && agent.accord !== "gemini" && rev.accord !== "gemini" && agent.modeleGemini === "gemini-4-hydrogen" && iaDialogue.contains(champCleGemini), "retour à « votre clé » : accord retiré, modèle précédent rendu, champ de clé de retour");
+  t = texteDe(iaDialogue);
+  verifier(/avec votre clé/.test(t) && !/par son relais/.test(t) && !t.includes(SITE + " →") && /IA : Gemini · clé manquante/.test(iaBouton.textContent), "chemin direct : avis d'origine, badge « clé manquante »");
+  champCleGemini.value = CLE; cliquer(boutonsDe(iaDialogue, /^J'autorise ces envois pour cette session$/)[0]);
+  appels.length = 0; globalThis.fetch = async (url, o) => { appels.push({ url: String(url), o }); return repSSE(); };
+  await appelGemini(requeteTest, new AbortController().signal);
+  verifier(appels[0].url === GEMINI.url + "gemini-4-hydrogen:streamGenerateContent?alt=sse" && appels[0].o.headers["x-goog-api-key"] === CLE, "avec sa propre clé : la demande va droit chez Google, clé en en-tête");
+  cliquer(boutonsDe(iaDialogue, /^Gemini hébergé \(sans clé\)$/)[0]);
+  verifier(iaRelais.actif && agent.accord !== "gemini" && /accord à donner/.test(iaBouton.textContent), "retour au mode hébergé : l'accord donné pour sa propre clé ne vaut pas pour le relais");
+
+  // 6. Copie figée : le mode hébergé disparaît
+  const figee = etat.figee; etat.figee = { date: "x" }; iaChange();
+  verifier(!iaRelaisOuvert() && !iaRelais.actif && !boutonsDe(iaDialogue, /^Gemini hébergé/).length, "copie figée : pas de mode hébergé");
+  etat.figee = figee;
+
+  globalThis.fetch = vraiFetch;
+  delete location.hostname; location.protocol = "file:"; iaRelais.disponible = false; iaRelais.actif = false; iaRelais.avant = null;
+  iaRetirer(); agent.demo = true; agent.accord = false; champCleGemini.value = ""; agent.modeleGemini = GEMINI.modele; iaChange(); iaFermer();
 }

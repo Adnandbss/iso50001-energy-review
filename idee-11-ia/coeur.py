@@ -21,7 +21,17 @@ def patch(js, remplacer):
                    """  if (!GEMINI.modeles.includes(modele)) throw new Error("Modèle Gemini inconnu.");
   let flux = iaFlux.actif;                                                 // réponse en continu (module IA)""")
     js = remplacer(js, """rep = await fetch(GEMINI.url + modele + ":generateContent", {""",
-                   """rep = await fetch(GEMINI.url + modele + (flux ? ":streamGenerateContent?alt=sse" : ":generateContent"), {""")
+                   """rep = await fetch(iaAdresseGemini(modele, flux), {""")
+    js = remplacer(js, """        headers: { "content-type": "application/json", "x-goog-api-key": cle } });                           // la clé voyage en en-tête, jamais dans l'adresse""",
+                   """        headers: iaEntetesGemini(cle) });                                                                   // clé en en-tête, jamais dans l'adresse ; aucune clé en mode hébergé""")
+    js = remplacer(js, """  if (!cle) throw new Error("Saisissez votre clé API Gemini.");""",
+                   """  if (!cle && !iaRelais.actif) throw new Error("Saisissez votre clé API Gemini.");                      // mode hébergé : le relais du site ajoute la sienne""")
+    js = remplacer(js, """function messageErreurGemini(statut, detail) {
+""", """function messageErreurGemini(statut, detail) {
+  if (iaRelais.actif) return iaErreurRelais(statut, detail);
+""")
+    # 2 bis. Chaque texte affiché passe par iaTexte : en mode hébergé, les avis disent « la clé de ce site » au lieu de « votre clé ».
+    js = remplacer(js, """document.createTextNode(tr(String(c)))""", """document.createTextNode(iaTexte(tr(String(c))))""")
     js = remplacer(js, """    if (rep.ok) return reponseGemini(await rep.json(), modele);""",
                    """    if (rep.ok) {
       const r = flux ? await iaLireFlux(rep, "gemini", signal, modele) : { reponse: reponseGemini(await rep.json(), modele) };
@@ -32,7 +42,7 @@ def patch(js, remplacer):
     }""")
     # 3. Le blocage renvoie vers le panneau de réglages d'IA, et non plus vers un encadré de la page Instruction.
     js = remplacer(js, """agent.accord !== agent.fournisseur ? "Autorisez d'abord l'envoi à " + F().api + " (encadré ci-dessus)." : !champDe().value.trim() ? "Saisissez votre clé " + F().court + "." : null;""",
-                   """!champDe().value.trim() ? Lg("Saisissez votre clé " + F().court + " dans les réglages d'IA (bouton « IA », en bas du menu).", "Enter your " + M(F().court) + " key in the AI settings (“AI” button, at the bottom of the menu).")
+                   """!iaRelais.actif && !champDe().value.trim() ? Lg("Saisissez votre clé " + F().court + " dans les réglages d'IA (bouton « IA », en bas du menu).", "Enter your " + M(F().court) + " key in the AI settings (“AI” button, at the bottom of the menu).")
   : agent.accord !== agent.fournisseur ? Lg("Autorisez d'abord l'envoi à " + F().api + " dans les réglages d'IA (bouton « IA », en bas du menu).", "First authorise sending to " + M(F().api) + " in the AI settings (“AI” button, at the bottom of the menu).") : null;""")
     # 4. Page Instruction : le choix du rédacteur, la clé, le modèle, la relecture et l'avis passent dans le panneau ; il reste un rappel d'une ligne.
     js = remplacer(js, """      filtre("Rédacteur", segments([{ v: "demo", t: "Mode démonstration (sans IA)" }, { v: "gemini", t: "Gemini (API Google)" }, { v: "anthropic", t: "Claude (API Anthropic)" }], agent.demo ? "demo" : agent.fournisseur, v => { if (!agent.enCours) { agent.demo = v === "demo"; if (!agent.demo) agent.fournisseur = v; agent.erreur = null; peindreAgent(); } })),

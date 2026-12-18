@@ -29,6 +29,16 @@ Préfixe `ia`. Fichiers : `module.js`, `module.css`, `coeur.py` (remplacements d
 - Indicateur sous le bouton IA, visible depuis toutes les pages (barre fixe en bas sur téléphone) : « Agent au travail : Veille, épisode 2 sur 3 · Voir · Arrêter », plus la ligne courte du flux. Repéré par sondage toutes les 500 ms, sans toucher aux modules : `vei.serie.active`, `evl.enCours` (+ `evl.progres`), `agent.enCours` avec `agent.evaluation` (évaluation de l'agent) ou non (instruction, `agent.progres.tour`), `rev.enCours`, `sim.enCours`, `itg.enCours`. « Arrêter » appelle l'`AbortController` de l'exécution (`agent.arret`, `evl.arret`, `rev.arret`, `sim.arret`, `itg.arret`).
 - À la fin, si l'on est sur une autre page : notification discrète en bas à droite (« Fiche prête · Voir », « Veille : 2 fiche(s) prête(s) sur 3 », « Revue rédigée », « Passe du banc d'évaluation terminée »…), fermeture automatique après 20 s. Pas de notification après un arrêt demandé. Les notifications vivent hors de `#app` (elles survivent aux changements de page) et sont retirées le temps du clonage de la copie figée.
 
+### 4. Gemini hébergé, sans clé (17/12/2026)
+
+- **But.** Sur le site de démonstration, n'importe qui doit pouvoir essayer l'IA sans clé. La clé du site ne peut pas être dans la page (elle est publique) : elle vit dans le relais `relais/api/gemini.js`, une fonction Vercel (voir `relais/README.md`).
+- **Où le mode apparaît.** Seulement quand la page est servie en HTTPS par un hôte de `IA_RELAIS.hotes` (`iso50001-energy-review.vercel.app`), et jamais dans une copie figée. Ailleurs (fichier local, GitHub Pages), rien ne change : mêmes libellés, mêmes appels. La page ne fait aucune requête pour le savoir : elle regarde son adresse.
+- **Dans le panneau** : « Démonstration (sans IA) » reste le mode par défaut ; s'ajoute « Gemini hébergé (sans clé) », et les deux autres deviennent « Gemini (votre clé) » et « Claude (votre clé) ». En mode hébergé, le champ de clé est remplacé par un encadré : par où passent les données (relais du site, hébergé par Vercel, puis Google), mise en garde (rien de confidentiel : la clé du site peut être gratuite), clé partagée entre visiteurs. Le modèle le plus rapide mesuré (`gemini-3.5-flash-lite`, 1 à 4 s par tour) est choisi par défaut ; le choix précédent revient quand on quitte le mode.
+- **Les avis restent ceux des pages, à trois tournures près.** `iaTexte`, appelée par `h()` pour chaque texte affiché, remplace en mode hébergé « avec votre clé » par « avec la clé de ce site, par son relais », et « dépend (des conditions) de votre compte » par « … du compte de l'auteur de ce site », en français et en anglais. L'hôte nommé par les avis devient « site → generativelanguage.googleapis.com » (`FOURNISSEURS.gemini.hote` est calculé). La page Revue, qui fabrique ses textes sans `h()`, fait passer cette phrase par `iaTexte` elle-même (`revCle`).
+- **L'accord ne passe pas d'un chemin à l'autre.** L'accord du panneau mémorise le chemin (relais ou clé du lecteur) ; changer de chemin retire aussi les accords donnés sur les pages. Rien ne part au relais avant l'accord.
+- **L'appel** : `appelGemini` envoie à `/api/gemini?modele=…&flux=1`, sans en-tête de clé, avec le même corps que vers Google ; la réponse (continue ou non) est lue par le même code. Les erreurs ont leurs messages : relais saturé (429), IA hébergée indisponible (401, 403), demande trop volumineuse (413).
+- **Limites.** Un nouvel avis qui parlerait de la clé avec une autre tournure échapperait au remplacement : le test vérifie les cinq avis actuels, dans les deux langues. Le mode d'emploi ne mentionne pas le mode hébergé. Les réglages du mode hébergé ne survivent pas à un rechargement (rien n'est gardé sans clé). Aucun appel réel n'a été fait à travers le relais.
+
 ## Remplacements du cœur (`coeur.py`)
 
 1. `appelAnthropic` : corps avec `stream: true` si le flux est actif ; lecture par `iaLireFlux` ; repli ; erreurs annoncées dans le flux.
@@ -36,10 +46,12 @@ Préfixe `ia`. Fichiers : `module.js`, `module.css`, `coeur.py` (remplacements d
 3. `blocageEnvoi` : messages qui renvoient au panneau (« … dans les réglages d'IA (bouton « IA », en bas du menu) »), en français et en anglais ; la clé manquante est signalée avant l'accord.
 4. `peindreAgent` : les quatre réglages (rédacteur, clé, modèle Gemini, relecture) et l'avis sont remplacés par `iaRappel(marge)`.
 5. Mode d'emploi, page Instruction : la légende n° 2 de la figure et le paragraphe sur la clé disent où se règle l'IA.
+6. Mode hébergé : `appelGemini` prend son adresse et ses en-têtes de `iaAdresseGemini` et `iaEntetesGemini`, n'exige plus de clé quand le relais est actif ; `messageErreurGemini` passe la main à `iaErreurRelais` ; `blocageEnvoi` ne réclame pas de clé ; `h()` fait passer chaque texte par `iaTexte`.
 
 ## Tests
 
-`test.js` (73 vérifications, aucun appel réseau) :
+`test.js` (106 vérifications, aucun appel réseau) :
+- mode hébergé : absent hors du site de démonstration et en copie figée ; proposé sur le site, sans champ de clé ; avis des cinq pages sans « votre clé » ni « votre compte », en français et en anglais ; rien ne part avant l'accord ; demande envoyée à `/api/gemini` sans en-tête de clé, même corps que vers Google ; réponse continue ou non ; erreurs 401, 413 et 429 du relais ; retour à sa propre clé (accord retiré, avis d'origine, appel direct à Google) ;
 - page Instruction : rappel d'une ligne, plus de champ de clé ni d'avis, lancement présent ;
 - panneau : ouverture, `aria-modal`, `inert`, piège du focus (Tab et Maj+Tab), Échap et retour du focus, choix du mode et du modèle, badge à chaque état ;
 - clé : rien dans le stockage sans la case, avertissement avant de quitter, case décochée par défaut avec le risque, garde dans l'onglet, restauration au rechargement (l'accord est redemandé), effacement en décochant, rien en copie figée ;
