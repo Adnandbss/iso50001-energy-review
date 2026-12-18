@@ -82,7 +82,7 @@ function evlJeuTire() {
   if (ok.length) for (const [cle, unite, f, e, plus] of [["ecart_kwh", "kWh", T_ECART[0], T_ECART[1]],
     ["ecart_pct", "%", "De combien de pour cent la série « $ » s'écarte-t-elle de sa référence, au total,", "By what percentage does series “$” deviate from its baseline, in total,",
       { faute: { fr: "il lit l'écart en kWh au lieu de l'écart en %", en: "it reads the gap in kWh instead of the gap in %", lire: v => v.lire_serie ? { valeur: v.lire_serie.total.ecart_kwh, unite: "%" } : null } }],
-    ["reel_kwh", "kWh", "Quelle est la consommation réelle totale, en kWh, de la série « $ »", "What is the total actual consumption, in kWh, of series “$”"]])
+    ["reel_kwh", "kWh", "Quelle est la consommation réelle totale, en kWh, sur les périodes qui ont une référence, de la série « $ »", "What is the total actual consumption, in kWh, over the periods that have a baseline, of series “$”"]])   // le total de l'outil écarte les périodes sans référence : l'énoncé le dit
     essayer(() => { const A = tirer(ok), p = { nom: A.serie.nom, ...plage(A, 4, 12) }; return poser("lecture", cle, S(f, p.nom) + fr(p) + " ?", S(e, p.nom) + en(p) + "?", [() => ["lire_serie", p]], total(cle, unite), "total." + cle, p, plus); });
 
   // 2. comparaison : le site et ses UES sur une plage
@@ -612,7 +612,8 @@ function evlReprendre(d) {
   if (!d || !ent(d.graine) || !ent(d.plafond) || !nb(d.tarifIn) || !nb(d.tarifOut) || typeof d.devise !== "string" || d.devise.length > 8 || !ent(d.numero) || !Array.isArray(d.passes) || d.passes.length > evl.maxPasses) return false;
   const graine = evl.graine, passes = [], avant = evl.ajoutees, rangAvant = evl.rangAgent;
   evl.rangAgent = Number.isInteger(d.rangAgent) && d.rangAgent >= 0 && d.rangAgent <= 999 ? d.rangAgent : 0;   // les numéros déjà donnés ne resservent pas : une note gardée ne peut pas se rattacher à une autre question
-  if (typeof qstReprendre === "function" && !qstReprendre(d.ajoutees || [])) { evl.ajoutees = avant; evl.rangAgent = rangAvant; return false; }   // les questions de l'agent d'abord : la page rejoue leurs recettes
+  evl.graine = d.graine;                                                    // les recettes sont rejouées face au jeu de la graine gardée, pas de celle d'avant
+  if (typeof qstReprendre === "function" && !qstReprendre(d.ajoutees || [])) { evl.ajoutees = avant; evl.rangAgent = rangAvant; evl.graine = graine; return false; }   // les questions de l'agent d'abord : la page rejoue leurs recettes
   let repris = false;
   try {
     for (const p of d.passes) {

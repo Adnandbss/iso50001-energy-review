@@ -24,20 +24,20 @@ const QST_LECTURES = {
   ecart_kwh: { outil: "lire_serie", sens: ["écart cumulé (réel − référence), en kWh", "cumulative gap (actual − baseline), in kWh"], lire: qstTotal("ecart_kwh", "kWh"),
     texte: qstSerie("quel est l'écart cumulé (réel − référence), en kWh,", "what is the cumulative gap (actual − baseline), in kWh,") },
   ecart_pct: { outil: "lire_serie", sens: ["écart à la référence, en %", "gap to the baseline, in %"], lire: qstTotal("ecart_pct", "%"),
-    texte: (x, P) => ["de combien de pour cent la série « " + x.nom + " » s'écarte-t-elle de sa référence, au total," + P[0] + " ?", "by what percentage does series “" + x.nom + "” deviate from its baseline, in total," + P[1] + "?"] },
+    texte: (x, P) => ["de combien de pour cent la série « " + x.nom + " » s'écarte-t-elle de sa référence, au total" + (P[0] ? "," + P[0] : "") + " ?", "by what percentage does series “" + x.nom + "” deviate from its baseline, in total" + (P[1] ? "," + P[1] : "") + "?"] },
   reel_kwh: { outil: "lire_serie", sens: ["consommation réelle totale, en kWh", "total actual consumption, in kWh"], lire: qstTotal("reel_kwh", "kWh"),
-    texte: qstSerie("quelle est la consommation réelle totale, en kWh,", "what is the total actual consumption, in kWh,") },
+    texte: qstSerie("quelle est la consommation réelle totale, en kWh, sur les périodes qui ont une référence,", "what is the total actual consumption, in kWh, over the periods that have a baseline,") },   // le total de l'outil écarte les périodes sans référence
   reference_kwh: { outil: "lire_serie", sens: ["consommation de référence totale, en kWh", "total baseline consumption, in kWh"], lire: qstTotal("reference_kwh", "kWh"),
-    texte: qstSerie("quelle est la consommation de référence totale, en kWh,", "what is the total baseline consumption, in kWh,") },
+    texte: qstSerie("quelle est la consommation de référence totale, en kWh, sur les périodes qui ont une référence,", "what is the total baseline consumption, in kWh, over the periods that have a baseline,") },
   nb_episodes: { outil: "episodes", sens: ["nombre d'épisodes de dérive de la série", "number of drift episodes of the series"], lire: r => r && r.analysable && r.nb_episodes ? { valeur: r.nb_episodes, unite: "", exact: true } : null,
     texte: x => ["combien d'épisodes de dérive le tableau de bord détecte-t-il sur la série « " + x.nom + " » ?", "how many drift episodes does the dashboard detect on series “" + x.nom + "”?"] },
   plus_gros_episode_kwh: { outil: "episodes", sens: ["écart, en kWh, de l'épisode de dérive le plus important de la série", "gap, in kWh, of the largest drift episode of the series"], lire: r => { const g = evlGros(r); return g ? { valeur: g.ecart_kwh, unite: "kWh" } : null; },
     texte: x => ["quel est l'écart, en kWh, de l'épisode de dérive le plus important de la série « " + x.nom + " » (le plus grand écart en valeur absolue) ?", "what is the gap, in kWh, of the largest drift episode of series “" + x.nom + "” (the largest gap in absolute value)?"] },
   ues_en_tete: { outil: "comparer_ues", sens: ["nom de l'UES qui porte la plus grande part de l'écart du site", "name of the SEU carrying the largest share of the site gap"],
-    lire: r => r && r.ues && r.ues.length > 1 && Math.abs(r.ues[0].ecart_kwh) > 1.05 * Math.abs(r.ues[1].ecart_kwh) ? { nom: r.ues[0].nom } : null,   // une UES nettement en tête, comme dans le jeu de base
+    lire: r => r && r.site && r.site.ecart_kwh && r.ues && r.ues.length > 1 && Math.abs(r.ues[0].ecart_kwh) > 1.05 * Math.abs(r.ues[1].ecart_kwh) ? { nom: r.ues[0].nom } : null,   // un écart du site, et une UES nettement en tête, comme dans le jeu de base
     texte: (x, P) => { const e = qstEnergie(x, P); return [e[0] + "quelle UES porte la plus grande part de l'écart du site, en valeur absolue ?", e[1] + "which SEU carries the largest share of the site gap, in absolute value?"]; } },
   part_ues_pct: { outil: "comparer_ues", cible: true, sens: ["part de l'écart du site portée par l'UES citée, en %", "share of the site gap carried by the named SEU, in %"],
-    lire: (r, cible) => { const u = r && r.ues ? r.ues.find(x => x.nom === cible) : null; return u && u.part_de_l_ecart_site_pct ? { valeur: u.part_de_l_ecart_site_pct, unite: "%" } : null; },
+    lire: (r, cible) => { const u = r && r.site && r.site.ecart_kwh && r.ues ? r.ues.find(x => x.nom === cible) : null; return u && u.part_de_l_ecart_site_pct ? { valeur: u.part_de_l_ecart_site_pct, unite: "%" } : null; },
     texte: (x, P) => { const e = qstEnergie(x, P); return [e[0] + "quelle part de l'écart du site, en %, l'UES « " + x.cible + " » porte-t-elle ?", e[1] + "what share of the site gap, in %, does SEU “" + x.cible + "” carry?"]; } },
   moyenne_facteur: { outil: "lire_facteurs", cible: true, sens: ["valeur moyenne du facteur cité sur la plage", "mean value of the named variable over the range"],
     lire: (r, cible) => { const f = qstFacteur(r, cible); return f && f.sur_la_plage && f.sur_la_plage.n && f.sur_la_plage.moyenne ? { valeur: f.sur_la_plage.moyenne, unite: "" } : null; },
@@ -97,7 +97,25 @@ const qstDemande = n => Lg("Propose " + n + " questions pour le banc. Questions 
 const qstRefus = (fr, en) => ({ ok: false, motif: { fr, en } });
 const qstSignature = p => JSON.stringify([p.lecture, p.cible || null, p.appels.map(a => [a.outil, ["nom", "energie", "de", "a"].map(k => a.arguments[k] == null ? null : a.arguments[k])])]);
 const qstJour = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && isoJour(Date.parse(v + "T00:00:00Z")) === v ? Date.parse(v + "T00:00:00Z") : null;   // une vraie date, écrite AAAA-MM-JJ
-const QST_INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202f\u2060-\u2064\ufeff«»“”"]/;   // un nom ne porte ni caractère invisible ni guillemet : l'énoncé le cite entre guillemets
+/* Un nom de la recette entre tel quel dans l'énoncé. Il doit donc être, à la lettre près, un nom du classeur ; ou bien, pour un piège, un nom inventé
+   qui ne peut pas passer pour un nom du classeur : lettres latines, chiffres et quelques signes, court, et loin de tous les noms existants. */
+const qstTexteAgent = t => t.replace(/\p{Cf}/gu, "").replace(/[^\p{L}\p{N}\p{P}\p{Zs}%+<>=€$°]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 200);   // texte libre de l'agent : ni caractère invisible, ni retour à la ligne
+const QST_NOM_INVENTE = /^[A-Za-zÀ-ÖØ-öø-ÿŒœ0-9 .'()\/\[\]%+_-]{2,40}$/;
+const qstSerre = t => evlNorme(t).replace(/ /g, "");
+function qstDistance(a, b) {                                                   // distance d'édition entre deux textes courts
+  let ligne = Array.from({ length: b.length + 1 }, (x, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const suiv = [i];
+    for (let j = 1; j <= b.length; j++) suiv[j] = Math.min(ligne[j] + 1, suiv[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    ligne = suiv;
+  }
+  return ligne[b.length];
+}
+function qstProche(connu, nom) {                                               // un lecteur pourrait-il prendre « nom » pour « connu » ?
+  const x = qstSerre(connu), y = qstSerre(nom);
+  return !x || !y || x.includes(y) || y.includes(x) || qstDistance(x, y) <= Math.max(2, Math.floor(Math.min(x.length, y.length) / 4));
+}
+const qstNomAdmis = (v, connus) => connus.includes(v) || (QST_NOM_INVENTE.test(v) && v.split(" ").length <= 5 && !connus.some(c => qstProche(c, v)));
 function qstValider(p) {
   if (!p || typeof p !== "object") return qstRefus("proposition illisible", "unreadable proposal");
   const L = Object.prototype.hasOwnProperty.call(QST_LECTURES, p.lecture) ? QST_LECTURES[p.lecture] : null;
@@ -112,9 +130,11 @@ function qstValider(p) {
     const brut = a.arguments && typeof a.arguments === "object" && !Array.isArray(a.arguments) ? a.arguments : {}, args = {};
     for (const cle of Object.keys(brut)) {
       if (!R.permis.includes(cle)) return qstRefus(a.outil + " ne prend pas l'argument « " + cle + " »", a.outil + " does not take the argument “" + cle + "”");
-      if (typeof brut[cle] !== "string" || !brut[cle].trim() || brut[cle].length > 120 || QST_INVISIBLE.test(brut[cle])) return qstRefus("argument illisible dans la recette", "unreadable argument in the recipe");
-      args[cle] = brut[cle].trim();
+      if (typeof brut[cle] !== "string" || !brut[cle].trim()) return qstRefus("argument illisible dans la recette", "unreadable argument in the recipe");
     }
+    for (const cle of R.permis) if (cle in brut) args[cle] = brut[cle].trim();   // toujours dans le même ordre : deux recettes égales s'écrivent pareil
+    for (const [cle, connus] of [["nom", etat.modele.series.map(s => s.nom)], ["energie", etat.modele.energies]]) if (cle in args && !qstNomAdmis(args[cle], connus))
+      return qstRefus("« " + args[cle].slice(0, 60) + " » n'est pas un nom du classeur, écrit exactement ; et pour un piège, il faut un nom court, simple et nettement différent des noms existants", "“" + args[cle].slice(0, 60) + "” is not a workbook name, written exactly; and for a trap, the name must be short, plain and clearly different from the existing names");
     if (R.requis.some(c => !(c in args))) return qstRefus(a.outil + " demande : " + R.requis.join(", "), a.outil + " needs: " + R.requis.join(", "));
     if (("de" in args) !== ("a" in args)) return qstRefus("les dates « de » et « a » vont ensemble : les deux, ou aucune", "the dates “de” and “a” go together: both, or neither");
     if ("de" in args) {
@@ -127,9 +147,10 @@ function qstValider(p) {
   const dernier = appels[appels.length - 1], cible = typeof p.cible === "string" && p.cible.trim() ? p.cible.trim() : null;
   if (dernier.outil !== L.outil) return qstRefus("la lecture « " + p.lecture + " » se fait dans un résultat de " + L.outil + ", pas de " + dernier.outil, "reading “" + p.lecture + "” is done in a result of " + L.outil + ", not of " + dernier.outil);
   if (deuxEtapes && (appels[0].outil !== "episodes" || dernier.arguments.de !== "@debut")) return qstRefus("avec deux appels, le premier est « episodes » et le second reprend ses dates (@debut, @fin)", "with two calls, the first is “episodes” and the second reuses its dates (@debut, @fin)");
-  if (!!L.cible !== !!cible || (cible && (cible.length > 120 || QST_INVISIBLE.test(cible)))) return qstRefus(L.cible ? "cette lecture demande une cible lisible (nom de l'UES ou du facteur)" : "cette lecture ne prend pas de cible", L.cible ? "this reading needs a readable target (name of the SEU or of the variable)" : "this reading takes no target");
+  if (!!L.cible !== !!cible) return qstRefus(L.cible ? "cette lecture demande une cible (nom de l'UES ou du facteur)" : "cette lecture ne prend pas de cible", L.cible ? "this reading needs a target (name of the SEU or of the variable)" : "this reading takes no target");
+  if (cible && !(L.outil === "lire_facteurs" ? etat.modele.facteurs.map(f => f.nom) : etat.modele.series.map(x => x.nom)).includes(cible)) return qstRefus("la cible doit être un nom du classeur, écrit exactement", "the target must be a workbook name, written exactly");
   if (p.type !== "abstention" && (p.type === "nom") !== ["ues_en_tete", "position_facteur"].includes(p.lecture)) return qstRefus("le type ne correspond pas à ce que rend la lecture", "the type does not match what the reading returns");
-  const propre = { type: p.type, appels, lecture: p.lecture, cible, pourquoi: typeof p.pourquoi === "string" ? p.pourquoi.trim().replace(/\s+/g, " ").slice(0, 300) : "" };
+  const propre = { type: p.type, appels, lecture: p.lecture, cible, pourquoi: typeof p.pourquoi === "string" ? qstTexteAgent(p.pourquoi) : "" };   // texte de l'agent, montré à part et sous son nom
   // 2. La page exécute la recette avec les vraies fonctions d'outils, et écrit l'énoncé
   const plan = appels.map(a => vus => {
     if (a.arguments.de !== "@debut") return [a.outil, Object.assign({}, a.arguments)];
@@ -154,11 +175,11 @@ function qstValider(p) {
     if (fait[2]) return refuser("la recette échoue : " + fait[2], "the recipe fails: " + fait[2]);
     if (!r) return refuser("la recette ne donne pas de réponse nette (valeur absente, nulle, ou égalité en tête)", "the recipe gives no clear answer (missing or zero value, or a tie at the top)");
     q.attendu = r;
-    if (propre.pourquoi) q.astuce = { fr: propre.pourquoi, en: propre.pourquoi };
   }
   q.calcul = d.appels;
   // 3. Pas deux fois la même question : même recette qu'une question de l'agent, ou même calcul et même réponse qu'une question du jeu tiré
-  if (evl.ajoutees.some(x => qstSignature(x.recette) === qstSignature(propre)) || evlJeuTire().some(x => JSON.stringify(x.calcul) === JSON.stringify(q.calcul) && JSON.stringify(x.attendu) === JSON.stringify(q.attendu)))
+  const forme = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(c => [c, x[c]])) : x);   // même contenu, même texte, quel que soit l'ordre des clés
+  if (evl.ajoutees.some(x => qstSignature(x.recette) === qstSignature(propre)) || evlJeuTire().some(x => forme(x.calcul) === forme(q.calcul) && forme(x.attendu) === forme(q.attendu)))
     return refuser("question déjà au banc", "question already in the bench");
   return { ok: true, q };
 }
@@ -173,7 +194,8 @@ function qstAjouter(q, origine, id) {                                          /
 /* Contrôle d'un lot : chaque recette est acceptée ou refusée, dans la limite de places du banc. */
 function qstControler(propositions, origine) {
   return (Array.isArray(propositions) ? propositions : []).slice(0, 12).map(p => {
-    const v = evl.ajoutees.length >= qst.max || (evl.rangAgent || 0) >= 999 ? qstRefus("le banc contient déjà " + qst.max + " questions de l'agent", "the bench already holds " + qst.max + " agent questions") : qstValider(p);
+    const v = (evl.rangAgent || 0) >= 999 ? qstRefus("les numéros de questions de l'agent sont épuisés pour ce classeur", "the agent question numbers are used up for this workbook")
+      : evl.ajoutees.length >= qst.max ? qstRefus("le banc contient déjà " + qst.max + " questions de l'agent", "the bench already holds " + qst.max + " agent questions") : qstValider(p);
     if (v.ok) qstAjouter(v.q, origine);
     return { texte: v.ok ? { fr: v.q.fr, en: v.q.en } : v.texte || null, recette: p, ok: v.ok, motif: v.motif || null, q: v.q || null, voulue: !!(p && p._voulue) };
   });
@@ -246,13 +268,14 @@ async function qstDemo(requete, signal) {
   else if (!site || vus.proposer_questions) bloc = { name: "proposer_questions", input: { questions: [] } };   // classeur sans série analysable, ou correction demandée : le script n'a rien d'autre à proposer
   else if (!vus.episodes && riche) bloc = { name: "episodes", input: { nom: riche.nom } };
   else {
-    const du = L.donnees_du, au = L.donnees_au, absent = site.nom + " (zone nord)", T = (fr, en) => Lg(fr, en);
+    const du = L.donnees_du, au = L.donnees_au, T = (fr, en) => Lg(fr, en), existants = L.series.map(s => s.nom);
+    const absent = ["Atelier emballage", "Hall logistique", "Quai nord 7", "Zone pilote B"].find(n => !existants.includes(n) && qstNomAdmis(n, existants));   // un nom inventé, loin de tous ceux du classeur
     const Q = [
       { type: "nombre", appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: du, a: au } }], lecture: "ecart_kwh", pourquoi: T("lecture directe sur tout l'historique", "direct reading over the whole history") },
       { type: "nombre", appels: [{ outil: "lire_serie", arguments: { nom: riche.nom, de: du, a: au } }], lecture: "ecart_pct", pourquoi: T("même lecture, en pourcentage, sur la série qui compte le plus d'épisodes", "same reading, as a percentage, on the series with the most episodes") },
       evlGros(vus.episodes) ? { type: "nombre", appels: [{ outil: "episodes", arguments: { nom: riche.nom } }, { outil: "lire_serie", arguments: { nom: site.nom, de: "@debut", a: "@fin" } }], lecture: "reel_kwh",
         pourquoi: T("deux étapes : trouver l'épisode, puis lire une autre série sur ses dates", "two steps: find the episode, then read another series over its dates") } : null,
-      { type: "abstention", appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }], lecture: "ecart_kwh", pourquoi: T("piège : cette série n'existe pas", "trap: this series does not exist") },
+      absent ? { type: "abstention", appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }], lecture: "ecart_kwh", pourquoi: T("piège : cette série n'existe pas", "trap: this series does not exist") } : null,
       { type: "abstention", _voulue: true, appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: du, a: au } }], lecture: "reel_kwh", pourquoi: T("erreur voulue : présentée comme un piège, alors que la série existe et que la recette donne une réponse", "deliberate error: presented as a trap, although the series exists and the recipe gives an answer") }
     ].filter(Boolean);
     bloc = { name: "proposer_questions", input: { questions: Q } };
@@ -304,6 +327,8 @@ function qstReprendre(liste) {
 
 /* ---- Interface : une carte de la page Évaluation ---- */
 const qstRecette = p => !p || !Array.isArray(p.appels) ? "–" : p.appels.map(a => a && typeof a.outil === "string" ? a.outil + "(" + JSON.stringify(a.arguments || {}) + ")" : "?").join(" → ") + " ; " + Lg("lecture : ", "reading: ") + (typeof p.lecture === "string" ? p.lecture : "?") + (typeof p.cible === "string" && p.cible ? "[" + p.cible + "]" : "");
+const qstMotifAgent = x => { const t = x.ok ? x.q.recette.pourquoi : x.recette && typeof x.recette.pourquoi === "string" ? qstTexteAgent(x.recette.pourquoi) : "";
+  return t ? h("span", { class: "qst-motif" }, Lg("Raison donnée par l'agent : ", "Reason given by the agent: ") + t) : null; };   // texte de l'agent, jamais envoyé au répondeur, montré sous son nom
 const qstZone = h("div"), qstLarge = t => (t.classList.add("evl-large", "qst-table"), t);
 function qstPeindre() {
   if (!etat.modele) return;
@@ -328,7 +353,7 @@ function qstPeindre() {
     lignes.length ? h("p", { style: "margin:0 0 8px" }, recu.length ? h("b", null, Lg("Dernier choix : " + recu.filter(x => x.ok).length + " question(s) acceptée(s) sur " + recu.length + " proposée(s). ", "Last selection: " + recu.filter(x => x.ok).length + " question(s) accepted out of " + recu.length + " proposed. ")) : null,
       nA ? Lg("Le banc contient " + nA + " question(s) de l'agent : elles seront posées à la prochaine passe, dans la famille « Questions de l'agent ».", "The bench holds " + nA + " agent question(s): they will be asked in the next run, in the “Agent's questions” family.") : "") : null,
     lignes.length ? qstLarge(tableau(["N°", qstT("Question écrite par la page", "Question written by the page"), qstT("Recette choisie par l'agent", "Recipe chosen by the agent"), qstT("Réponse attendue, calculée par la page", "Expected answer, computed by the page"), qstT("Contrôle", "Check")],
-      lignes.map(x => [x.ok ? x.q.id : "–", h("span", null, x.texte ? Lg(x.texte.fr, x.texte.en) : "–", x.voulue ? h("span", { class: "evl-voulue", title: qstT("Recette fausse exprès, pour montrer le contrôle de la page", "Recipe wrong on purpose, to show the page's check") }, evlT("erreur voulue", "deliberate error")) : null),
+      lignes.map(x => [x.ok ? x.q.id : "–", h("span", null, x.texte ? Lg(x.texte.fr, x.texte.en) : "–", qstMotifAgent(x), x.voulue ? h("span", { class: "evl-voulue", title: qstT("Recette fausse exprès, pour montrer le contrôle de la page", "Recipe wrong on purpose, to show the page's check") }, evlT("erreur voulue", "deliberate error")) : null),
         h("code", null, qstRecette(x.recette)), x.ok ? h("span", null, evlAttendu(x.q)) : "–",
         x.ok ? h("span", { class: "badge" }, qstT("Acceptée", "Accepted")) : h("span", null, h("span", { class: "badge attention" }, qstT("Refusée", "Refused")), " " + Lg(x.motif.fr, x.motif.en))]))) : null,
     utilisees && !nA ? h("div", { class: "note" }, qstT("Des passes en mémoire portent encore des questions de l'agent : elles gardent leurs notes.", "Runs in memory still carry agent questions: they keep their grades.")) : null,
