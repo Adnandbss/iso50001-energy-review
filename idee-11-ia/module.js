@@ -507,6 +507,8 @@ function iaActivite() {
   const p = agent.progres, sur = (k, n, fr, en) => Lg(fr + " " + k + " sur " + n, en + " " + k + " of " + n);
   if (iaPresent("vei") && vei.serie && vei.serie.active)
     return { id: "veille", page: "derives", nom: Lg("Veille", "Watch"), etape: p && p.total ? sur(Math.min(p.etats.length + 1, p.total), p.total, "épisode", "episode") : "", arret: () => agent.arret };
+  if (iaPresent("qst") && qst.enCours)
+    return { id: "questions", page: "evaluation", nom: Lg("Questions du banc", "Bench questions"), etape: qst.progres && qst.progres.tour ? sur(qst.progres.tour, qst.tours, "tour", "turn") : "", arret: () => qst.arret };
   if (iaPresent("evl") && evl.enCours)
     return { id: "banc", page: "evaluation", nom: Lg("Évaluation", "Evaluation"), etape: evl.progres ? sur(Math.min(evl.progres.fait + 1, evl.progres.total), evl.progres.total, "question", "question") : "", arret: () => evl.arret };
   if (agent.enCours && agent.evaluation && !agent.evaluation.fini)
@@ -529,6 +531,7 @@ function iaBilan(a) {
     const k = S.cles.filter(c => (vei.resultats.get(c) || {}).etat === "fiche").length;
     return Lg("Veille : " + k + " fiche(s) prête(s) sur " + S.cles.length, "Watch: " + k + " of " + S.cles.length + " note(s) ready");
   }
+  if (a.id === "questions") { const l = qst.lots[qst.lots.length - 1]; return !l || l.arrete ? null : l.erreur || !l.propositions.length ? Lg("Questions du banc : écriture non aboutie", "Bench questions: writing not completed") : Lg("Questions du banc : " + l.propositions.filter(x => x.ok).length + " acceptée(s) sur " + l.propositions.length, "Bench questions: " + l.propositions.filter(x => x.ok).length + " of " + l.propositions.length + " accepted"); }
   if (a.id === "banc") return evl.vue && evl.vue.arrete === "demande" ? null : Lg("Passe du banc d'évaluation terminée", "Evaluation bench run finished");
   if (a.id === "revue") return arrete(rev.erreur) ? null : rev.revue && !rev.erreur ? Lg("Revue rédigée", "Review written") : Lg("Revue : rédaction non aboutie", "Review: writing not completed");
   if (a.id === "simulateur") return arrete(sim.erreur) ? null : sim.prop ? Lg("Réglages du simulateur proposés", "Simulator settings proposed") : Lg("Simulateur : traduction non aboutie", "Simulator: translation not completed");

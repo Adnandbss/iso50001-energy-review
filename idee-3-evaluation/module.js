@@ -6,19 +6,21 @@
    ============================================================================ */
 const evlFAMILLES = [["lecture", "L", "Lecture simple", "Simple reading"], ["comparaison", "C", "Comparaison", "Comparison"], ["episodes", "E", "Épisodes de dérive", "Drift episodes"],
   ["facteurs", "F", "Facteurs influents", "Relevant variables"], ["etapes", "M", "Plusieurs étapes", "Multi-step"], ["pieges", "P", "Pièges", "Traps"],
-  ["raisonnement", "R", "Raisonnement", "Reasoning"], ["subtils", "S", "Pièges subtils", "Subtle traps"]];
+  ["raisonnement", "R", "Raisonnement", "Reasoning"], ["subtils", "S", "Pièges subtils", "Subtle traps"],
+  ["agent", "A", "Questions de l'agent", "Agent's questions"]];   // écrites par un agent, réponse calculée par la page (module idee-22-questionneur)
 const evlPIEGES = ["pieges", "subtils"];  // familles dont certaines questions attendent une abstention
 const evlNOTES = { juste: ["Juste", 1, "Correct"], abst_ok: ["Abstention justifiée", 1, "Justified abstention"], faux: ["Faux", 0, "Wrong"], abst_tort: ["Abstention à tort", 0, "Wrong abstention"],
   invention: ["Invention", 0, "Fabrication"], sans: ["Sans réponse", 0, "No answer"] };  // [libellé, réussite, libellé anglais]
 const evl = { tours: 6, tolerance: 0.005, plancher: 0.01, pauseDemo: 90, erreursDeSuite: 2, maxPasses: 6,  // réglages fixes, puis état de la page
-  modele: null, graine: 1, plafond: 0, tarifIn: null, tarifOut: null, devise: "$", passes: [], vue: null, numero: 0, enCours: false, arret: null, accord: false, jeu: null, progres: null, horloge: null, jeuOuvert: false };
+  modele: null, graine: 1, plafond: 0, tarifIn: null, tarifOut: null, devise: "$", passes: [], vue: null, numero: 0, enCours: false, arret: null, accord: false, jeu: null, progres: null, horloge: null, jeuOuvert: false, ajoutees: [] };   // ajoutees : questions écrites par un agent
 ajouterTraductions([["Évaluation", "Evaluation"], ["Banc d'évaluation de l'agent", "Agent evaluation bench"]].concat(evlFAMILLES.map(f => [f[2], f[3]]), Object.values(evlNOTES).map(n => [n[0], n[2]])));
 /* Texte fixe de l'interface : écrit en français, sa traduction est déposée dans la table de tr() à son premier emploi. */
 function evlT(fr, en) { if (!EN.has(fr)) ajouterTraductions([[fr, en]]); return fr; }
 function evlZero(m) {  // nouveau classeur : tout repart de zéro
   if (evl.arret) evl.arret.abort();
   clearInterval(evl.horloge);
-  Object.assign(evl, { modele: m, passes: [], vue: null, numero: 0, accord: false, jeu: null, progres: null });
+  Object.assign(evl, { modele: m, passes: [], vue: null, numero: 0, accord: false, jeu: null, progres: null, ajoutees: [] });
+  if (typeof qstOublier === "function") qstOublier();
 }
 AU_CHARGEMENT.push(evlZero);
 
@@ -48,7 +50,8 @@ function evlDerouler(q) {
   }
   return { vus, appels };
 }
-function evlJeu() {
+const evlJeu = () => evlJeuTire().concat(evl.ajoutees);   // le jeu tiré du classeur, puis les questions écrites par un agent
+function evlJeuTire() {
   const m = etat.modele;
   if (evl.jeu && evl.jeu.modele === m && evl.jeu.graine === evl.graine) return evl.jeu.questions;
   const D = derives(), alea = evlAlea(evl.graine), tirer = t => t[Math.floor(alea() * t.length)], Q = [], rangs = {};
@@ -453,6 +456,8 @@ function evlAvis() {
       h("li", null, evlT("une consigne de travail fixe, écrite dans cette page ;", "a fixed set of instructions, written in this page;")),
       h("li", null, evlT("selon les outils que l'agent appelle, les mêmes résultats que pour l'instruction d'une dérive : noms et caractéristiques de toutes les consommations, noms des facteurs influents, valeurs par période des séries lues (réel, référence, écart, z), totaux, épisodes de dérive, statistiques des facteurs sur une plage, coût et émissions estimés avec vos hypothèses de prix et de facteur d'émission.",
         "depending on the tools the agent calls, the same results as for a drift investigation: names and characteristics of every consumption series, names of the relevant variables, per-period values of the series read (actual, baseline, gap, z), totals, drift episodes, statistics of the variables over a range, estimated cost and emissions with your price and emission-factor assumptions."))),
+    typeof qstLancer === "function" ? h("p", null, evlT("Si vous faites écrire des questions par un agent (plus bas sur cette page), une conversation de plus s'ouvre : elle envoie une consigne fixe, la liste des questions déjà au banc, et les mêmes résultats d'outils, selon ce que l'agent consulte.",
+      "If you have questions written by an agent (lower on this page), one more conversation opens: it sends a fixed set of instructions, the list of questions already in the bench, and the same tool results, depending on what the agent looks up.")) : null,
     h("p", null, evlT("Ne sont pas envoyés : les réponses attendues et les notes, les tarifs saisis, le fichier Excel, son nom, les équations des modèles, les valeurs des facteurs date par date. Les conditions du fournisseur décrites dans les réglages d'IA (conservation des données, clé Gemini gratuite) s'appliquent de la même façon.",
       "Not sent: the expected answers and the grades, the prices you entered, the Excel file, its name, the model equations, the date-by-date values of the variables. The provider terms described in the AI settings (data retention, free Gemini key) apply in the same way.")),
     h("p", null, h("button", { class: "btn principal", onclick: () => { evl.accord = agent.fournisseur; evlPeindre(); } }, Lg("J'autorise l'envoi des questions à " + f.api + " pour cette session", "I authorise sending the questions to " + M(f.api) + " for this session")),
@@ -553,7 +558,9 @@ function evlPeindre() {
     evl.passes.length > 1 && !occupe ? h("div", { class: "filtres" }, filtre(evlT("Passe affichée", "Run shown"), liste(evl.passes.map(x => ({ v: String(x.n), t: Lg("Passe ", "Run ") + x.n + " : " + evlAgentDe(x) })), P ? String(P.n) : "", v => { evl.vue = evl.passes.find(x => String(x.n) === v) || null; evlPeindre(); })),
       h("button", { class: "btn", onclick: () => { evl.passes = evl.passes.filter(x => x !== P); evl.vue = null; evlPeindre(); } }, evlT("Retirer cette passe", "Remove this run"))) : null,
     h("div", { class: "grille" }, [].concat(P ? evlResultats(P) : [], evl.passes.length > 1 ? [evlComparaison()] : [],
-      [carte({ titre: evlT("Jeu de questions", "Question set"), sous: Lg(nTous + " questions tirées du classeur avec la graine " + evl.graine + " ; la même graine redonne le même jeu", nTous + " questions drawn from the workbook with seed " + evl.graine + "; the same seed gives the same set"), contenu: evlListeJeu() }),
+      [carte({ titre: evlT("Jeu de questions", "Question set"), sous: Lg((nTous - evl.ajoutees.length) + " questions tirées du classeur avec la graine " + evl.graine + " ; la même graine redonne le même jeu" + (evl.ajoutees.length ? " ; " + evl.ajoutees.length + " écrite(s) par un agent" : ""),
+          (nTous - evl.ajoutees.length) + " questions drawn from the workbook with seed " + evl.graine + "; the same seed gives the same set" + (evl.ajoutees.length ? "; " + evl.ajoutees.length + " written by an agent" : "")), contenu: evlListeJeu() }),
+        typeof qstCarte === "function" ? qstCarte() : null,
         evl.passes.length ? carte({ titre: evlT("Exporter les résultats", "Export the results"), sous: evlT("toutes les passes en mémoire, par le presse-papiers", "all the runs in memory, through the clipboard"),
           contenu: h("p", { class: "fiche-pied", style: "margin:0" }, copie(evlT("Texte tabulé, à coller dans un tableur :", "Tab-separated text, to paste into a spreadsheet:"), false), copie(evlT("JSON :", "JSON:"), true)) }) : null,
         carte({ titre: evlT("Méthode et limites", "Method and limits"), contenu: repli("evl-methode", null,
@@ -597,13 +604,14 @@ function evlAGarder() {
   const passes = evl.passes.map(P => ({ n: P.n, cle: P.cle, agent: P.agent, demo: P.demo, date: P.date.toISOString(), graine: P.graine, tarifIn: P.tarifIn, tarifOut: P.tarifOut, devise: P.devise,
     fini: true, arrete: P.fini ? P.arrete || null : "demande",   // une passe en cours au moment de l'écriture revient comme arrêtée : on peut la reprendre
     ids: P.questions.map(q => q.id), lignes: P.questions.map((q, k) => { const l = P.lignes[k]; if (!l) return null; const c = Object.assign({}, l); delete c.q; delete c.sources; return c; }) }));
-  const d = { graine: evl.graine, plafond: evl.plafond, tarifIn: evl.tarifIn, tarifOut: evl.tarifOut, devise: evl.devise, numero: evl.numero, passes };
-  return !passes.length && d.graine === 1 && !d.plafond && d.tarifIn == null && d.tarifOut == null && d.devise === "$" ? null : JSON.parse(JSON.stringify(d));
+  const d = { graine: evl.graine, plafond: evl.plafond, tarifIn: evl.tarifIn, tarifOut: evl.tarifOut, devise: evl.devise, numero: evl.numero, passes, ajoutees: typeof qstAGarder === "function" ? qstAGarder() : [] };
+  return !passes.length && !d.ajoutees.length && d.graine === 1 && !d.plafond && d.tarifIn == null && d.tarifOut == null && d.devise === "$" ? null : JSON.parse(JSON.stringify(d));
 }
 function evlReprendre(d) {
   const nb = x => x == null || typeof x === "number" && isFinite(x) && x >= 0, ent = x => Number.isInteger(x) && x >= 0;
   if (!d || !ent(d.graine) || !ent(d.plafond) || !nb(d.tarifIn) || !nb(d.tarifOut) || typeof d.devise !== "string" || d.devise.length > 8 || !ent(d.numero) || !Array.isArray(d.passes) || d.passes.length > evl.maxPasses) return false;
   const graine = evl.graine, passes = [];
+  if (typeof qstReprendre === "function" && !qstReprendre(d.ajoutees || [])) return false;   // les questions de l'agent d'abord : la page rejoue leurs recettes
   try {
     for (const p of d.passes) {
       if (!p || !ent(p.n) || !ent(p.graine) || typeof p.cle !== "string" || typeof p.demo !== "boolean" || isNaN(Date.parse(p.date)) || !Array.isArray(p.ids) || !Array.isArray(p.lignes) || p.ids.length !== p.lignes.length) return false;
