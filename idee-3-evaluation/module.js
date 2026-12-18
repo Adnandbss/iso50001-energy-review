@@ -461,7 +461,7 @@ function evlAvis() {
     h("p", null, evlT("Ne sont pas envoyés : les réponses attendues et les notes, les tarifs saisis, le fichier Excel, son nom, les équations des modèles, les valeurs des facteurs date par date. Les conditions du fournisseur décrites dans les réglages d'IA (conservation des données, clé Gemini gratuite) s'appliquent de la même façon.",
       "Not sent: the expected answers and the grades, the prices you entered, the Excel file, its name, the model equations, the date-by-date values of the variables. The provider terms described in the AI settings (data retention, free Gemini key) apply in the same way.")),
     h("p", null, h("button", { class: "btn principal", onclick: () => { evl.accord = agent.fournisseur; evlPeindre(); } }, Lg("J'autorise l'envoi des questions à " + f.api + " pour cette session", "I authorise sending the questions to " + M(f.api) + " for this session")),
-      evlT(" Rien n'est envoyé tant que vous n'avez pas cliqué, puis lancé une passe.", " Nothing is sent until you have clicked, then started a run.")));
+      evlT(" Rien n'est envoyé tant que vous n'avez pas cliqué, puis lancé une passe ou fait écrire des questions.", " Nothing is sent until you have clicked, then started a run or had questions written.")));
 }
 /* Résultats de la passe affichée : relevé, réussite par famille, échecs, toutes les questions. */
 function evlResultats(P) {
@@ -610,20 +610,23 @@ function evlAGarder() {
 function evlReprendre(d) {
   const nb = x => x == null || typeof x === "number" && isFinite(x) && x >= 0, ent = x => Number.isInteger(x) && x >= 0;
   if (!d || !ent(d.graine) || !ent(d.plafond) || !nb(d.tarifIn) || !nb(d.tarifOut) || typeof d.devise !== "string" || d.devise.length > 8 || !ent(d.numero) || !Array.isArray(d.passes) || d.passes.length > evl.maxPasses) return false;
-  const graine = evl.graine, passes = [];
-  if (typeof qstReprendre === "function" && !qstReprendre(d.ajoutees || [])) return false;   // les questions de l'agent d'abord : la page rejoue leurs recettes
+  const graine = evl.graine, passes = [], avant = evl.ajoutees;
+  if (typeof qstReprendre === "function" && !qstReprendre(d.ajoutees || [])) { evl.ajoutees = avant; return false; }   // les questions de l'agent d'abord : la page rejoue leurs recettes
+  let repris = false;
   try {
     for (const p of d.passes) {
       if (!p || !ent(p.n) || !ent(p.graine) || typeof p.cle !== "string" || typeof p.demo !== "boolean" || isNaN(Date.parse(p.date)) || !Array.isArray(p.ids) || !Array.isArray(p.lignes) || p.ids.length !== p.lignes.length) return false;
       evl.graine = p.graine;
-      const jeu = evlJeu(), questions = p.ids.map(id => jeu.find(q => q.id === id));
+      // une question de l'agent retirée ou écartée depuis la sauvegarde : sa ligne est laissée de côté, la passe et ses autres notes restent
+      const jeu = evlJeu(), gardes = p.ids.map((id, k) => k).filter(k => jeu.some(q => q.id === p.ids[k]) || !/^A\d+$/.test(String(p.ids[k]))), questions = gardes.map(k => jeu.find(q => q.id === p.ids[k]));
       if (questions.some(q => !q)) return false;   // le jeu tiré avec cette graine n'est plus le même : la passe ne se rattache plus
-      const lignes = p.lignes.map((l, k) => l && typeof l === "object" ? Object.assign({}, l, { q: questions[k] }) : undefined);
+      const lignes = gardes.map((k, n) => { const l = p.lignes[k]; return l && typeof l === "object" ? Object.assign({}, l, { q: questions[n] }) : undefined; });
       if (lignes.some(l => l && l.note != null && !evlNOTES[l.note])) return false;
       passes.push({ n: p.n, cle: p.cle, agent: typeof p.agent === "string" ? p.agent : null, demo: p.demo, date: new Date(p.date), graine: p.graine, questions, lignes,
         tarifIn: nb(p.tarifIn) ? p.tarifIn : null, tarifOut: nb(p.tarifOut) ? p.tarifOut : null, devise: typeof p.devise === "string" ? p.devise : "$", fini: true, arrete: ["demande", "erreurs"].includes(p.arrete) ? p.arrete : null });
     }
-  } finally { evl.graine = graine; }
+    repris = true;
+  } finally { evl.graine = graine; if (!repris) evl.ajoutees = avant; }   // retour refusé : rien n'a changé
   Object.assign(evl, { graine: d.graine, plafond: d.plafond, tarifIn: d.tarifIn, tarifOut: d.tarifOut, devise: d.devise, numero: Math.max(d.numero, ...passes.map(P => P.n), 0), passes, vue: null });
   return true;
 }

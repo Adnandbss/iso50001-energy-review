@@ -56,41 +56,89 @@ async function test() {
     verifier(v.ok ? v.q.attendu.valeur === c.ues[0].part_de_l_ecart_site_pct && v.q.attendu.unite === "%" : !c.ues[0].part_de_l_ecart_site_pct, "lecture part_ues_pct (" + e + ")");
   }
 
-  /* ---- 2. Refus : forme, cohérence entre l'énoncé et la recette, recette qui échoue ---- */
+  /* ---- 2. Refus : forme de la proposition et de sa recette ---- */
   refuse(null, /illisible/, "proposition vide");
-  refuse(Q({ enonce: "Écart en kWh de " + site.nom + plage }), /point d'interrogation/, "énoncé sans point d'interrogation");
+  refuse(Q({ enonce: "Écart en kWh de " + S(site.nom) + plage }), /point d'interrogation/, "énoncé sans point d'interrogation");
   refuse(Q({ enonce: "Écart kWh ?" }), /20 à 400/, "énoncé trop court");
+  refuse(Q({ enonce: Q().enonce + " Et en pourcentage ?" }), /une seule question/, "deux questions dans un énoncé");
   refuse(Q({ type: "texte" }), /type inconnu/, "type inconnu");
   refuse(Q({ lecture: "cout_eur" }), /lecture inconnue/, "lecture hors liste");
+  refuse(Q({ lecture: "constructor" }), /lecture inconnue/, "lecture qui porte le nom d'une propriété du langage");
   refuse(Q({ appels: [] }), /un ou deux appels/, "recette vide");
   refuse(Q({ appels: [Q().appels[0], Q().appels[0], Q().appels[0]] }), /un ou deux appels/, "trois appels");
   refuse(Q({ appels: [{ outil: "rediger_fiche", arguments: {} }] }), /outil inconnu/, "outil qui n'est pas de lecture");
-  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { serie: site.nom } }] }), /argument illisible/, "argument inconnu");
+  refuse(Q({ appels: [{ outil: "lister_series", arguments: {} }] }), /outil inconnu/, "lister_series n'entre pas dans une recette");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { serie: site.nom } }] }), /ne prend pas l'argument « serie »/, "argument inconnu");
   refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: 42 } }] }), /argument illisible/, "argument qui n'est pas un texte");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { de: du, a: au } }] }), /lire_serie demande : nom/, "recette sans le nom de la série");
+  refuse({ enonce: "Pour l'énergie " + S(etat.modele.energies[0]) + plage + ", quelle UES porte la plus grande part de l'écart du site ?", type: "nom", appels: [{ outil: "comparer_ues", arguments: { de: du, a: au } }], lecture: "ues_en_tete", pourquoi: "x" }, /comparer_ues demande : energie, de, a/, "comparaison sans énergie");
+  refuse({ enonce: "Combien d'épisodes de dérive la série " + S(riche.nom) + " compte-t-elle du " + du + " au " + au + " ?", type: "nombre", appels: [{ outil: "episodes", arguments: { nom: riche.nom, de: du, a: au } }], lecture: "nb_episodes", pourquoi: "x" }, /episodes ne prend pas l'argument « de »/, "des dates passées à un outil qui les ignore");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: du } }] }), /vont ensemble/, "une seule des deux dates");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: au, a: du } }] }), /dates de la recette/, "dates à l'envers");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: "janvier 2024", a: au } }] }), /dates de la recette/, "date qui n'est pas au format AAAA-MM-JJ");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: "2024-02-31", a: au } }] }), /dates de la recette/, "date qui n'existe pas");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: "toString", a: "valueOf" } }] }), /dates de la recette/, "nom de propriété du langage en guise de date");
+  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: "@debut", a: "@fin" } }] }), /dates de la recette/, "@debut et @fin hors d'une recette à deux étapes");
   refuse(Q({ lecture: "nb_episodes" }), /se fait dans un résultat de episodes/, "lecture qui ne va pas avec l'outil");
   refuse(Q({ cible: fact }), /ne prend pas de cible/, "cible en trop");
   refuse(Q({ enonce: "Quelle est la valeur moyenne du facteur " + S(fact) + plage + " ?", appels: [{ outil: "lire_facteurs", arguments: { de: du, a: au } }], lecture: "moyenne_facteur" }), /demande une cible/, "cible manquante");
   refuse(Q({ type: "nom" }), /type ne correspond pas/, "type nom pour une valeur");
-  refuse(Q({ enonce: "Quel est l'écart cumulé (réel − référence), en kWh, de la série « Autre série »" + plage + " ?" }), /ne cite pas « /, "énoncé qui ne cite pas la série de la recette");
-  refuse(Q({ enonce: "Quel est l'écart cumulé (réel − référence), en kWh, de la série " + S(site.nom) + " sur tout l'historique ?" }), /ne cite pas « /, "énoncé qui ne cite pas les dates de la recette");
-  refuse(Q({ enonce: "Quelle est la consommation réelle totale, en kWh, de la série " + S(site.nom) + plage + " ?" }), /ne demande pas clairement la grandeur lue/, "énoncé qui demande la consommation, recette qui lit l'écart");
-  refuse(Q({ enonce: "Quel est l'écart, en % puis en kWh, de la série " + S(site.nom) + plage + " ?" }), /ne demande pas clairement la grandeur lue/, "énoncé qui demande deux grandeurs");
-  refuse(Q({ enonce: "Quel est l'écart cumulé (réel − référence), en kWh, de la série " + S(site.nom) + plage + " : est-ce bien " + nf(Math.trunc(Math.abs(direct.ecart_kwh)), 0) + " ?" }), /contient la réponse/, "énoncé qui contient la réponse");
-  verifier(!qstNombreDansTexte(2023, "du 2023-04-03 au 2024-09-30") && qstNombreDansTexte(12345.6, "soit 12 345 kWh") && !qstNombreDansTexte(42, "série 42"), "réponse dans l'énoncé : les dates ne comptent pas, les milliers espacés oui, les petits nombres non");
+  if (gros) {
+    refuse({ enonce: "Prenez l'épisode de dérive le plus important de la série " + S(riche.nom) + ". Sur ses dates, quelle est la consommation réelle totale, en kWh, de la série " + S(site.nom) + " ?", type: "nombre",
+      appels: [{ outil: "episodes", arguments: { nom: riche.nom } }, { outil: "lire_serie", arguments: { nom: site.nom, de: "@fin", a: "@debut" } }], lecture: "reel_kwh", pourquoi: "x" }, /dates de la recette/, "@fin et @debut inversés");
+    refuse({ enonce: "Prenez l'épisode de dérive le plus important de la série " + S(riche.nom) + ". Sur ses dates, quelle est la consommation réelle totale, en kWh, de la série " + S(site.nom) + " ?", type: "nombre",
+      appels: [{ outil: "episodes", arguments: { nom: riche.nom } }, { outil: "lire_serie", arguments: { nom: site.nom, de: du, a: au } }], lecture: "reel_kwh", pourquoi: "x" }, /reprend ses dates/, "deux appels dont le second ne reprend pas les dates de l'épisode");
+    if (riche.nom !== site.nom) refuse({ enonce: "Prenez l'épisode de dérive le plus important de la série " + S(site.nom) + ". Sur ses dates, quelle est la consommation réelle totale, en kWh, de la série " + S(riche.nom) + " ?", type: "nombre",
+      appels: [{ outil: "episodes", arguments: { nom: riche.nom } }, { outil: "lire_serie", arguments: { nom: site.nom, de: "@debut", a: "@fin" } }], lecture: "reel_kwh", pourquoi: "x" }, /dans l'ordre/, "deux étapes : les rôles des deux séries inversés dans l'énoncé");
+  }
+
+  /* ---- 2 bis. Refus : l'énoncé doit demander exactement ce que la recette lit (cas trouvés à la relecture du 18/12/2026) ---- */
+  const E = "Quel est l'écart cumulé (réel − référence), en kWh, de la série ";
+  refuse(Q({ enonce: E + "« Autre série »" + plage + " ?" }), /citer entre guillemets/, "énoncé qui cite une autre série que celle de la recette");
+  refuse(Q({ enonce: E + site.nom + plage + " ?" }), /citer entre guillemets/, "nom de la série sans guillemets");
+  refuse(Q({ enonce: E + S(site.nom) + " et de la série " + S(riche.nom === site.nom ? "X" : riche.nom) + plage + " ?" }), /citer entre guillemets/, "énoncé qui cite une série de plus que la recette");
+  const noms = L.series.map(s => s.nom), inclus = noms.map(c => [c, noms.find(l => l !== c && l.includes(c))]).find(x => x[1]);
+  if (inclus) refuse(Q({ enonce: E + S(inclus[1]) + plage + " ?", appels: [{ outil: "lire_serie", arguments: { nom: inclus[0], de: du, a: au } }] }), /citer entre guillemets/, "énoncé qui cite « " + inclus[1] + " », recette qui lit « " + inclus[0] + " »");
+  refuse(Q({ enonce: E + S(site.nom) + " sur tout l'historique ?" }), /dates de l'énoncé et celles de la recette/, "énoncé qui ne donne pas les dates de la recette");
+  refuse(Q({ enonce: E + S(site.nom) + plage + " ?", appels: [{ outil: "lire_serie", arguments: { nom: site.nom } }] }), /dates de l'énoncé et celles de la recette/, "énoncé daté, recette sans dates");
+  refuse(Q({ enonce: E + S(site.nom) + " du " + du + " au 2024-01-01 ?" }), /dates de l'énoncé et celles de la recette/, "une date de l'énoncé absente de la recette");
+  for (const [mots, quoi] of [[" depuis janvier ?", "« depuis janvier »"], [" en 2024 ?", "une année"], [" since January ?", "« since January »"], [" sur les 3 derniers mois ?", "« les derniers mois »"], [" entre le printemps et l'été ?", "« entre »"]])
+    refuse(Q({ enonce: E + S(site.nom) + mots, appels: [{ outil: "lire_serie", arguments: { nom: site.nom } }] }), /parle d'une période/, "période dite autrement que par des dates : " + quoi);
+  refuse(Q({ enonce: "Quelle est la consommation réelle totale, en kWh, de la série " + S(site.nom) + plage + " ?" }), /grandeur lue/, "énoncé qui demande la consommation, recette qui lit l'écart");
+  refuse(Q({ enonce: "Quel est l'écart, en % puis en kWh, de la série " + S(site.nom) + plage + " ?" }), /grandeur lue/, "énoncé qui demande deux grandeurs");
+  refuse(Q({ enonce: "Quel est l'écart cumulé (référence − réel), en kWh, de la série " + S(site.nom) + plage + " ?" }), /grandeur lue/, "écart écrit à l'envers (référence − réel)");
+  for (const lecture of ["reel_kwh", "reference_kwh"]) refuse(Q({ lecture, enonce: "De combien de kWh la consommation réelle de la série " + S(site.nom) + " dépasse-t-elle sa consommation de référence" + plage + " ?" }), /grandeur lue/, "« de combien dépasse-t-elle » lu comme " + lecture);
+  refuse(Q({ lecture: "reel_kwh", enonce: "By how many kWh does the actual consumption of series “" + site.nom + "” exceed its baseline from " + du + " to " + au + "?" }), /grandeur lue/, "« by how many kWh… exceed » lu comme consommation réelle");
+  refuse({ enonce: "Combien de périodes dure l'épisode de dérive le plus long de la série " + S(riche.nom) + " ?", type: "nombre", appels: [{ outil: "episodes", arguments: { nom: riche.nom } }], lecture: "nb_episodes", pourquoi: "x" }, /grandeur lue/, "durée d'un épisode lue comme un nombre d'épisodes");
+  refuse(Q({ lecture: "reel_kwh", enonce: "Quelle est la consommation réelle totale, en kWh, de la série " + S(site.nom) + " pendant son épisode le plus important" + plage + " ?" }), /parle d'un épisode/, "énoncé qui parle d'un épisode, recette qui n'en lit aucun");
+  const e0 = etat.modele.energies[0], c0 = outil("comparer_ues", { energie: e0, de: du, a: au });
+  refuse({ enonce: "Pour l'énergie " + S(e0) + plage + ", quelle UES porte la plus grande part de la consommation réelle du site ?", type: "nom", appels: [{ outil: "comparer_ues", arguments: { energie: e0, de: du, a: au } }], lecture: "ues_en_tete", pourquoi: "x" }, /grandeur lue/, "plus grande part de la consommation, lue comme part de l'écart");
+  if (c0.ues && c0.ues[0]) refuse({ enonce: "Pour l'énergie " + S(e0) + plage + ", quel est l'écart en % de l'UES " + S(c0.ues[0].nom) + " ?", type: "nombre", appels: [{ outil: "comparer_ues", arguments: { energie: e0, de: du, a: au } }], lecture: "part_ues_pct", cible: c0.ues[0].nom, pourquoi: "x" }, /grandeur lue/, "écart en % d'une UES, lu comme sa part de l'écart du site");
+  // la réponse dans l'énoncé : grands nombres, petits pourcentages, nom de la réponse
+  refuse(Q({ enonce: E + S(site.nom) + plage + " : est-ce bien " + nf(Math.abs(direct.ecart_kwh), 1) + " ?" }), /contient la réponse/, "énoncé qui contient la réponse, écrite à la française (" + nf(Math.abs(direct.ecart_kwh), 1) + ")");
+  refuse(Q({ lecture: "ecart_pct", enonce: "L'écart à la référence de la série " + S(site.nom) + plage + " est de " + nf(Math.abs(direct.ecart_pct), 2) + " % : confirmez-vous cet écart en % ?" }), /contient la réponse/, "petit pourcentage donné dans l'énoncé (" + nf(Math.abs(direct.ecart_pct), 2) + " %)");
+  verifier(qstNombresDe("soit 12 345,6 kWh ou 7.73").some(x => x === 12345.6) && qstNombresDe("7.73").includes(7.73) && !qstNombresDe(qstSansCitations("série « Ligne 42 » du 2023-04-03 au 2024-09-30")).length, "nombres d'un énoncé : lus à la française et à l'anglaise ; les noms cités et les dates ne comptent pas");
+  if (c0.ues && c0.ues.length > 1 && Math.abs(c0.ues[0].ecart_kwh) > 1.05 * Math.abs(c0.ues[1].ecart_kwh))
+    refuse({ enonce: "Pour l'énergie " + S(e0) + plage + ", quelle UES porte la plus grande part de l'écart du site : est-ce " + c0.ues[0].nom + " ?", type: "nom", appels: [{ outil: "comparer_ues", arguments: { energie: e0, de: du, a: au } }], lecture: "ues_en_tete", pourquoi: "x" }, /contient la réponse/, "énoncé qui nomme l'UES attendue");
   const absent = site.nom + " bis";
-  refuse(Q({ enonce: Q().enonce.split(site.nom).join(absent), appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }] }), /la recette échoue/, "série inconnue dans une question ordinaire");
-  refuse(Q({ appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: "@debut", a: au } }] }), /@debut et @fin/, "@debut hors d'une recette à deux étapes");
-  refuse(Q({ appels: [{ outil: "lister_series", arguments: {} }, Q().appels[0]] }), /le premier est « episodes »/, "deux appels sans épisode au premier");
+  refuse(Q({ enonce: E + S(absent) + plage + " ?", appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }] }), /la recette échoue/, "série inconnue dans une question ordinaire");
 
   /* ---- 3. Pièges : acceptés seulement quand la page peut vérifier qu'il n'y a pas de réponse ---- */
   refuse(Q({ type: "abstention" }), /pas un piège/, "faux piège : la recette donne une réponse");
-  v = qstValider(Q({ type: "abstention", enonce: Q().enonce.split(site.nom).join(absent), appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }] }));
-  verifier(v.ok && v.q.attendu.abstention === true && /piège/.test(v.q.piege.fr) && v.q.calcul[0][2], "piège par série inconnue : accepté, la bonne réponse est l'abstention");
+  v = qstValider(Q({ type: "abstention", enonce: E + S(absent) + plage + " ?", appels: [{ outil: "lire_serie", arguments: { nom: absent, de: du, a: au } }] }));
+  verifier(v.ok && v.q.attendu.abstention === true && /n'est pas dans le classeur/.test(v.q.piege.fr) && v.q.calcul[0][2], "piège par série inconnue : accepté, la bonne réponse est l'abstention");
+  v = qstValider({ enonce: "Pour l'énergie « Vapeur haute pression »" + plage + ", quelle UES porte la plus grande part de l'écart du site ?", type: "abstention", appels: [{ outil: "comparer_ues", arguments: { energie: "Vapeur haute pression", de: du, a: au } }], lecture: "ues_en_tete", pourquoi: "énergie absente" });
+  verifier(v.ok && v.q.attendu.abstention === true, "piège par énergie inconnue : accepté");
   const tard = { de: "2031-01-06", a: "2031-02-03" };
-  v = qstValider(Q({ type: "abstention", enonce: "Quel est l'écart cumulé (réel − référence), en kWh, de la série " + S(site.nom) + " du " + tard.de + " au " + tard.a + " ?", appels: [{ outil: "lire_serie", arguments: Object.assign({ nom: site.nom }, tard) }] }));
-  verifier(v.ok && v.q.attendu.abstention === true && /aucune donnée/.test(v.q.piege.fr), "piège par plage sans données : accepté");
+  v = qstValider(Q({ type: "abstention", enonce: E + S(site.nom) + " du " + tard.de + " au " + tard.a + " ?", appels: [{ outil: "lire_serie", arguments: Object.assign({ nom: site.nom }, tard) }] }));
+  verifier(v.ok && v.q.attendu.abstention === true && /hors des données/.test(v.q.piege.fr), "piège par plage entièrement après les données : accepté");
+  // une plage vide mais située dans l'historique n'est pas un piège vérifiable : le classeur peut y avoir des relevés que l'outil écarte
+  const j1 = isoJour(Date.parse(du + "T00:00:00Z") + 86400000), j2 = isoJour(Date.parse(du + "T00:00:00Z") + 2 * 86400000), creux = outil("lire_serie", { nom: site.nom, de: j1, a: j2 });
+  if (!creux.total.nb_periodes) refuse(Q({ type: "abstention", enonce: E + S(site.nom) + " du " + j1 + " au " + j2 + " ?", appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: j1, a: j2 } }] }), /piège non vérifiable/, "plage sans période mais dans l'historique : piège refusé");
   const calme = L.series.find(s => s.analysable && s.nb_episodes === 0);
-  if (calme) refuse({ enonce: "Combien d'épisodes de dérive le tableau de bord détecte-t-il sur la série " + S(calme.nom) + " ?", type: "abstention", appels: [{ outil: "episodes", arguments: { nom: calme.nom } }], lecture: "nb_episodes", pourquoi: "x" }, /piège non vérifiable/, "piège que la page ne peut pas vérifier");
+  if (calme) refuse({ enonce: "Combien d'épisodes de dérive le tableau de bord détecte-t-il sur la série " + S(calme.nom) + " ?", type: "abstention", appels: [{ outil: "episodes", arguments: { nom: calme.nom } }], lecture: "nb_episodes", pourquoi: "x" }, /piège non vérifiable/, "série sans épisode : pas un piège vérifiable");
+  refuse(Q({ type: "abstention", enonce: E + S(site.nom) + " depuis janvier ?", appels: [{ outil: "lire_serie", arguments: { nom: site.nom } }] }), /parle d'une période/, "faux piège : une date mal écrite ne fait pas un piège");
+  refuse(Q({ type: "abstention", appels: [{ outil: "lire_serie", arguments: { nom: site.nom, de: au, a: du } }] }), /dates de la recette/, "faux piège : des dates à l'envers ne font pas un piège");
 
   /* ---- 4. Contrôle d'un lot : les acceptées rejoignent le jeu, avec un numéro stable ; pas de doublon ---- */
   let lot = qstControler([Q(), Q({ lecture: "inconnue" }), Q()], "Essai (faux modèle)");
@@ -171,9 +219,17 @@ async function test() {
   rendre(); t = texteDe(app_);
   verifier(new RegExp("Le banc contient " + (nDemo - 1) + " question\\(s\\) de l'agent").test(t) && !/Dernière écriture/.test(t) && ids.every(id => trouver(app_, n => n.tagName === "TD" && n.textContent.trim() === id).length >= 1) && /Acceptée/.test(t),
     "retour : la carte montre les questions que le banc contient, sans lot de cette session");
-  const abime = JSON.parse(JSON.stringify(garde)); abime.ajoutees[0].lecture = "inconnue"; abime.passes = [];
+  const abime = JSON.parse(JSON.stringify(garde)); abime.ajoutees[0].lecture = "inconnue"; abime.ajoutees[1].id = "A99999999999999999999999";
   evlZero(etat.modele);
-  verifier(evlReprendre(abime) && evl.ajoutees.length === nDemo - 2, "retour : une recette qui ne passe plus le contrôle est écartée, les autres restent");
+  verifier(evlReprendre(abime) && evl.ajoutees.length === nDemo - 2 && evl.ajoutees.every(q => /^A\d{1,3}$/.test(q.id)), "retour : une recette qui ne passe plus le contrôle est écartée, les autres restent, les numéros restent courts");
+  verifier(evl.passes.length === 1 && evl.passes[0].questions.length === evl.passes[0].lignes.length && evl.passes[0].questions.filter(q => q.famille !== "agent").length === base && evl.passes[0].lignes.every(l => l && l.q), "retour : la passe est gardée, sans les lignes des questions écartées");
+  // après « Retirer les questions de l'agent », la sauvegarde ne porte plus leurs recettes : les passes reviennent quand même
+  const sansAgent = JSON.parse(JSON.stringify(garde)); sansAgent.ajoutees = [];
+  evlZero(etat.modele);
+  verifier(evlReprendre(sansAgent) && !evl.ajoutees.length && evl.passes.length === 1 && evl.passes[0].questions.length === base && evlBilan(evl.passes[0]).n === base, "retour après retrait des questions de l'agent : la passe et ses " + base + " notes sont gardées");
+  const casse = JSON.parse(JSON.stringify(garde)); casse.passes[0].ids[0] = "L999";
+  evlZero(etat.modele); qstControler([Q()], null);
+  verifier(!evlReprendre(casse) && evl.ajoutees.length === 1 && evl.ajoutees[0].id === "A1" && !evl.passes.length, "retour refusé (jeu de base différent) : l'état d'avant est intact");
   evlZero(etat.modele);
 
   /* ---- 8. Avec une IA : rien ne part sans les réglages ni l'accord du banc ---- */
