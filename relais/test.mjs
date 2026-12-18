@@ -64,8 +64,8 @@ remettre();
 amont = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "réponse" }] }, finishReason: "STOP" }] }), { status: 200, headers: { "content-type": "application/json; charset=UTF-8" } });
 const SALE = { systemInstruction: { role: "system", parts: [{ text: "consigne" }, { inlineData: { mimeType: "image/png", data: "AAAA" } }] },
   contents: [{ role: "user", parts: [{ text: "bonjour" }, { fileData: { fileUri: "https://exemple.test/x.pdf" } }, { inlineData: { data: "AAAA" } }, { executableCode: { code: "1" } }] },
-    { role: "model", parts: [{ text: "", thoughtSignature: "sig" }, { functionCall: { id: "f1", name: "lire_serie", args: { nom: "S" } }, thoughtSignature: "s2", videoMetadata: {} }] },
-    { role: "user", parts: [{ functionResponse: { id: "f1", name: "lire_serie", response: { total: 1 } } }] }],
+    { role: "model", parts: [{ text: "", thoughtSignature: "sig" }, { functionCall: { id: "f1", name: "lire_serie", args: { nom: "S" }, extra: 1 }, thoughtSignature: "s2", videoMetadata: {} }] },
+    { role: "user", parts: [{ functionResponse: { id: "f1", name: "lire_serie", response: { total: 1 }, parts: [{ inlineData: { mimeType: "image/png", data: "AAAA" } }, { fileData: { fileUri: "https://exemple.test/x" } }], willContinue: true } }] }],
   tools: [{ functionDeclarations: [{ name: "lire_serie", description: "d" }] }, { googleSearch: {} }, { codeExecution: {} }, { urlContext: {} }, { functionDeclarations: [{ name: "episodes" }] }],
   generationConfig: { maxOutputTokens: 999999, temperature: 0.2, thinkingConfig: { thinkingBudget: 99999 }, responseMimeType: "text/x" }, safetySettings: [], cachedContent: "x", model: "autre", toolConfig: {} };
 r = await demander({ corps: SALE });
@@ -81,7 +81,7 @@ verifier(JSON.stringify(envoye.contents) === JSON.stringify([{ role: "user", par
   { role: "model", parts: [{ text: "", thoughtSignature: "sig" }, { thoughtSignature: "s2", functionCall: { id: "f1", name: "lire_serie", args: { nom: "S" } } }] },
   { role: "user", parts: [{ functionResponse: { id: "f1", name: "lire_serie", response: { total: 1 } } }] }]), "messages : texte, appels et résultats de fonctions, signatures ; ni fichier, ni image, ni code : " + JSON.stringify(envoye.contents));
 verifier(JSON.stringify(envoye.systemInstruction) === JSON.stringify({ parts: [{ text: "consigne" }] }), "consigne : du texte seulement");
-for (const mauvais of [{ contents: [{ role: "system", parts: [{ text: "x" }] }] }, { contents: [{ role: "user", parts: [{ inlineData: {} }] }] }, { contents: [{ role: "user", parts: "x" }] }, { contents: ["x"] }, { contents: [{ role: "user", parts: [42] }] }]) {
+for (const mauvais of [{ contents: [{ role: "user", parts: [{ functionResponse: "x" }] }] }, { contents: [{ role: "model", parts: [{ functionCall: [1] }] }] }, { contents: [{ role: "system", parts: [{ text: "x" }] }] }, { contents: [{ role: "user", parts: [{ inlineData: {} }] }] }, { contents: [{ role: "user", parts: "x" }] }, { contents: ["x"] }, { contents: [{ role: "user", parts: [42] }] }]) {
   const avant = appels.length; r = await demander({ corps: mauvais });
   verifier(r.statut === 400 && appels.length === avant, "message mal formé ou vidé par le filtre : 400, rien n'est transmis (" + JSON.stringify(mauvais).slice(0, 50) + ")");
 }

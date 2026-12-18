@@ -3,7 +3,8 @@
    La page publique ne contient aucune clé : en mode « Gemini hébergé », elle envoie sa demande ici.
    Le relais ajoute la clé du site (variable d'environnement GEMINI_API_KEY, jamais dans le dépôt),
    transmet à l'API Gemini de Google et renvoie la réponse telle quelle, en continu.
-   Il ne garde rien : ni le contenu des demandes, ni les réponses, ni les adresses des visiteurs.
+   Il ne garde ni le contenu des demandes ni les réponses, et n'écrit rien. L'adresse IP du visiteur reste en mémoire
+   le temps du frein (une dizaine de minutes : elle s'efface au premier appel qui suit la fin de la fenêtre).
    Réglages (variables d'environnement, toutes facultatives sauf la clé) :
      GEMINI_API_KEY        clé Google AI Studio du site
      GEMINI_MODELES        modèles permis, séparés par des virgules
@@ -45,13 +46,16 @@ function freiner(adresse, r, maintenant) {
    fichiers et images, réglages de réflexion, contenu mis en cache. */
 const PARTIE = ["text", "thought", "thoughtSignature", "functionCall", "functionResponse"];
 const objet = v => !!v && typeof v === "object" && !Array.isArray(v);
+const garder = (o, cles) => { const q = {}; for (const k of cles) if (k in o) q[k] = o[k]; return q; };
 function parties(liste, permis) {
   if (!Array.isArray(liste)) return null;
   const out = [];
   for (const p of liste) {
     if (!objet(p)) return null;
-    const q = {};
-    for (const k of permis) if (k in p) q[k] = p[k];
+    const q = garder(p, permis);
+    // un appel ou un résultat de fonction ne porte que son nom, son identifiant et ses données : pas de fichier ni d'image glissés dedans
+    if ("functionCall" in q) { if (!objet(q.functionCall)) return null; q.functionCall = garder(q.functionCall, ["id", "name", "args"]); }
+    if ("functionResponse" in q) { if (!objet(q.functionResponse)) return null; q.functionResponse = garder(q.functionResponse, ["id", "name", "response"]); }
     if (Object.keys(q).length) out.push(q);
   }
   return out;

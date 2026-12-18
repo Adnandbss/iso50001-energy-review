@@ -383,7 +383,7 @@ async function testRelais() {
   verifier(!agent.demo && agent.fournisseur === "gemini" && iaRelais.actif && agent.modeleGemini === IA_RELAIS.modele, "choix du mode hébergé : Gemini par le relais, modèle rapide par défaut");
   let t = texteDe(iaDialogue);
   verifier(!iaDialogue.contains(champCleGemini) && !trouver(iaDialogue, n => n.tagName === "INPUT" && n.getAttribute("type") === "password").length && /Aucune clé à saisir/.test(t), "mode hébergé : aucun champ de clé dans le panneau");
-  verifier(/relais de ce site \(iso50001-energy-review\.vercel\.app, hébergé par Vercel\)/.test(t) && /N'envoyez rien de confidentiel dans ce mode/.test(t) && /clé est partagée entre tous les visiteurs/.test(t) && /adresse IP y reste dix minutes en mémoire/.test(t) && !/ni votre adresse/.test(t),
+  verifier(/relais de ce site \(iso50001-energy-review\.vercel\.app, hébergé par Vercel\)/.test(t) && /N'envoyez rien de confidentiel dans ce mode/.test(t) && /clé est partagée entre tous les visiteurs/.test(t) && /adresse IP y reste en mémoire une dizaine de minutes/.test(t) && !/ni votre adresse/.test(t),
     "mode hébergé : le panneau dit par où passent les données, met en garde et annonce la clé partagée");
   verifier(!DIRECT.test(t) && /avec la clé de ce site, par son relais/.test(t) && t.includes(SITE + " → generativelanguage.googleapis.com") && /compte de l'auteur de ce site/.test(t),
     "mode hébergé : les avis disent « la clé de ce site » et nomment le relais puis Google");
