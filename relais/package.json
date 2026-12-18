@@ -1,0 +1,7 @@
+{
+  "name": "energy-review-relais",
+  "private": true,
+  "type": "module",
+  "description": "Relais Gemini du site de démonstration : garde la clé côté serveur. Aucune dépendance.",
+  "engines": { "node": ">=22" }
+}

@@ -21,7 +21,17 @@ def patch(js, remplacer):
                    """  if (!GEMINI.modeles.includes(modele)) throw new Error("Modèle Gemini inconnu.");
   let flux = iaFlux.actif;                                                 // réponse en continu (module IA)""")
     js = remplacer(js, """rep = await fetch(GEMINI.url + modele + ":generateContent", {""",
-                   """rep = await fetch(GEMINI.url + modele + (flux ? ":streamGenerateContent?alt=sse" : ":generateContent"), {""")
+                   """rep = await fetch(iaAdresseGemini(modele, flux), {""")
+    js = remplacer(js, """        headers: { "content-type": "application/json", "x-goog-api-key": cle } });                           // la clé voyage en en-tête, jamais dans l'adresse""",
+                   """        headers: iaEntetesGemini(cle) });                                                                   // clé en en-tête, jamais dans l'adresse ; aucune clé en mode hébergé""")
+    js = remplacer(js, """  if (!cle) throw new Error("Saisissez votre clé API Gemini.");""",
+                   """  if (!cle && !iaRelais.actif) throw new Error("Saisissez votre clé API Gemini.");                      // mode hébergé : le relais du site ajoute la sienne""")
+    js = remplacer(js, """function messageErreurGemini(statut, detail) {
+""", """function messageErreurGemini(statut, detail) {
+  if (iaRelais.actif) return iaErreurRelais(statut, detail);
+""")
+    # 2 bis. Chaque texte affiché passe par iaTexte : en mode hébergé, les avis disent « la clé de ce site » au lieu de « votre clé ».
+    js = remplacer(js, """document.createTextNode(tr(String(c)))""", """document.createTextNode(iaTexte(tr(String(c))))""")
     js = remplacer(js, """    if (rep.ok) return reponseGemini(await rep.json(), modele);""",
                    """    if (rep.ok) {
       const r = flux ? await iaLireFlux(rep, "gemini", signal, modele) : { reponse: reponseGemini(await rep.json(), modele) };
@@ -32,7 +42,7 @@ def patch(js, remplacer):
     }""")
     # 3. Le blocage renvoie vers le panneau de réglages d'IA, et non plus vers un encadré de la page Instruction.
     js = remplacer(js, """agent.accord !== agent.fournisseur ? "Autorisez d'abord l'envoi à " + F().api + " (encadré ci-dessus)." : !champDe().value.trim() ? "Saisissez votre clé " + F().court + "." : null;""",
-                   """!champDe().value.trim() ? Lg("Saisissez votre clé " + F().court + " dans les réglages d'IA (bouton « IA », en bas du menu).", "Enter your " + M(F().court) + " key in the AI settings (“AI” button, at the bottom of the menu).")
+                   """!iaRelais.actif && !champDe().value.trim() ? Lg("Saisissez votre clé " + F().court + " dans les réglages d'IA (bouton « IA », en bas du menu).", "Enter your " + M(F().court) + " key in the AI settings (“AI” button, at the bottom of the menu).")
   : agent.accord !== agent.fournisseur ? Lg("Autorisez d'abord l'envoi à " + F().api + " dans les réglages d'IA (bouton « IA », en bas du menu).", "First authorise sending to " + M(F().api) + " in the AI settings (“AI” button, at the bottom of the menu).") : null;""")
     # 4. Page Instruction : le choix du rédacteur, la clé, le modèle, la relecture et l'avis passent dans le panneau ; il reste un rappel d'une ligne.
     js = remplacer(js, """      filtre("Rédacteur", segments([{ v: "demo", t: "Mode démonstration (sans IA)" }, { v: "gemini", t: "Gemini (API Google)" }, { v: "anthropic", t: "Claude (API Anthropic)" }], agent.demo ? "demo" : agent.fournisseur, v => { if (!agent.enCours) { agent.demo = v === "demo"; if (!agent.demo) agent.fournisseur = v; agent.erreur = null; peindreAgent(); } })),
@@ -47,8 +57,8 @@ def patch(js, remplacer):
     # 5. Mode d'emploi : le texte de la page Instruction dit où se règle l'IA (la capture d'écran, elle, reste à refaire).
     js = remplacer(js, """["Le rédacteur. Le mode démonstration fonctionne sans IA et sans clé : il montre le déroulé. Gemini et Claude demandent une clé API, à créer dans Google AI Studio ou dans la Console Anthropic ; le champ de la clé et l'autorisation d'envoi apparaissent alors ici.",
         "The writer. Demo mode works with no AI and no key: it shows how a run unfolds. Gemini and Claude need an API key, created in Google AI Studio or in the Anthropic Console; the key field and the authorisation to send then appear here."],""",
-                   """["Le rédacteur. Le mode démonstration fonctionne sans IA et sans clé : il montre le déroulé. Gemini et Claude demandent une clé API, à créer dans Google AI Studio ou dans la Console Anthropic. Le mode, le modèle, la clé et l'autorisation d'envoi se règlent dans le panneau « Réglages d'IA », ouvert par le bouton « IA » en bas du menu ; cette ligne en rappelle l'état.",
-        "The writer. Demo mode works with no AI and no key: it shows how a run unfolds. Gemini and Claude need an API key, created in Google AI Studio or in the Anthropic Console. The mode, the model, the key and the authorisation to send are set in the “AI settings” panel, opened with the “AI” button at the bottom of the menu; this line shows their state."],""")
+                   """["Le rédacteur. Le mode démonstration fonctionne sans IA et sans clé : il montre le déroulé. Gemini et Claude demandent une clé API, à créer dans Google AI Studio ou dans la Console Anthropic. Sur le site de démonstration en ligne, un mode « Gemini hébergé » marche sans clé : les demandes passent alors par un relais du site, puis par Google. Le mode, le modèle, la clé et l'autorisation d'envoi se règlent dans le panneau « Réglages d'IA », ouvert par le bouton « IA » en bas du menu ; cette ligne en rappelle l'état.",
+        "The writer. Demo mode works with no AI and no key: it shows how a run unfolds. Gemini and Claude need an API key, created in Google AI Studio or in the Anthropic Console. On the online demo site, a “Hosted Gemini” mode works with no key: requests then go through a relay on the site, then through Google. The mode, the model, the key and the authorisation to send are set in the “AI settings” panel, opened with the “AI” button at the bottom of the menu; this line shows their state."],""")
     js = remplacer(js, """["p", "Avec une IA, lisez l'encadré qui liste ce qui sera envoyé avant d'autoriser. La clé reste en mémoire le temps de la session, elle n'est enregistrée nulle part. Si le serveur est surchargé, l'agent attend et réessaie tout seul.",
       "With an AI, read the box listing what will be sent before you authorise it. The key stays in memory for the session; it is stored nowhere. If the server is overloaded, the agent waits and retries on its own."],""",
                    """["p", "Avec une IA, lisez dans les réglages d'IA ce que chaque fonction enverra avant d'autoriser : un seul accord vaut pour toutes les pages cochées, jusqu'au rechargement de la page. La clé reste en mémoire, elle n'est enregistrée nulle part, sauf si vous cochez « Garder la clé jusqu'à la fermeture de cet onglet ». La réponse du modèle s'affiche au fil de l'eau ; si le serveur est surchargé, l'agent attend et réessaie tout seul.",

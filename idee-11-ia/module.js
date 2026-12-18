@@ -4,9 +4,58 @@
       unique qui reprend l'avis de chaque page. L'accord donné ici positionne les drapeaux d'accord des pages.
    2. Réponse en continu (flux SSE) pour Gemini et Claude, avec repli sans flux ; ce qui arrive s'affiche.
    3. Travail d'agent visible depuis toutes les pages, et notification à la fin.
+   4. Sur le site de démonstration, un mode « Gemini hébergé » sans clé : la demande passe par le relais du site
+      (dossier relais/), qui garde la clé côté serveur. La page, elle, ne contient jamais de clé.
    La clé ne vit que dans le champ du cœur (champCle, champCleGemini) ; sur demande explicite,
    dans sessionStorage, jamais dans localStorage, l'adresse ou le HTML.
    ============================================================================ */
+
+/* ---- 0. Gemini hébergé : sur le site de démonstration, un relais ajoute la clé du site ; la page n'en contient aucune ---- */
+const IA_RELAIS = { hotes: ["iso50001-energy-review.vercel.app"], chemin: "/api/gemini", modele: "gemini-3.5-flash-lite" };   // modèle le plus rapide lors d'essais réels (1 à 4 s par tour)
+var iaRelais = { disponible: false, actif: false, avant: null };              // « var » : iaTexte, appelée par h() dès le chargement, doit pouvoir le lire avant cette ligne
+try { iaRelais.disponible = location.protocol === "https:" && IA_RELAIS.hotes.includes(location.hostname); } catch (e) {}
+const iaRelaisOuvert = () => iaRelais.disponible && !etat.figee;               // proposé seulement sur le site qui porte le relais, jamais dans une copie figée
+const iaSite = () => { try { return location.hostname || "ce site"; } catch (e) { return "ce site"; } };
+/* En mode hébergé, les avis des pages restent ceux d'origine, à trois tournures près : la clé et le compte sont ceux du site, plus ceux du lecteur. */
+const IA_RELAIS_TEXTES = [
+  ["avec votre clé", "avec la clé de ce site, par son relais"], ["with your key", "with this site's key, through its relay"],
+  ["dépend des conditions de votre compte", "dépend des conditions du compte de l'auteur de ce site"], ["depends on your account terms", "depends on the terms of the site author's account"],
+  ["dépend de votre compte", "dépend du compte de l'auteur de ce site"], ["depends on your account", "depends on the site author's account"]];
+function iaTexte(s) {                                                           // appelée par h() pour chaque texte affiché (remplacement du cœur)
+  if (!iaRelais || !iaRelais.actif || agent.demo || s.length < 13) return s;
+  for (const [a, b] of IA_RELAIS_TEXTES) if (s.includes(a)) s = s.split(a).join(b);
+  return s;
+}
+{ const hote = FOURNISSEURS.gemini.hote;                                       // l'hôte nommé par les avis : le relais d'abord, Google ensuite
+  Object.defineProperty(FOURNISSEURS.gemini, "hote", { configurable: true, enumerable: true, get: () => iaRelais.actif ? iaSite() + " → " + hote : hote }); }
+const iaAdresseGemini = (modele, flux) => iaRelais.actif ? IA_RELAIS.chemin + "?modele=" + encodeURIComponent(modele) + (flux ? "&flux=1" : "")
+  : GEMINI.url + modele + (flux ? ":streamGenerateContent?alt=sse" : ":generateContent");
+const iaEntetesGemini = cle => iaRelais.actif ? { "content-type": "application/json" } : { "content-type": "application/json", "x-goog-api-key": cle };   // la clé voyage en en-tête, jamais dans l'adresse ; en mode hébergé, la page n'en envoie aucune
+function iaErreurRelais(statut, detail) {
+  const quoi = statut === 429 ? Lg("La démonstration hébergée est saturée : sa clé est partagée entre tous les visiteurs. Réessayez dans quelques minutes, ou utilisez votre propre clé (réglages d'IA).", "The hosted demo is saturated: its key is shared by all visitors. Try again in a few minutes, or use your own key (AI settings).")
+    : statut === 401 || statut === 403 ? Lg("L'IA hébergée n'est pas disponible sur ce site pour le moment : utilisez le mode démonstration, ou votre propre clé (réglages d'IA).", "Hosted AI is not available on this site at the moment: use demo mode, or your own key (AI settings).")
+    : statut === 413 ? Lg("Demande trop volumineuse pour la démonstration hébergée : utilisez votre propre clé (réglages d'IA).", "Request too large for the hosted demo: use your own key (AI settings).")
+    : statut === 404 ? Lg("Modèle Gemini introuvable : choisissez-en un autre dans la liste.", "Gemini model not found: choose another one in the list.")
+    : statut >= 500 ? Lg("Relais du site ou service Gemini indisponible : réessayez plus tard.", "Site relay or Gemini service unavailable: try again later.")
+    : Lg("Requête refusée par le relais ou par l'API Gemini.", "Request refused by the relay or by the Gemini API.");
+  return quoi + " (HTTP " + statut + (detail ? Lg(" : ", ": ") + detail : "") + ")";
+}
+/* Changer de mode. Passer du relais à sa propre clé, ou l'inverse, change le chemin des données : l'accord est retiré et redemandé. */
+function iaChoisirMode(v) {
+  const relais = v === "relais";
+  agent.demo = v === "demo";
+  if (!agent.demo) {
+    agent.fournisseur = relais ? "gemini" : v;
+    if (relais !== iaRelais.actif) {
+      iaAccord.fournisseur = null; iaAccord.fonctions = new Set();
+      for (const f of IA_FONCTIONS) f.objet().accord = false;
+      if (relais) { iaRelais.avant = agent.modeleGemini; agent.modeleGemini = IA_RELAIS.modele; }
+      else if (iaRelais.avant) { agent.modeleGemini = iaRelais.avant; iaRelais.avant = null; }
+      iaRelais.actif = relais;
+    }
+  }
+  agent.erreur = null; iaMemoriser(); iaChange();
+}
 
 /* ---- 1. Accord unique : une case par fonction qui envoie à une IA ---- */
 const iaPresent = nom => { try { return eval("typeof " + nom) !== "undefined"; } catch (e) { return false; } };    // module absent de l'assemblage, ou pas encore initialisé
@@ -22,9 +71,10 @@ const IA_FONCTIONS = [
   { id: "integration", page: "itg", titre: ["Rôles des colonnes d'un fichier intégré (page Intégration), pour chaque fichier intégré pendant la session", "Column roles of an integrated file (Integration page), for each file integrated during the session"],
     objet: () => iaPresent("itg") ? itg : null, avis: () => itg.table ? itgAvis() : iaAvisIntegration() }
 ].filter(f => f.objet());
-const iaAccord = { fournisseur: null, fonctions: new Set() };                  // accord donné dans le panneau : fournisseur et fonctions cochées
+const iaAccord = { fournisseur: null, relais: false, fonctions: new Set() };   // accord donné dans le panneau : fournisseur, chemin (relais du site ou clé du lecteur) et fonctions cochées
 const iaCoches = new Set(IA_FONCTIONS.map(f => f.id));                          // cases du panneau, cochées par défaut
-const iaCouvre = id => !!iaAccord.fournisseur && iaAccord.fournisseur === agent.fournisseur && iaAccord.fonctions.has(id);
+const iaAccordCourant = () => !!iaAccord.fournisseur && iaAccord.fournisseur === agent.fournisseur && iaAccord.relais === iaRelais.actif;
+const iaCouvre = id => iaAccordCourant() && iaAccord.fonctions.has(id);
 /* Le drapeau « accord » de chaque page devient une propriété calculée : vrai si le panneau couvre la page, sinon la valeur que la page a posée elle-même.
    Les remises à zéro des pages (nouveau classeur) ne touchent que leur valeur propre : l'accord du panneau vaut pour la session. */
 for (const f of IA_FONCTIONS) {
@@ -34,7 +84,7 @@ for (const f of IA_FONCTIONS) {
 }
 function iaAutoriser() {
   if (agent.demo || !iaCoches.has("instruction")) return;
-  iaAccord.fournisseur = agent.fournisseur; iaAccord.fonctions = new Set(iaCoches);
+  iaAccord.fournisseur = agent.fournisseur; iaAccord.relais = iaRelais.actif; iaAccord.fonctions = new Set(iaCoches);
   agent.erreur = null; iaChange();
 }
 function iaRetirer() {                                                          // retire l'accord partout, y compris ceux donnés sur les pages
@@ -101,8 +151,8 @@ addEventListener("beforeunload", iaAvantDeQuitter);
 const iaNomModele = () => agent.fournisseur === "gemini" ? agent.modeleGemini : IA.modele;
 function iaEtat() {
   if (agent.demo) return { classe: "demo", texte: Lg("IA : démonstration (sans IA)", "AI: demo (no AI)") };
-  const nom = F().nom;
-  if (!champDe().value.trim()) return { classe: "attention", texte: Lg("IA : " + nom + " · clé manquante", "AI: " + nom + " · key missing") };
+  const nom = F().nom + (iaRelais.actif ? Lg(" hébergé", " hosted") : "");
+  if (!iaRelais.actif && !champDe().value.trim()) return { classe: "attention", texte: Lg("IA : " + nom + " · clé manquante", "AI: " + nom + " · key missing") };
   if (agent.accord !== agent.fournisseur) return { classe: "attention", texte: Lg("IA : " + nom + " · " + iaNomModele() + " · accord à donner", "AI: " + nom + " · " + iaNomModele() + " · consent needed") };
   return { classe: "pret", texte: Lg("IA : " + nom + " · " + iaNomModele() + " · prête", "AI: " + nom + " · " + iaNomModele() + " · ready") };
 }
@@ -121,7 +171,7 @@ function iaRappel(marge) {
   if (agent.demo) return h("div", { class: "note", style: marge }, "Mode démonstration : aucun appel réseau, aucune IA. Un script joue le rôle du modèle : il appelle les mêmes outils en trois tours, puis assemble une fiche à partir de leurs résultats, sans raisonnement.", " ", iaLien());
   const motif = blocageEnvoi();
   return h("div", { class: "note" + (motif ? " attention" : ""), style: marge },
-    Lg("Rédacteur : " + F().nom + " (" + modeleIA() + "), relecture par un second agent : " + (agent.juge ? "oui" : "non") + ". ", "Writer: " + F().nom + " (" + modeleIA() + "), review by a second agent: " + (agent.juge ? "yes" : "no") + ". "),
+    Lg("Rédacteur : " + F().nom + (iaRelais.actif ? " hébergé" : "") + " (" + modeleIA() + "), relecture par un second agent : " + (agent.juge ? "oui" : "non") + ". ", "Writer: " + F().nom + (iaRelais.actif ? " hosted" : "") + " (" + modeleIA() + "), review by a second agent: " + (agent.juge ? "yes" : "no") + ". "),
     motif ? [Lg("Envoi pas encore prêt. ", "Sending not ready yet. "), iaLien("Ouvrir les réglages d'IA")] : ["Envoi autorisé (réglages d'IA) · ", iaLien("Modifier")]);
 }
 const iaLigneAccord = () => h("div", { class: "note ia-ligne" }, "Envoi autorisé (réglages d'IA) · ", iaLien("Modifier"));
@@ -197,8 +247,11 @@ function iaPeindrePanneau() {
   if (!iaDialogue) return;
   const actif = document.activeElement, cle = actif && iaDialogue.contains(actif) && actif.getAttribute ? actif.getAttribute("data-ia") : null;
   const occupe = !!iaActivite(), demo = agent.demo;
-  const mode = iaMarquer(segments([{ v: "demo", t: "Démonstration (sans IA)" }, { v: "gemini", t: "Gemini (API Google)" }, { v: "anthropic", t: "Claude (API Anthropic)" }], demo ? "demo" : agent.fournisseur,
-    v => { if (iaActivite()) return; agent.demo = v === "demo"; if (!agent.demo) agent.fournisseur = v; agent.erreur = null; iaMemoriser(); iaChange(); }), "mode");
+  const heberge = iaRelaisOuvert();
+  if (!heberge && iaRelais.actif) iaRelais.actif = false;                       // copie figée, ou relais retiré : retour au chemin direct
+  const mode = iaMarquer(segments([{ v: "demo", t: "Démonstration (sans IA)" }].concat(heberge ? [{ v: "relais", t: "Gemini hébergé (sans clé)" }] : [],
+      [{ v: "gemini", t: heberge ? "Gemini (votre clé)" : "Gemini (API Google)" }, { v: "anthropic", t: heberge ? "Claude (votre clé)" : "Claude (API Anthropic)" }]),
+    demo ? "demo" : iaRelais.actif ? "relais" : agent.fournisseur, v => { if (iaActivite()) return; iaChoisirMode(v); }), "mode");
   const juge = iaMarquer(segments([{ v: true, t: "Oui" }, { v: false, t: "Non" }], agent.juge, v => { if (iaActivite()) return; agent.juge = v; iaMemoriser(); iaChange(); }), "juge");
   if (occupe) for (const b of [...mode.querySelectorAll("button"), ...juge.querySelectorAll("button")]) b.disabled = true;
   const modele = agent.fournisseur === "gemini"
@@ -212,11 +265,20 @@ function iaPeindrePanneau() {
       h("div", { class: "filtres" }, filtre("Mode", mode), demo ? null : filtre("Modèle", modele), demo ? null : filtre("Relecture par un second agent", juge)),
       occupe ? h("div", { class: "note attention" }, "Un agent travaille : le mode, le modèle et la relecture se changent quand il a fini.") : null,
       demo ? h("div", { class: "note" }, "Mode démonstration : aucune IA, aucun appel réseau, aucun accord à donner. Chaque page utilise un script qui joue le rôle du modèle, et le dit.")
-        : [iaBlocCle(), iaBlocAccord()],
+        : [iaRelais.actif ? iaBlocRelais() : iaBlocCle(), iaBlocAccord()],
       demo || iaFlux.actif ? null : h("div", { class: "note attention" }, Lg("Réponse en continu désactivée pour cette session (" + iaFlux.motif + ") : les réponses arrivent en une fois. ", "Streaming turned off for this session (" + iaFlux.motif + "): answers arrive all at once. "),
         h("button", { type: "button", class: "lien", "data-ia": "flux", onclick: () => { iaFlux.actif = true; iaFlux.motif = null; iaChange(); } }, "La réactiver"))));
   const retour = cle ? iaDialogue.querySelector('[data-ia="' + cle + '"]') : null;
   if (retour && !retour.disabled) retour.focus(); else if (actif && !document.body.contains(actif)) iaDialogue.focus();
+}
+function iaBlocRelais() {
+  const site = iaSite();
+  return h("div", { class: "ia-cle ia-relais" },
+    h("p", null, h("b", null, "Aucune clé à saisir. "), Lg("Vos demandes passent par le relais de ce site (" + site + ", hébergé par Vercel), qui ajoute la clé de l'auteur du site puis les transmet à l'API Gemini de Google. Le relais ne garde ni les demandes ni les réponses. Votre adresse IP y reste en mémoire une dizaine de minutes, le temps de limiter les abus, sans être écrite nulle part ; l'hébergeur tient par ailleurs ses journaux d'accès habituels.",
+      "Your requests go through this site's relay (" + site + ", hosted by Vercel), which adds the site author's key and passes them on to Google's Gemini API. The relay keeps neither the requests nor the answers. Your IP address stays in its memory for about ten minutes, the time needed to limit abuse, and is written nowhere; the host also keeps its usual access logs.")),
+    h("p", { class: "note attention ia-sans-marge" }, h("b", null, "N'envoyez rien de confidentiel dans ce mode. "), "La clé du site peut être une clé gratuite : dans ce cas, les conditions de Google prévoient que les données envoyées servent à améliorer ses produits et peuvent être lues par des relecteurs humains. Restez sur les données de démonstration ou sur un classeur anonymisé ; pour les données d'un site réel, passez au mode « Gemini (votre clé) »."),
+    h("p", { class: "note ia-sans-marge" }, Lg("La clé est partagée entre tous les visiteurs : si la démonstration est saturée, réessayez quelques minutes plus tard. Le modèle le plus rapide (" + IA_RELAIS.modele + ") est choisi par défaut ; les autres peuvent prendre plus d'une minute par étape.",
+      "The key is shared by all visitors: if the demo is saturated, try again a few minutes later. The fastest model (" + IA_RELAIS.modele + ") is selected by default; the others can take more than a minute per step.")));
 }
 function iaBlocCle() {
   const garder = h("input", { type: "checkbox", "data-ia": "garder", checked: iaGarder, onchange: e => { iaGarder = !!e.target.checked; iaMemoriser(); iaChange(); } });
@@ -231,7 +293,7 @@ function iaBlocCle() {
 }
 function iaBlocAccord() {
   const f = F();
-  if (iaAccord.fournisseur === agent.fournisseur) {
+  if (iaAccordCourant()) {
     const titres = IA_FONCTIONS.filter(x => iaAccord.fonctions.has(x.id)).map(x => Lg(x.titre[0], x.titre[1]));
     return h("div", { class: "ia-accord ia-donne" },
       h("p", null, h("span", { class: "voyant bon", "aria-hidden": "true" }), " ", h("b", null, Lg("Envois autorisés pour cette session vers " + f.api + " : ", "Sending to " + M(f.api) + " authorised for this session: ")), titres.join(" ; ") + "."),
@@ -530,6 +592,10 @@ ajouterTraductions([
   ["Réglages d'IA", "AI settings"], ["Ouvrir les réglages d'IA", "Open the AI settings"], ["Modifier", "Change"], ["Fermer", "Close"], ["Fermer les réglages d'IA", "Close the AI settings"],
   ["Ouvrir les réglages d'IA : mode, modèle, clé et accord d'envoi", "Open the AI settings: mode, model, key and consent to send"],
   ["Envoi autorisé (réglages d'IA) · ", "Sending authorised (AI settings) · "], ["Mode", "Mode"], ["Modèle", "Model"], ["Démonstration (sans IA)", "Demo (no AI)"],
+  ["Gemini hébergé (sans clé)", "Hosted Gemini (no key)"], ["Gemini (votre clé)", "Gemini (your key)"], ["Claude (votre clé)", "Claude (your key)"],
+  ["Aucune clé à saisir. ", "No key to enter. "], ["N'envoyez rien de confidentiel dans ce mode. ", "Send nothing confidential in this mode. "],
+  ["La clé du site peut être une clé gratuite : dans ce cas, les conditions de Google prévoient que les données envoyées servent à améliorer ses produits et peuvent être lues par des relecteurs humains. Restez sur les données de démonstration ou sur un classeur anonymisé ; pour les données d'un site réel, passez au mode « Gemini (votre clé) ».",
+   "The site's key may be a free key: in that case, Google's terms provide that the data sent is used to improve its products and may be read by human reviewers. Stay on the demo data or on an anonymised workbook; for a real site's data, switch to “Gemini (your key)” mode."],
   ["Ces réglages valent pour toutes les pages qui font appel à une IA : Dérives, Revue, Évaluation, Simulateur et Intégration.", "These settings apply to every page that uses an AI: Drifts, Review, Evaluation, Simulator and Integration."],
   ["Un agent travaille : le mode, le modèle et la relecture se changent quand il a fini.", "An agent is working: the mode, model and review can be changed once it has finished."],
   ["Mode démonstration : aucune IA, aucun appel réseau, aucun accord à donner. Chaque page utilise un script qui joue le rôle du modèle, et le dit.", "Demo mode: no AI, no network call, no consent to give. Each page uses a script that plays the model, and says so."],
