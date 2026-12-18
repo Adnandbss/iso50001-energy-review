@@ -31,7 +31,7 @@ Open it, click **"Try it with a fictitious site"**, and a guided tour walks you 
 | Integration | Any CSV, TXT or Excel export, from 10-minute readings to monthly totals, dates in most notations and layouts (split over columns, as column headers, one sheet per month) → grouped by day when finer, profiled, columns mapped (rules or AI), optional degree days from Open-Meteo, baseline found by exhaustive search over the candidate variables and validated on unseen months, dashboard loaded. Data problems (stuck meter, meter reset, spike, negative value, missing readings) are listed with their dates and tracked: to handle, explained, fixed at the source |
 | Outside hours | From readings finer than a day: share of consumption at night and on non-working days, base load, typical day, abnormal nights and weekends ranked by excess energy and cost. Working hours are inferred from the readings and can be corrected |
 
-Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
+Around the pages: one AI settings panel (demo mode, Gemini or Claude, one consent screen listing exactly what each feature sends; the key never goes to persistent storage; on the hosted demo, a "hosted Gemini" mode needs no key at all), answers streamed as they arrive with a "working agent" indicator on every page, work kept per workbook in the browser with a project file to export and reopen, and an inline glossary for terms such as SEU, z-score or CUSUM.
 
 ### Carbon accounting (GHG Protocol)
 
@@ -63,6 +63,8 @@ The forecast was put to the test on 51 real meters from 45 public buildings in D
 
 Open the [live demo](https://adnandbss.github.io/iso50001-energy-review/) (or `livrables/Tableau de bord revue énergétique - agents et prévision.html` locally) and click **Try it with a fictitious site**, or load `donnees/SER PBI générique - valeurs figées.xlsm`. Demo mode (no AI, no network) is the default. To use a real model, open **AI** at the bottom of the menu and paste a Gemini or Anthropic API key: it stays in the page's memory, and nothing is sent before an explicit consent that lists what leaves the machine.
 
+A second copy of the same page runs at [iso50001-energy-review.vercel.app](https://iso50001-energy-review.vercel.app/). There, the AI settings offer one more mode, **Hosted Gemini (no key)**: the request goes to a small relay on the same site ([`relais/`](relais/)), which adds the site's key and forwards it to Google's Gemini API. The public page never contains a key. Demo mode stays the default, nothing is sent before consent, and the consent text says that the data goes through the site's relay with the site author's key, so nothing confidential should be sent in that mode. Everywhere else (local file, GitHub Pages) the mode is not offered and the page calls the provider directly with the key you type.
+
 The visual direction ("Load curve": an ink-dark menu, a tinted light or ink background, one accent, Schibsted Grotesk and Spline Sans Mono) was drawn as mock-ups before any code: a landing page first, then the dashboard screens, following published SaaS design guides. The fonts are embedded in the file (SIL Open Font License 1.1), so the page still makes no network request. Chart colours did not change: a green first series next to the orange second one fails the colour-blindness check, so blue stays first. It replaced the earlier "Signal" and "Lumière" themes, the latter picked from [three mock-ups](https://adnandbss.github.io/iso50001-energy-review/maquettes-design.html). Screenshots in [`docs/captures/`](docs/captures/) show the landing page, the overview in light, dark and phone widths, the drifts queue with its detail panel, the meters table and the forecast; `node outillage/e2e/captures.mjs` retakes them from the shipped page.
 
 ## How it is built
@@ -72,6 +74,7 @@ livrables/            the shipped HTML files (Power BI replacement, agent protot
 donnees/              sample workbook and the corrected VBA macro of the original Excel model
 moteur-original.js    the core script of the agent prototype, extracted for reading
 idee-*/               one folder per module: module.js, module.css, test.js, NOTES.md
+relais/               the hosted demo's Gemini relay: a Vercel function that keeps the site's key server-side
 outillage/            assembler (prototype + modules + core patches → one HTML), headless test bench
 recherche/            open datasets, weather and degree-day sources, energy prices and emission factors
 labo/                 the forecast tested on 45 real buildings and one steel plant: scripts, summaries, report
@@ -83,7 +86,7 @@ outillage/tout-tester.sh .     # assemble everything and run every test suite (N
 bash outillage/e2e/lancer.sh . # headless Chrome over the DevTools protocol: every page, light and dark, 1280 and 375 px (no dependency)
 ```
 
-The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,617 checks across 21 suites, no network allowed.
+The test bench loads the real workbook into a minimal fake DOM and runs each module's tests in the page's own scope, one suite per module plus core and cohabitation suites: 2,645 checks across 21 suites, no network allowed. The relay has its own offline suite (`node relais/test.mjs`, 36 checks).
 
 ## Notes
 
